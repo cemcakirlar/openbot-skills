@@ -60,20 +60,51 @@ committed here.
 
 ## Add a skill
 
-1. `skills/<slug>/SKILL.md`, folder name equal to `name` in the frontmatter.
+Start from the scaffold, so the shape is copied instead of remembered:
+
+```bash
+python3 scripts/new_skill.py my-skill --description "One sentence on the job it does, forty characters or more."
+python3 scripts/new_skill.py my-skill --description "..." --setup   # when it needs a machine value
+```
+
+It writes `skills/<slug>/SKILL.md`, adds the catalog row, and with `--setup` also
+`config.example.json`, `scripts/config.py` and `scripts/setup.py`. The same
+arguments always produce the same bytes, and an existing folder is never
+overwritten.
+
+Then:
+
+1. Fill the sections. A step is one action; a failure names the step.
 2. Strip anything that only exists on one machine. Replace it with a setup key.
 3. Run `python3 scripts/doctor.py` and fix every failure.
-4. Add a catalog row above.
+4. Open a pull request; the template asks for the run evidence.
 
 ## Check
 
 ```bash
-python3 scripts/doctor.py
+python3 scripts/doctor.py          # full check, also runs each setup in isolation
+python3 scripts/doctor.py --fast   # skips that run, for a quick edit loop
 ```
 
-The same check runs on every push and pull request. It fails on a frontmatter
-name that does not match the folder, an absolute path, a secret, a missing
-description, or an oversized skill.
+The gate fails on:
+
+- a frontmatter name that does not match its folder, or a folder that is not kebab-case
+- an absolute host path, a private network address, a secret, or a committed `.env`
+- a household rules file such as `directives.md`
+- a missing or oversized description, an empty body, too many files
+- a script that does not compile
+- `setup.py` without `config.example.json`, a `Setup` section, an
+  `OPENBOT_SKILLS_CONFIG` override, an `ASK:` line, or documented exit codes
+- a setup run that writes anything inside the skill folder
+- a missing catalog row in this README
+
+The same check runs on every push and pull request. A failing check does not
+reject the push; it turns the commit red.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md). A released version is a git tag;
+`v0.5.0` is the current one.
 
 ## License
 

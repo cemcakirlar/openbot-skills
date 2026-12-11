@@ -1,6 +1,8 @@
 # AGENTS
 
-Rules for anyone, human or agent, adding a skill to this repository.
+Rules for anyone, human or agent, adding a skill to this repository. Read it
+before the first edit: `scripts/doctor.py` enforces the mechanical half, and the
+other half is a judgement call this file describes.
 
 ## Layout
 
@@ -36,10 +38,23 @@ If a skill needs a machine-local value, ship `config.example.json` and
 
 ## Before you push
 
-- `python3 scripts/doctor.py` passes.
+- Start from `python3 scripts/new_skill.py`, so the folder shape is not retyped.
+- `python3 scripts/doctor.py` passes, with the isolated setup run.
 - The skill was run at least once on a real machine after the last edit, and the
   result is written in the pull request.
 - The catalog row in `README.md` names the skill and says whether it needs setup.
+- A released change is noted in `CHANGELOG.md` and, at a version boundary, tagged.
+
+## What the gate cannot see
+
+`doctor.py` checks shape and behaviour that can be observed: names, paths,
+secrets, syntax, the setup contract, and whether a setup run writes inside its
+own folder. It cannot judge the rest, so a reader decides:
+
+- whether the procedure is complete and ordered
+- whether a skill needs no setup step at all, or invents one to look thorough
+- whether a lesson lost its meaning while the identifying detail was removed
+- whether two skills now do the same job under different names
 
 ## Do not
 

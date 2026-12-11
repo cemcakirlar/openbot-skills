@@ -5,15 +5,20 @@ Every skill in `skills/` must be portable before it is pushed: no absolute path
 from one machine, no secret, no personal shortcut, and a frontmatter name that
 matches its folder. Run it by hand, or let CI run it on every push.
 
-    python3 scripts/doctor.py [--quiet]
+    python3 scripts/doctor.py [--quiet] [--fast]
 
-Exit codes: 0 clean, 1 at least one failure.
+--fast skips the isolated setup run, for a quick edit loop. CI runs the full
+check. Exit codes: 0 clean, 1 at least one failure.
 """
 
+import hashlib
 import json
+import os
 import pathlib
 import re
+import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
@@ -21,6 +26,7 @@ README = ROOT / "README.md"
 
 MAX_FILES = 200
 MAX_BYTES = 10 * 1024 * 1024
+MAX_SETUP_SECONDS = 20
 TEXT_SUFFIXES = {".md", ".py", ".json", ".yml", ".yaml", ".sh", ".txt", ".toml"}
 SKIP_NAMES = {"LICENSE", "LICENSE.txt"}
 
@@ -92,7 +98,88 @@ def text_files(skill):
             yield path
 
 
-def check_skill(report, skill, readme_text):
+def script_files(skill):
+    scripts = skill / "scripts"
+    if not scripts.is_dir():
+        return []
+    return sorted(p for p in scripts.rglob("*.py") if "__pycache__" not in p.parts)
+
+
+def check_syntax(report, skill):
+    """A skill that cannot be imported was never run on any machine."""
+    for path in script_files(skill):
+        try:
+            compile(path.read_text(encoding="utf-8"), str(path), "exec")
+        except SyntaxError as exc:
+            report.fail(skill.name, f"{path.name}: syntax error on line {exc.lineno}")
+
+
+def check_setup_contract(report, skill):
+    """The rules the setup section promises, checked in the code that implements it."""
+    name = skill.name
+    setup = skill / "scripts" / "setup.py"
+    if not setup.is_file():
+        return
+    scripts = script_files(skill)
+    joined = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in scripts)
+    if "OPENBOT_SKILLS_CONFIG" not in joined:
+        report.fail(name, "scripts never read OPENBOT_SKILLS_CONFIG, so no host can "
+                          "point the config elsewhere")
+    if "ASK:" not in joined:
+        report.fail(name, "no 'ASK:' line: a value that cannot be probed is guessed "
+                          "or crashes instead of being asked")
+    doc = setup.read_text(encoding="utf-8", errors="replace")
+    doc = doc.split('"""')[1] if doc.count('"""') >= 2 else ""
+    if not re.search(r"(?i)exit\s+(codes?\s+)?0", doc):
+        report.fail(name, "setup.py docstring does not document its exit codes")
+
+
+def tree_signature(folder):
+    """Path, size and hash of every file, so a setup run can be compared."""
+    out = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file() or "__pycache__" in path.parts:
+            continue
+        data = path.read_bytes()
+        out[str(path.relative_to(folder))] = (len(data), hashlib.sha256(data).hexdigest())
+    return out
+
+
+def check_setup_side_effects(report, skill):
+    """Run setup with an isolated config and prove it wrote nothing into the skill.
+
+    A config inside the skill folder is erased by the next update, which turns one
+    broken install into a silent one. Running it is the only honest check.
+    """
+    name = skill.name
+    setup = skill / "scripts" / "setup.py"
+    if not setup.is_file():
+        return
+    before = tree_signature(skill)
+    env = dict(os.environ)
+    with tempfile.TemporaryDirectory() as tmp:
+        env["OPENBOT_SKILLS_CONFIG"] = str(pathlib.Path(tmp) / f"{name}.json")
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        try:
+            subprocess.run([sys.executable, str(setup)], cwd=str(skill), env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=MAX_SETUP_SECONDS)
+        except subprocess.TimeoutExpired:
+            report.fail(name, f"setup.py did not finish in {MAX_SETUP_SECONDS}s")
+            return
+        except OSError as exc:
+            report.fail(name, f"setup.py could not run: {exc}")
+            return
+    after = tree_signature(skill)
+    new = sorted(set(after) - set(before))
+    changed = sorted(k for k in before if k in after and before[k] != after[k])
+    if new or changed:
+        detail = ", ".join((new + changed)[:3])
+        report.fail(name, f"setup.py wrote inside the skill folder: {detail}. "
+                          "The config belongs outside it.")
+
+
+def check_skill(report, skill, readme_text, run_setup=True):
     name = skill.name
     report.checked += 1
     skill_md = skill / "SKILL.md"
@@ -175,6 +262,11 @@ def check_skill(report, skill, readme_text):
         if not example.is_file():
             report.fail(name, "scripts/setup.py without config.example.json")
 
+    check_syntax(report, skill)
+    check_setup_contract(report, skill)
+    if run_setup:
+        check_setup_side_effects(report, skill)
+
     if readme_text and f"skills/{name}/SKILL.md" not in readme_text:
         report.fail(name, "no catalog row in README.md")
 
@@ -183,6 +275,7 @@ def check_skill(report, skill, readme_text):
 
 def main(argv):
     quiet = "--quiet" in argv
+    run_setup = "--fast" not in argv
     report = Report()
 
     if not SKILLS.is_dir():
@@ -198,7 +291,7 @@ def main(argv):
         print("FAIL  skills/: no skill folders")
         return 1
     for skill in folders:
-        check_skill(report, skill, readme_text)
+        check_skill(report, skill, readme_text, run_setup)
 
     if not quiet or report.failures:
         print()

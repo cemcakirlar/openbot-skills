@@ -9,6 +9,8 @@ question to put to the person.
     python3 scripts/setup.py            # probe, write config
     python3 scripts/setup.py --db PATH  # use a path directly
     python3 scripts/setup.py --json     # machine-readable result
+
+Exit 0 configured, 2 needs one answer from the owner, 1 error.
 """
 
 import argparse
