@@ -15,6 +15,13 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+### Changed
+
+- `.gitignore` now covers harness state that appears inside a checkout
+  (`context-mode/`, `.codex/`, `.cursor/`, `.opencode/`), Python caches and
+  virtualenvs, editor and OS clutter, and a scratch folder. No tracked file is
+  matched by the new patterns.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
