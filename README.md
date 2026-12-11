@@ -12,6 +12,7 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | [agent-designer](skills/agent-designer/SKILL.md) | Designs, creates and verifies a teammate: profile fields, intake, rules block, notes | needs the agents folder and a local directives file |
 | [local-skill-publishing](skills/local-skill-publishing/SKILL.md) | Publishes a settled skill edit as a new revision and proves every installed copy is current | none |
 | [marketplace-skill-forking](skills/marketplace-skill-forking/SKILL.md) | Turns a read-only marketplace skill into one editable local copy, without two versions installed | none |
+| [portable-skill-repo-porting](skills/portable-skill-repo-porting/SKILL.md) | Turns local skills into one public repository with a probe-first setup and a portability gate | none |
 | [publish-identity-gate](skills/publish-identity-gate/SKILL.md) | Proves what a project is before it gets a label, a category or a card | none |
 | [shared-branch-pr-flow](skills/shared-branch-pr-flow/SKILL.md) | Keeps several hands on one base branch without losing commits | none |
 
