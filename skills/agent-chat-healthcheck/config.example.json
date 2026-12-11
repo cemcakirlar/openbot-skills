@@ -1,0 +1,6 @@
+{
+  "db_path": "~/.config/OpenBot/openbot.db",
+  "agents_table": "projection_agents",
+  "threads_table": "projection_threads",
+  "messages_table": "projection_thread_messages"
+}
