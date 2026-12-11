@@ -1,0 +1,4 @@
+{
+  "agents_root": "~/OpenBot/Agents",
+  "directives_path": "~/.config/openbot-skills/agent-designer/directives.md"
+}

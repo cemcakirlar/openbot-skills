@@ -9,6 +9,7 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | Skill | What it does | Setup |
 | --- | --- | --- |
 | [agent-chat-healthcheck](skills/agent-chat-healthcheck/SKILL.md) | Finds user friction in local agent chats and proposes skills, agents or routines from it | needs the local chat store |
+| [agent-designer](skills/agent-designer/SKILL.md) | Designs, creates and verifies a teammate: profile fields, intake, rules block, notes | needs the agents folder and a local directives file |
 | [local-skill-publishing](skills/local-skill-publishing/SKILL.md) | Publishes a settled skill edit as a new revision and proves every installed copy is current | none |
 | [marketplace-skill-forking](skills/marketplace-skill-forking/SKILL.md) | Turns a read-only marketplace skill into one editable local copy, without two versions installed | none |
 | [publish-identity-gate](skills/publish-identity-gate/SKILL.md) | Proves what a project is before it gets a label, a category or a card | none |
@@ -46,6 +47,15 @@ everywhere:
 
 Config location: `~/.config/openbot-skills/<slug>.json`, override with the
 `OPENBOT_SKILLS_CONFIG` environment variable.
+
+### Who writes a skill's own values
+
+Machine values are probed. Policy is not: the host owner and the installing
+agent write it together, once. `agent-designer` is the case that matters: its
+rules block is the household's policy, so the repository ships only the format
+(`references/directives-schema.md`) and a scaffold with headings and empty
+sections. The sentences are written into the local directives file and are never
+committed here.
 
 ## Add a skill
 

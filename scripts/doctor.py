@@ -134,6 +134,13 @@ def check_skill(report, skill, readme_text):
     for path in files:
         if path.name in {"config.json", ".env"}:
             report.fail(name, f"{path.relative_to(skill)} must not be committed")
+        if path.name in {"directives.md", "standing-directives.md"}:
+            report.fail(name, f"{path.relative_to(skill)}: household rules live on "
+                              "the host, never in this repository")
+
+    if (skill / "scripts" / "apply_directives.py").is_file():
+        if not (skill / "references" / "directives-schema.md").is_file():
+            report.fail(name, "apply_directives.py without references/directives-schema.md")
 
     for path in text_files(skill):
         rel = path.relative_to(skill)
