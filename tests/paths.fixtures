@@ -9,6 +9,9 @@ expect  v  .config/openbot-skills/<slug>.json
 expect  v  %APPDATA%\openbot-skills\agent-designer.json
 expect  v  $XDG_CONFIG_HOME/openbot-skills/x.json
 expect  v  $OPENBOT_AGENTS_ROOT/Agents/<agent>
+expect  v  %TEMP%\skill-config\agent-designer.json
+expect  v  $TMPDIR/skill-test
+expect  x  python3 scripts/x.py 2>/dev/null  slug devnull  why POSIX null device inside a command a reader copies
 expect  v  #!/usr/bin/env python3
 expect  v  https://github.com/cemcakirlar/openbot-skills/blob/main/README.md
 expect  v  [the notes](references/designer-notes.md)
