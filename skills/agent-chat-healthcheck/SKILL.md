@@ -60,11 +60,24 @@ python3 .agents/skills/agent-chat-healthcheck/scripts/fleet_window.py \
 
 - Output: one block per agent with `[user]`, `[routine]` and `[agent]` lines,
   each with a UTC timestamp.
+- Every known agent is listed, including one that wrote nothing: the text ends
+  with a `silent (n with no messages in window): ...` line, and `--format json`
+  keeps that agent with an empty `items` list and `"silent": true`. A quiet agent
+  is a finding, not a skip. Agents that share a name carry their id in that line
+  and in their block.
+- A message whose thread row is gone is not silence: the text ends with a
+  `warning: ... no thread row ...` line (JSON prints it to stderr), so a silent
+  name in that window may be incomplete.
 - `--until` closes the window (default: now). `--agent <id>` narrows to one
-  agent. `--chars` sets truncation per message. `--format json` gives the same
-  data as JSON.
-- Exit 2 means the store is missing or not configured: run Setup. Exit 3 means
-  no messages in the window: report that and stop.
+  agent. `--chars` sets truncation per message, minimum 1. `--format json` gives
+  the same data as JSON.
+- `--since` and `--until` take an ISO time (`2026-12-09T04:44`); a typo is an
+  error, not an empty window.
+- Exit 2 means a bad argument, an unknown `--agent` id, or a store missing or not
+  configured: run Setup. Exit 3 means no agent wrote at all in the window: report
+  that (the silent line still prints) and stop.
+- The agents table has no creation time, so an agent created after the window
+  reads as silent for that window. Say so when it applies.
 - If the script fails, report the error. Do not fall back to messaging agents.
 
 Then judge the friction yourself, from that text:
@@ -86,7 +99,10 @@ kinds, which is the second reason to read instead of ask.
 1. A capsule of at most five bullets.
 2. Proposals, each tagged `skill`, `agent` or `routine`, with the quote and the
    approximate time that earned it.
-3. One line naming the agents that had no user message in the window.
+3. One line naming the agents with no user message in the window: start from the
+   script's `silent` list, add any agent that wrote only as a routine, and say in
+   a sentence what the silence means (a quiet day, a broken routine, or a chat
+   the owner left).
 
 On a routine run with nothing to propose, report nothing and stay silent.
 

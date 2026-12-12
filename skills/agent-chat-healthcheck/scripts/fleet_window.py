@@ -10,10 +10,20 @@ local store instead: no agent turn runs and no chat is touched.
                     [--agent <id>] [--chars 400] [--format text|json] [--db PATH]
 
 Run `scripts/setup.py` once first; it writes the config this script reads.
-Exit codes: 0 ok, 2 store missing or not configured, 3 no messages in window.
+Every known agent is listed even when it wrote nothing: silence is a finding, so
+the text ends with a `silent (...)` line and JSON carries `"silent": true` on an
+empty agent. Agents that share a name carry their id in that line, and a message
+whose thread row is gone is reported as unattributable instead of being counted
+as silence. The agents table has no creation time, so an agent created after the
+window reads as silent for it.
+
+Exit codes: 0 ok; 2 a bad argument, an unknown `--agent` id, or a store missing
+or not configured; 3 no messages at all in the window (the silent line still
+prints).
 """
 
 import argparse
+import datetime
 import json
 import os
 import pathlib
@@ -26,10 +36,34 @@ import config  # noqa: E402
 
 def connect(path):
     if not os.path.exists(path):
-        sys.exit(f"store not found: {path}")
+        print(f"store not found: {path}", file=sys.stderr)
+        sys.exit(2)
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
     db.row_factory = sqlite3.Row
     return db
+
+
+def iso_time(value):
+    """An ISO time, normalised so the string compare in SQL stays right.
+
+    A typo becomes an argparse error (exit 2) instead of an empty window that
+    reads as "nobody wrote".
+    """
+    text = value.strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1]
+    try:
+        moment = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"not an ISO time: {value!r} (write it like 2026-12-09T04:44)")
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+    return moment.isoformat()
+
+
+def now_text():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def agents(db, table):
@@ -39,7 +73,13 @@ def agents(db, table):
             profile = json.loads(row["agent_json"])
         except (ValueError, TypeError):
             profile = {}
-        out.append((row["agent_id"], profile.get("name") or row["agent_id"]))
+        name = profile.get("name")
+        if not name:
+            name = row["agent_id"]
+        # A name is a value, not a label: an int or a line break must not crash
+        # the sort or fake a second output line.
+        name = " ".join(str(name).split())
+        out.append((row["agent_id"], name))
     return out
 
 
@@ -60,6 +100,16 @@ def messages(db, cfg, since, until):
         yield row, body
 
 
+def orphans(db, cfg, since, until):
+    """Messages in the window whose thread row is gone: readable, unattributable."""
+    sql = f"""
+    select count(*) from {cfg['messages_table']} m
+    left join {cfg['threads_table']} t on t.thread_id = m.thread_id
+    where t.thread_id is null and m.created_at >= ? and m.created_at <= ?
+    """
+    return db.execute(sql, (since, until)).fetchone()[0]
+
+
 def clip(text, limit):
     text = " ".join((text or "").split())
     if len(text) <= limit:
@@ -67,9 +117,13 @@ def clip(text, limit):
     return text[: limit - 1].rstrip() + "…"
 
 
-def collect(db, cfg, since, until, only=None, chars=400):
-    names = dict(agents(db, cfg["agents_table"]))
-    data = {}
+def collect(db, cfg, names, since, until, only=None, chars=400):
+    wanted = {only: names[only]} if only else names
+    chars = max(1, chars)
+    data = {
+        agent_id: {"name": name, "threads": {}, "items": [], "silent": True}
+        for agent_id, name in wanted.items()
+    }
     for row, body in messages(db, cfg, since, until):
         agent_id = row["agent_id"]
         if only and agent_id != only:
@@ -83,12 +137,14 @@ def collect(db, cfg, since, until, only=None, chars=400):
         else:
             continue
         text = clip(body.get("text", ""), chars)
-        if not text:
+        if not text.strip():
             continue
         bucket = data.setdefault(
             agent_id,
-            {"name": names.get(agent_id, agent_id), "threads": {}, "items": []},
+            {"name": names.get(agent_id, agent_id), "threads": {}, "items": [],
+             "silent": True},
         )
+        bucket["silent"] = False
         bucket["threads"].setdefault(row["thread_id"], row["title"])
         bucket["items"].append(
             {"t": row["created_at"], "kind": kind,
@@ -97,29 +153,55 @@ def collect(db, cfg, since, until, only=None, chars=400):
     return data
 
 
-def render_text(data, since, until):
+def render_text(data, since, until, orphaned=0):
     lines = [f"window {since} .. {until}", ""]
-    for bucket in sorted(data.values(), key=lambda b: -len(b["items"])):
+    seen = {}
+    for bucket in data.values():
+        seen[bucket["name"]] = seen.get(bucket["name"], 0) + 1
+
+    def shown(agent_id, bucket):
+        name = bucket["name"]
+        return f"{name} ({agent_id})" if seen[name] > 1 else name
+
+    quiet = sorted((shown(a, b) for a, b in data.items() if not b["items"]),
+                   key=str.lower)
+    loud = sorted(((a, b) for a, b in data.items() if b["items"]),
+                  key=lambda pair: -len(pair[1]["items"]))
+    for agent_id, bucket in loud:
         users = sum(1 for i in bucket["items"] if i["kind"] != "agent")
-        lines.append(f"## {bucket['name']} — {users} user msgs, "
+        lines.append(f"## {shown(agent_id, bucket)} — {users} user msgs, "
                      f"{len(bucket['items']) - users} agent answers")
         for item in bucket["items"]:
             who = "user" if item["kind"] == "user" else (
                 "routine" if item["kind"] == "routine" else "agent")
             lines.append(f"{item['t'][:16]} [{who}] {item['text']}")
         lines.append("")
-    return "\n".join(lines)
+    if quiet:
+        lines.append(f"silent ({len(quiet)} with no messages in window): "
+                     + ", ".join(quiet))
+    if orphaned:
+        lines.append(f"warning: {orphaned} message(s) in the window have no "
+                     "thread row and could not be attributed to an agent; a "
+                     "silent name may be incomplete")
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--since", required=True, help="ISO time, UTC, e.g. 2026-12-09T04:44")
-    ap.add_argument("--until", default=None, help="ISO time, UTC; default now")
+    ap.add_argument("--since", required=True, type=iso_time,
+                    help="ISO time, UTC, e.g. 2026-12-09T04:44")
+    ap.add_argument("--until", default=None, type=iso_time,
+                    help="ISO time, UTC; default now")
     ap.add_argument("--agent", default=None, help="one agent id; default all")
-    ap.add_argument("--chars", type=int, default=400)
+    ap.add_argument("--chars", type=int, default=400,
+                    help="truncate each message to this many characters (min 1)")
     ap.add_argument("--format", choices=("text", "json"), default="text")
     ap.add_argument("--db", default=None, help="override the configured store path")
     args = ap.parse_args(argv)
+
+    if args.until and (datetime.datetime.fromisoformat(args.until)
+                       < datetime.datetime.fromisoformat(args.since)):
+        ap.error("--until is earlier than --since")
 
     try:
         cfg = config.load()
@@ -130,14 +212,25 @@ def main(argv=None):
         cfg["db_path"] = os.path.expanduser(args.db)
 
     db = connect(cfg["db_path"])
-    until = args.until or "9999"
-    data = collect(db, cfg, args.since, until, args.agent, args.chars)
-    if not data:
-        sys.exit(3)
-    print(json.dumps(data, ensure_ascii=False, indent=1) if args.format == "json"
-          else render_text(data, args.since, until))
+    names = dict(agents(db, cfg["agents_table"]))
+    if args.agent and args.agent not in names:
+        print(f"unknown agent id: {args.agent}", file=sys.stderr)
+        return 2
+
+    until = args.until or now_text()
+    data = collect(db, cfg, names, args.since, until, args.agent, args.chars)
+    orphaned = orphans(db, cfg, args.since, until)
+    if args.format == "json":
+        if orphaned:
+            print(f"warning: {orphaned} message(s) in the window have no thread "
+                  "row and could not be attributed to an agent", file=sys.stderr)
+        print(json.dumps(data, ensure_ascii=False, indent=1))
+    else:
+        print(render_text(data, args.since, until, orphaned))
+    if not any(bucket["items"] for bucket in data.values()):
+        return 3
     return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
