@@ -5,6 +5,9 @@ description: "Design, create and verify a new OpenBot teammate: the four profile
 
 # Agent Designer
 
+> Deprecated: superseded by `agent-manager`. Kept until the first successful
+> create run through the successor, then removed.
+
 Outcome: a teammate who sits in the sidebar, owns one job, has a voice that is
 not a generic assistant, and whose live profile was read back and checked.
 
