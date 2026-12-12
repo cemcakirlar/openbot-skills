@@ -10,7 +10,10 @@ local store instead: no agent turn runs and no chat is touched.
                     [--agent <id>] [--chars 400] [--format text|json] [--db PATH]
 
 Run `scripts/setup.py` once first; it writes the config this script reads.
-Exit codes: 0 ok, 2 store missing or not configured, 3 no messages in window.
+Every known agent is listed even when it wrote nothing: silence is a finding, so
+the text ends with a `silent (...)` line and JSON carries `"silent": true` on an
+empty agent. Exit codes: 0 ok, 2 store missing or not configured, 3 no messages
+at all in the window (the silent line is still printed).
 """
 
 import argparse
@@ -69,7 +72,11 @@ def clip(text, limit):
 
 def collect(db, cfg, since, until, only=None, chars=400):
     names = dict(agents(db, cfg["agents_table"]))
-    data = {}
+    wanted = {only: names.get(only, only)} if only else names
+    data = {
+        agent_id: {"name": name, "threads": {}, "items": [], "silent": True}
+        for agent_id, name in wanted.items()
+    }
     for row, body in messages(db, cfg, since, until):
         agent_id = row["agent_id"]
         if only and agent_id != only:
@@ -87,8 +94,10 @@ def collect(db, cfg, since, until, only=None, chars=400):
             continue
         bucket = data.setdefault(
             agent_id,
-            {"name": names.get(agent_id, agent_id), "threads": {}, "items": []},
+            {"name": names.get(agent_id, agent_id), "threads": {}, "items": [],
+             "silent": True},
         )
+        bucket["silent"] = False
         bucket["threads"].setdefault(row["thread_id"], row["title"])
         bucket["items"].append(
             {"t": row["created_at"], "kind": kind,
@@ -99,7 +108,10 @@ def collect(db, cfg, since, until, only=None, chars=400):
 
 def render_text(data, since, until):
     lines = [f"window {since} .. {until}", ""]
-    for bucket in sorted(data.values(), key=lambda b: -len(b["items"])):
+    quiet = sorted((b["name"] for b in data.values() if not b["items"]),
+                   key=str.lower)
+    for bucket in sorted((b for b in data.values() if b["items"]),
+                         key=lambda b: -len(b["items"])):
         users = sum(1 for i in bucket["items"] if i["kind"] != "agent")
         lines.append(f"## {bucket['name']} — {users} user msgs, "
                      f"{len(bucket['items']) - users} agent answers")
@@ -108,7 +120,10 @@ def render_text(data, since, until):
                 "routine" if item["kind"] == "routine" else "agent")
             lines.append(f"{item['t'][:16]} [{who}] {item['text']}")
         lines.append("")
-    return "\n".join(lines)
+    if quiet:
+        lines.append(f"silent ({len(quiet)} with no messages in window): "
+                     + ", ".join(quiet))
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def main(argv=None):
@@ -132,12 +147,12 @@ def main(argv=None):
     db = connect(cfg["db_path"])
     until = args.until or "9999"
     data = collect(db, cfg, args.since, until, args.agent, args.chars)
-    if not data:
-        sys.exit(3)
     print(json.dumps(data, ensure_ascii=False, indent=1) if args.format == "json"
           else render_text(data, args.since, until))
+    if not any(bucket["items"] for bucket in data.values()):
+        return 3
     return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
