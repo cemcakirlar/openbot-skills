@@ -17,6 +17,11 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- `agent-chat-healthcheck`: routine setup is now deterministic. The skill calls
+  `list_routines` first, updates the routine that already runs it whatever its
+  name, and creates `transcript-healthcheck` only when none does. The instruction
+  comes from `references/routine.md`, with no placeholder left in it, so a second
+  host cannot end up with two routines reading the same chats.
 - `.gitignore` now covers harness state that appears inside a checkout
   (`context-mode/`, `.codex/`, `.cursor/`, `.opencode/`), Python caches and
   virtualenvs, editor and OS clutter, and a scratch folder. No tracked file is

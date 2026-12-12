@@ -96,11 +96,22 @@ last reply at <time>" and replace the earlier value.
 Offer to implement only after the owner picks. Do not create agents, skills or
 routines from the report alone.
 
-## First-run cadence
+## Routine setup
 
-After install, ask once what cadence they want (default: weekday mornings).
-Create, update or resume a routine that runs this skill to match. Do not ask
-again on later runs.
+One standing routine, created once at install and changed only when the cadence
+changes. Never a second one.
+
+1. Call `list_routines`.
+2. A routine that already runs this skill keeps its id: call `update_routine`
+   with the schedule the owner picked, whatever it is named. Otherwise call
+   `create_routine` with the name `transcript-healthcheck`.
+3. Fill `references/routine.md`: replace every `<placeholder>` with this host's
+   value, pass the result as the instruction, and never save one with a
+   placeholder still in it.
+4. Default schedule: weekdays at 07:44 local time. Ask once, then stop asking.
+
+A second routine is a bug, not a backup: it reads the same chats twice, spends
+the same tokens twice, and both copies rewrite the same memory key.
 
 ## Maintaining this skill
 
