@@ -17,8 +17,18 @@ other half is a judgement call this file describes.
 
 This repository is public and host-agnostic. Before a skill is committed:
 
-- No absolute path from one machine: no home directory, no mounted volume, no
-  drive letter. Use `~`, a relative path, or a config key.
+- No absolute path from one machine. A path passes only when it is relative,
+  starts with `~`, or reaches the machine through an environment variable or a
+  key declared in `config.example.json`. Anything else fails, and a `/tmp`
+  example fails too: use `tempfile` inside `scripts/`.
+- No command that only one operating system has: no `TZ=`, `chmod +x`,
+  `bash x.sh`, `export NAME=`, `setsid` or `nohup`. Put the work in `scripts/`
+  behind `platform.system()`, or write the sentence so it names the platform
+  and the alternative.
+- A host mount is named in exactly one place, `references/host-paths.md`, one
+  `allow <prefix>  key <CONFIG_KEY>  why <one clause>` line per mount, and the
+  key must exist in `config.example.json`. An allowance with no live key is the
+  old blocklist with better manners.
 - No host name, user name, internal repository name, agent id or chat id in
   the procedure. Those are values, not text.
 - No credentials, tokens, cookies, `.env` files or exports of a database.
@@ -31,8 +41,9 @@ If a skill needs a machine-local value, ship `config.example.json` and
 `scripts/setup.py`, and add a `Setup` section to `SKILL.md`:
 
 - Setup probes first, asks second, at most three questions.
-- Setup writes `~/.config/openbot-skills/<slug>.json`, never a file inside the
-  skill folder, so an update cannot erase it.
+- Setup writes into the host's config folder (`%APPDATA%` on Windows, then
+  `$XDG_CONFIG_HOME`, then `~/.config`), never a file inside the skill folder,
+  so an update cannot erase it.
 - The skill reads its config on every run and stops with a clear message when a
   value is missing. It never guesses a path, a port or a time.
 

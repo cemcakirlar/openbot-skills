@@ -2,7 +2,7 @@
 
 Lives outside the skill folder, so installing a new revision never erases it:
 
-    ~/.config/openbot-skills/<slug>.json
+    ~/.config/openbot-skills/<slug>.json, or %APPDATA% on Windows
 """
 
 import json
@@ -22,11 +22,27 @@ class ConfigMissing(Exception):
     pass
 
 
+def config_root():
+    """Where this host keeps skill config.
+
+    %APPDATA% on Windows, then $XDG_CONFIG_HOME, then ~/.config, so a host that
+    sets nothing keeps working and a Windows host never gets a POSIX folder.
+    """
+    if os.name == "nt":
+        base = os.environ.get("APPDATA")
+        if base:
+            return pathlib.Path(base) / "openbot-skills"
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    if xdg:
+        return pathlib.Path(xdg) / "openbot-skills"
+    return pathlib.Path("~/.config/openbot-skills").expanduser()
+
+
 def config_path():
     override = os.environ.get("OPENBOT_SKILLS_CONFIG")
     if override:
         return pathlib.Path(override).expanduser()
-    return pathlib.Path("~/.config/openbot-skills").expanduser() / f"{SLUG}.json"
+    return config_root() / f"{SLUG}.json"
 
 
 def load():

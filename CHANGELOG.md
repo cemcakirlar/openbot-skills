@@ -13,10 +13,35 @@ Version meaning here:
 A skill's own revision number is separate: it lives in the skill name in
 OpenBot's library and moves when that one skill is republished.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-12
+
+The portability gate now measures portability instead of remembering machines.
+
+### Added
+
+- `tests/paths.fixtures` and `tests/commands.fixtures`, with the runner inside
+  `doctor.py`: every case states whether it must pass or fail, so a rule that
+  stops matching the machine in front of it goes red here first. The failing
+  cases come from a second host's skills, with agent ids and folder names
+  replaced by placeholders.
+- A command check: `TZ=`, `chmod`, `bash x.sh`, `export NAME=`, `setsid`,
+  `nohup` and `/tmp` in skill text fail, unless the same line names the
+  platform or says the step is optional. The OS assumption usually lives in the
+  prose, where nothing used to look at it.
+- `references/host-paths.md`: one `allow <prefix>  key <CONFIG_KEY>  why ...`
+  line per host mount. The gate reads the key from `config.example.json` and
+  fails the allowance when it is missing, so an exception cannot become a new
+  blocklist.
+- `config.py` in both skills resolves `%APPDATA%` on Windows, then
+  `$XDG_CONFIG_HOME`, then `~/.config`. The gate requires that order.
 
 ### Changed
 
+- The path check is an allowlist. A path passes when it is relative, starts with
+  `~`, or arrives through an environment variable or a declared config key;
+  everything else fails with the fix named in the message. Absolute paths that
+  cover one operating system at a time (`/opt`, `/srv`, `/mnt`, `/Volumes`,
+  `/private`, UNC shares) now fail, and a `/tmp` example fails too.
 - `agent-chat-healthcheck`: routine setup is now deterministic. The skill calls
   `list_routines` first, updates the routine that already runs it whatever its
   name, and creates `transcript-healthcheck` only when none does. The instruction
@@ -26,6 +51,14 @@ OpenBot's library and moves when that one skill is republished.
   (`context-mode/`, `.codex/`, `.cursor/`, `.opencode/`), Python caches and
   virtualenvs, editor and OS clutter, and a scratch folder. No tracked file is
   matched by the new patterns.
+- A skill that failed no longer prints `ok` after its failures.
+
+### Fixed
+
+- The Windows drive pattern needed two backslashes, so a path written the way a
+  Windows host writes it passed the gate untouched.
+- `portable-skill-repo-porting` cloned into `/tmp` in its own example, which the
+  published gate approved and a Windows reader cannot follow.
 
 ## [0.5.0] - 2026-12-12
 

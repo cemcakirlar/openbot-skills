@@ -2,8 +2,9 @@
 """The gate for this repository.
 
 Every skill in `skills/` must be portable before it is pushed: no absolute path
-from one machine, no secret, no personal shortcut, and a frontmatter name that
-matches its folder. Run it by hand, or let CI run it on every push.
+from one machine, no command that only one operating system has, no secret, no
+personal shortcut, and a frontmatter name that matches its folder. Run it by
+hand, or let CI run it on every push.
 
     python3 scripts/doctor.py [--quiet] [--fast]
 
@@ -23,26 +24,58 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 README = ROOT / "README.md"
+FIXTURES = ROOT / "tests"
 
 MAX_FILES = 200
 MAX_BYTES = 10 * 1024 * 1024
 MAX_SETUP_SECONDS = 20
+MAX_PER_FILE = 6
 TEXT_SUFFIXES = {".md", ".py", ".json", ".yml", ".yaml", ".sh", ".txt", ".toml"}
 SKIP_NAMES = {"LICENSE", "LICENSE.txt"}
 
 KEBAB = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
-# A path that only exists on the machine it was written on.
-HOST_PATHS = [
-    (re.compile(r"/Users/[A-Za-z0-9._-]+"), "macOS home path"),
-    (re.compile(r"/home/[A-Za-z0-9._-]+"), "Linux home path"),
-    (re.compile(r"/data/[A-Za-z0-9._-]+"), "mounted data path"),
-    (re.compile(r"/mnt/[A-Za-z0-9._-]+"), "mounted volume"),
-    (re.compile(r"/private/[A-Za-z0-9._-]+"), "macOS private path"),
-    (re.compile(r"\b[A-Za-z]:\\\\"), "Windows drive path"),
-    (re.compile(r"192\.168\.\d{1,3}\.\d{1,3}"), "private network address"),
-    (re.compile(r"\b100\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"), "tailnet address"),
+# A path passes only when it is relative, starts with ~, or reaches the machine
+# through an environment variable or a key declared in config.example.json.
+# Everything else names one machine, so it fails. An allowlist can be finished;
+# a list of machines cannot.
+URL = re.compile(r"https?://\S+")
+DEV_NULL = re.compile(r"/dev/null\b")
+SHEBANG = re.compile(r"^\s*#!")
+SHEBANG_ENV = re.compile(r"^#!\s*/usr/bin/env\s+\S+")
+TMP_PATH = re.compile(r"/tmp\b|/var/tmp\b|/private/tmp\b")
+ENV_PREFIX = re.compile(r"^(\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%)")
+
+PATH_PATTERNS = [
+    (re.compile(r"(?<!\w)([A-Za-z]:[\\/][^\s`'\")\]]*)"), "Windows drive path"),
+    (re.compile(r"(\\\\[A-Za-z0-9._$-]+\\[^\s`'\")\]]*)"), "UNC path"),
+    (re.compile(r"(?<![\w`'\"()\[\]{}<>=/\\~%$*?])"
+                r"(/[A-Za-z0-9._~%$-][^\s`'\")\]]*)"), "absolute path"),
 ]
+
+ADDRESSES = [
+    (re.compile(r"(?<![\d.])192\.168\.\d{1,3}\.\d{1,3}(?![\d.])"), "private network address"),
+    (re.compile(r"(?<![\d.])100\.\d{1,3}\.\d{1,3}\.\d{1,3}(?![\d.])"), "tailnet address"),
+]
+
+# A command that only one operating system has. The fix belongs in scripts/,
+# behind platform.system(), or in the sentence that names the platform.
+COMMANDS = [
+    (re.compile(r"\bTZ=\S"), "TZ= prefix is POSIX only", "set the zone in the config"),
+    (re.compile(r"\bexport\s+[A-Za-z_][A-Za-z0-9_]*="), "export NAME= is POSIX only",
+     "read the value from the config"),
+    (re.compile(r"\bchmod\s+[0-7ugoaxX+][0-7ugoaxX+t]*\s"), "chmod is POSIX only",
+     "call the script with this host's interpreter"),
+    (re.compile(r"\bbash\s+\S+\.sh\b"), "bash is POSIX only",
+     "run the script with python3 or name the platform"),
+    (re.compile(r"\bsetsid\b|\bnohup\b"), "setsid/nohup are POSIX only",
+     "start the job from python"),
+    (re.compile(r"(?<![\w/<>])/tmp/|(?<![\w/<>])/var/tmp/"), "/tmp is POSIX only",
+     "use tempfile inside scripts/"),
+]
+# A line that already says where it applies is guidance, not an assumption.
+OS_LINE = re.compile(r"(?i)\b(linux|windows|macos|os x|unix|posix|platform|optional|"
+                     r"elsewhere|host's python)\b")
 
 SECRETS = [
     (re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"), "GitHub token"),
@@ -57,11 +90,17 @@ SECRETS = [
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
+# The one place a host mount may be named, and it has to name its config key:
+#     allow /data/OpenBot/Shared  key OPENBOT_DATA_HOME  why fleet drop folder
+ALLOW = re.compile(r"^\s*allow\s+(\S+)\s+key\s+([A-Za-z0-9_]+)\s+why\s+(.+?)\s*$")
+FIXTURE = re.compile(r"^expect\s{2}([vx])\s{2}(.+?)\s*$")
+
 
 class Report:
     def __init__(self):
         self.failures = 0
         self.checked = 0
+        self.fixtures = 0
 
     def ok(self, name, note=""):
         print(f"ok    {name}" + (f": {note}" if note else ""))
@@ -103,6 +142,89 @@ def script_files(skill):
     if not scripts.is_dir():
         return []
     return sorted(p for p in scripts.rglob("*.py") if "__pycache__" not in p.parts)
+
+
+def path_findings(line, allowances=()):
+    """Every host-specific path on one line, in the order it appears.
+
+    `allowances` are (prefix, config key) pairs from references/host-paths.md,
+    whose key has already been checked against config.example.json.
+    """
+    if SHEBANG.match(line):
+        return [] if SHEBANG_ENV.match(line) else [("absolute path", line.strip())]
+
+    text = URL.sub("", line)
+    out = []
+    if TMP_PATH.search(text):
+        token = TMP_PATH.search(text).group(0)
+        out.append((token, "a temp path is POSIX only, use tempfile inside scripts/"))
+    if DEV_NULL.search(text):
+        out.append(("/dev/null", "read os.devnull inside scripts/"))
+    for pattern, label in PATH_PATTERNS:
+        for match in pattern.finditer(text):
+            token = match.group(1).rstrip(".,;:")
+            if token.startswith("~") or ENV_PREFIX.match(token):
+                continue
+            if any(token.startswith(prefix) for prefix, _ in allowances):
+                continue
+            out.append((token, f"{label}: keep it relative, start it with ~, read it "
+                                "from a config key, or declare the mount in "
+                                "references/host-paths.md"))
+    for pattern, label in ADDRESSES:
+        match = pattern.search(text)
+        if match:
+            out.append((match.group(0), label))
+    return out
+
+
+def command_findings(line):
+    """A command in the text that only one operating system provides."""
+    if OS_LINE.search(line):
+        return []
+    out = []
+    for pattern, label, fix in COMMANDS:
+        match = pattern.search(line)
+        if match:
+            out.append((match.group(0).strip(), f"{label}: {fix}"))
+    return out
+
+
+def host_allowances(report, skill):
+    """Read references/host-paths.md, and refuse an allowance with no live key."""
+    path = skill / "references" / "host-paths.md"
+    if not path.is_file():
+        return []
+    keys = set()
+    example = skill / "config.example.json"
+    if example.is_file():
+        try:
+            keys = set(json.loads(example.read_text(encoding="utf-8")))
+        except ValueError:
+            keys = set()
+    out = []
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        match = ALLOW.match(line)
+        if not match:
+            continue
+        prefix, key, _why = match.groups()
+        if key not in keys:
+            report.fail(skill.name, f"references/host-paths.md:{lineno}: key '{key}' "
+                                    "is not in config.example.json, so the allowance "
+                                    "is a blocklist line with a comment")
+            continue
+        out.append((prefix, key))
+    return out
+
+
+def check_config_location(report, skill):
+    """A config folder that only knows `~/.config` breaks on Windows."""
+    config = skill / "scripts" / "config.py"
+    if not config.is_file():
+        return
+    text = config.read_text(encoding="utf-8", errors="replace")
+    if "APPDATA" not in text or "XDG_CONFIG_HOME" not in text:
+        report.fail(skill.name, "scripts/config.py must resolve its folder as %APPDATA% "
+                                "on Windows, then $XDG_CONFIG_HOME, then ~/.config")
 
 
 def check_syntax(report, skill):
@@ -179,9 +301,34 @@ def check_setup_side_effects(report, skill):
                           "The config belongs outside it.")
 
 
+def check_portable_text(report, name, rel, content, allowances):
+    """Paths, commands, secrets and addresses, one file at a time."""
+    hits = 0
+    for lineno, line in enumerate(content.splitlines(), 1):
+        found = [(token, f"{label}") for token, label in path_findings(line, allowances)]
+        found += command_findings(line)
+        for token, label in found:
+            hits += 1
+            if hits <= MAX_PER_FILE:
+                report.fail(name, f"{rel}:{lineno}: '{token}' - {label}")
+        for pattern, label in SECRETS:
+            match = pattern.search(line)
+            if match:
+                report.fail(name, f"{rel}:{lineno}: possible {label}")
+                break
+        if pathlib.PurePosixPath(rel).name not in {"SKILL.md", "README.md"}:
+            match = EMAIL.search(line)
+            if match:
+                report.fail(name, f"{rel}:{lineno}: email address '{match.group(0)}'")
+    if hits > MAX_PER_FILE:
+        report.fail(name, f"{rel}: {hits - MAX_PER_FILE} more finding(s) in this file")
+    return hits
+
+
 def check_skill(report, skill, readme_text, run_setup=True):
     name = skill.name
     report.checked += 1
+    before = report.failures
     skill_md = skill / "SKILL.md"
 
     if not skill_md.is_file():
@@ -229,23 +376,11 @@ def check_skill(report, skill, readme_text, run_setup=True):
         if not (skill / "references" / "directives-schema.md").is_file():
             report.fail(name, "apply_directives.py without references/directives-schema.md")
 
+    allowances = host_allowances(report, skill)
     for path in text_files(skill):
-        rel = path.relative_to(skill)
+        rel = str(path.relative_to(skill))
         content = path.read_text(encoding="utf-8", errors="replace")
-        for pattern, label in HOST_PATHS:
-            hit = pattern.search(content)
-            if hit:
-                report.fail(name, f"{rel}: {label} '{hit.group(0)}'")
-                break
-        for pattern, label in SECRETS:
-            hit = pattern.search(content)
-            if hit:
-                report.fail(name, f"{rel}: possible {label}")
-                break
-        if path.name not in {"SKILL.md", "README.md"}:
-            hit = EMAIL.search(content)
-            if hit:
-                report.fail(name, f"{rel}: email address '{hit.group(0)}'")
+        check_portable_text(report, name, rel, content, allowances)
 
     example = skill / "config.example.json"
     setup = skill / "scripts" / "setup.py"
@@ -264,13 +399,60 @@ def check_skill(report, skill, readme_text, run_setup=True):
 
     check_syntax(report, skill)
     check_setup_contract(report, skill)
+    check_config_location(report, skill)
     if run_setup:
         check_setup_side_effects(report, skill)
 
     if readme_text and f"skills/{name}/SKILL.md" not in readme_text:
         report.fail(name, "no catalog row in README.md")
 
-    report.ok(name)
+    if report.failures == before:
+        report.ok(name)
+
+
+def read_fixtures(name):
+    """One `expect  v|x  <text>` case per line, taken as opaque text."""
+    path = FIXTURES / name
+    if not path.is_file():
+        return None
+    cases = []
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match = FIXTURE.match(line)
+        if not match:
+            cases.append((lineno, "?", line, "not an `expect  v|x  <text>` line"))
+            continue
+        expect, text = match.groups()
+        body = text.split("  slug ", 1)[0]
+        cases.append((lineno, expect, body, ""))
+    return cases
+
+
+def check_fixtures(report):
+    """Both directions: a v line may not be flagged, an x line must be.
+
+    A gate with only failing samples rots: the samples pass, and the rule quietly
+    stops matching the machine in front of it.
+    """
+    suites = [("paths.fixtures", path_findings), ("commands.fixtures", command_findings)]
+    for filename, check in suites:
+        cases = read_fixtures(filename)
+        if cases is None:
+            report.fail("tests", f"{filename} is missing: the gate has no cases to prove "
+                                 "itself against")
+            continue
+        for lineno, expect, text, broken in cases:
+            report.fixtures += 1
+            if broken:
+                report.fail("tests", f"{filename}:{lineno}: {broken}")
+                continue
+            found = check(text)
+            if expect == "v" and found:
+                report.fail("tests", f"{filename}:{lineno}: must pass but was flagged "
+                                     f"'{found[0][0]}'")
+            elif expect == "x" and not found:
+                report.fail("tests", f"{filename}:{lineno}: must fail but passed: {text}")
 
 
 def main(argv):
@@ -286,6 +468,8 @@ def main(argv):
 
     readme_text = README.read_text(encoding="utf-8") if README.is_file() else ""
 
+    check_fixtures(report)
+
     folders = sorted(p for p in SKILLS.iterdir() if p.is_dir() and not p.name.startswith("."))
     if not folders:
         print("FAIL  skills/: no skill folders")
@@ -296,9 +480,10 @@ def main(argv):
     if not quiet or report.failures:
         print()
     if report.failures:
-        print(f"{report.failures} failure(s) across {report.checked} skill(s)")
+        print(f"{report.failures} failure(s) across {report.checked} skill(s), "
+              f"{report.fixtures} fixture case(s)")
         return 1
-    print(f"clean: {report.checked} skill(s)")
+    print(f"clean: {report.checked} skill(s), {report.fixtures} fixture case(s)")
     return 0
 
 

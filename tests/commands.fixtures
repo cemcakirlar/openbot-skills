@@ -1,0 +1,15 @@
+# Command check. Same format. These run against the prose, not the scripts.
+# A line that already names the platform, or says a step is optional, passes:
+# it is guidance a reader can follow, not an assumption about the machine.
+expect  x  TZ=Europe/Istanbul date '+%H:%M'
+expect  x  chmod +x scripts/ledger.py
+expect  x  bash scripts/run.sh
+expect  x  export OPENBOT_HOME=/data/OpenBot
+expect  x  rm -rf /tmp/stack
+expect  x  setsid nohup python3 runner.py >log 2>&1 &
+expect  v  export each agent's profile and routines from the OpenBot database
+expect  v  python3 scripts/export_db.py --out state/
+expect  v  the workflow UI has an Export (API) button
+expect  v  # bash (Linux hosts)
+expect  v  (chmod +x optional; run it with this host's Python: python.exe on Windows, python3 elsewhere)
+expect  v  python3 scripts/setup.py --agents-root PATH

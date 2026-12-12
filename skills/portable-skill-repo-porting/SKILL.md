@@ -37,13 +37,27 @@ agent notes, machine configs) stay separate.
 
 - folder name equals frontmatter `name`, kebab-case
 - description present, 40 to 600 characters
-- no absolute host path: home directories, mounted volumes, drive letters,
-  private network addresses
+- path safety as an allowlist, never a list of machines: a path passes when it
+  is relative, starts with `~`, or arrives through an environment variable or a
+  declared config key. A blocklist of known hosts can never finish, because each
+  new machine brings a new one.
+- one declared place for the mounts that must stay, one line per mount naming
+  the config key behind it, and the gate fails when that key is missing from
+  the example config. An exception with no key is the same blocklist, one line
+  longer.
+- POSIX-only commands: `TZ=`, `chmod`, `bash x.sh`, `export NAME=`, and a temp
+  path written as one fixed folder. They exist on one platform, and the OS
+  assumption usually sits in the prose, so a check that reads only scripts sees
+  none of it.
 - no secret pattern: provider tokens, private keys, `key = "value"` shaped
   strings
 - no `config.json` or `.env` committed, no policy file such as `directives.md`
 - file count and total size under the bundle limit
 - a catalog row in `README.md` pointing at the skill
+- a fixture file of cases marked must-pass or must-fail, run by the gate itself.
+  Only-failing samples rot silently, and only-passing samples make the gate a
+  comment. Real lines from a second host are the cheapest honest cases; replace
+  its ids and folder names, keep the shape.
 - exit 1 with one line per failure
 
 Wire the same script to CI on push and pull request. On a public repository the
@@ -125,8 +139,8 @@ When a skill carries household rules, preferences or private conventions:
 ## 9. Verify from a clean clone, never from the source folder
 
 ```bash
-git clone <repo> /tmp/<name>-test
-cd /tmp/<name>-test && python3 scripts/doctor.py
+git clone <repo> ../<name>-test
+cd ../<name>-test && python3 scripts/doctor.py
 cd skills/<slug> && python3 scripts/setup.py
 python3 scripts/<entry>.py <real arguments>
 ```

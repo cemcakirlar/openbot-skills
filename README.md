@@ -89,14 +89,37 @@ python3 scripts/doctor.py --fast   # skips that run, for a quick edit loop
 The gate fails on:
 
 - a frontmatter name that does not match its folder, or a folder that is not kebab-case
-- an absolute host path, a private network address, a secret, or a committed `.env`
+- a host path that is not relative, does not start with `~`, and does not arrive
+  through an environment variable or a declared config key
+- a command that only one operating system has: `TZ=`, `chmod`, `bash x.sh`,
+  `export NAME=`, `setsid`, `nohup`, `/tmp`
+- an allowance in `references/host-paths.md` whose key is not in `config.example.json`
+- a private network address, a secret, or a committed `.env`
 - a household rules file such as `directives.md`
 - a missing or oversized description, an empty body, too many files
 - a script that does not compile
 - `setup.py` without `config.example.json`, a `Setup` section, an
   `OPENBOT_SKILLS_CONFIG` override, an `ASK:` line, or documented exit codes
+- a `config.py` that does not resolve `%APPDATA%`, then `$XDG_CONFIG_HOME`,
+  then `~/.config`
 - a setup run that writes anything inside the skill folder
 - a missing catalog row in this README
+
+## Fixtures
+
+The gate proves itself against `tests/paths.fixtures` and
+`tests/commands.fixtures`. One case per line:
+
+```text
+expect  v  a line that must pass
+expect  x  a line that must fail  slug where-it-came-from  why one clause
+```
+
+Both directions matter: a suite with only must-fail cases lets the rule rot
+against a machine nobody tested, and a suite with only must-pass cases turns the
+gate into a comment. An `x` line carries the slug and the reason so a later
+reader knows what the shape looked like in the wild; the runner strips both
+before it checks, so the label can never change the result.
 
 The same check runs on every push and pull request. A failing check does not
 reject the push; it turns the commit red.

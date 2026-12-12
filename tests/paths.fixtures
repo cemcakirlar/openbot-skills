@@ -1,0 +1,36 @@
+# Portable path check. v = must pass, x = must fail. One case per line.
+# A v line carries only the text. An x line carries slug and why, stripped before
+# the check, so the reason never changes the result.
+expect  v  python3 <skill-dir>/scripts/ela_comfy.py setup --check
+expect  v  cd skills/<slug> && python3 scripts/setup.py
+expect  v  ~/OpenBot/Agents
+expect  v  ~/.config/openbot-skills/agent-designer.json
+expect  v  .config/openbot-skills/<slug>.json
+expect  v  %APPDATA%\openbot-skills\agent-designer.json
+expect  v  $XDG_CONFIG_HOME/openbot-skills/x.json
+expect  v  $OPENBOT_AGENTS_ROOT/Agents/<agent>
+expect  v  #!/usr/bin/env python3
+expect  v  https://github.com/cemcakirlar/openbot-skills/blob/main/README.md
+expect  v  [the notes](references/designer-notes.md)
+expect  v  settings.json
+expect  v  scripts/config.py
+expect  x  /data/OpenBot/Shared  slug openbot_paths  why Linux mount baked into a module constant
+expect  x  /data/Shared  slug ela-comfy  why legacy fallback path kept as last resort
+expect  x  /data/.config/OpenBot/agent-api-keys/.vault  slug comfyui-imagegen-multi  why vault root hardcoded beside a config key that already exists
+expect  x  /data/OpenBot/Agents/<agentId>/AGENTS.md  slug ops-multi-agent-persona-sync  why per-agent path in prose
+expect  x  /data/OpenBot/Agents/x  slug openbot-state-workflow  why mapped host path in a layout note
+expect  x  /data/OpenBot/Shared/Data/agent-data.db  slug rulebook-engine  why database path as a probe candidate
+expect  x  /data/.../outputs/x.png  slug ela-comfy  why POSIX example that a Windows reader copies verbatim
+expect  x  /tmp/stack.json  slug ela-comfy  why POSIX temp file in a validated command
+expect  x  /Users/x/OpenBot/Agents  slug verified  why macOS home path
+expect  x  /home/x/openbot  slug verified  why Linux home path
+expect  x  /opt/app/x  slug verified  why service install path
+expect  x  /srv/x  slug verified  why service install path
+expect  x  /Volumes/disk/x  slug verified  why macOS volume
+expect  x  /mnt/x  slug verified  why mounted volume
+expect  x  /private/x  slug verified  why macOS private path
+expect  x  C:\Users\x\skill  slug verified  why Windows path with one backslash, invisible to the published gate
+expect  x  D:/work/x  slug mine  why Windows drive with forward slashes, missed by the same pattern for a different reason
+expect  x  \\server\share\x  slug mine  why UNC path, no drive letter so no rule sees it
+expect  x  192.168.1.10/share  slug verified  why private network address
+expect  x  100.101.102.103/x  slug verified  why tailnet address
