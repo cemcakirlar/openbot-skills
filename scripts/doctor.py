@@ -67,6 +67,9 @@ ROOTS = {
     "Applications", "app", "workspace",
 }
 PATTERN_META = re.compile(r"[\\^$\[\]()*+?{}|]")
+# app and workspace are roots in a container, and also the first word of a web
+# route. A method right before the token says which one this is.
+ROUTE_PREFIX = re.compile(r"(?i)\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+$")
 
 ADDRESSES = [
     (re.compile(r"(?<![\d.])192\.168\.\d{1,3}\.\d{1,3}(?![\d.])"), "private network address"),
@@ -188,6 +191,8 @@ def path_findings(line, allowances=()):
                 first = token.split("/")[1] if token.count("/") >= 1 else ""
                 if first not in ROOTS:
                     continue  # /prompt and /multi-agent are routes, not host paths
+                if ROUTE_PREFIX.search(text[:match.start()][-10:]):
+                    continue  # GET /app/dashboard is a route, not a container root
             if any(token.startswith(prefix) for prefix, _ in allowances):
                 continue
             out.append((token, f"{label}: keep it relative, start it with ~, read it "

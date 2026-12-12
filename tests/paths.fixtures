@@ -51,3 +51,20 @@ expect  v  /multi-agent-persona-sync  slug ops-multi-agent-persona-sync  why a s
 expect  v  re.sub(r"/AGENTS\.md$", "", rel)  slug openbot-state-workflow  why a regex literal
 expect  v  "\\concept\\Deep_Throat.safetensors"  slug ela-comfy  why a model subfolder inside a preset JSON, not a share
 expect  v  <mount>/Shared  slug sous  why a placeholder a reader substitutes
+# A route whose first segment is a container root, and the container path it is
+# not. Only the method in front of the token tells them apart.
+expect  v  GET /app/dashboard  slug sous  why a web route that starts with a container root
+expect  v  GET /workspace/x  slug sous  why the same shape, second word
+expect  x  WORKDIR /app/dashboard  slug ours  why a container working dir is still a host path
+expect  x  COPY . /workspace/src  slug ours  why a container mount inside a Dockerfile line
+# Ten red lines from a second corpus, one per shape, measured on this gate.
+expect  x  ``/data/OpenBot/Shared`` (only when it exists on this host)  slug openbot_paths  why a path in double backticks, the markdown form that used to hide it
+expect  x  _DATA_DEFAULT_HOME = Path("/data/OpenBot")  slug openbot_paths  why a path in a python literal
+expect  x  return shared_dirs() + (Path("/data/Shared"),)  slug ela-comfy  why a legacy fallback tuple, quote and paren around the same token
+expect  x  VAULT_ROOT = "/data/.config/OpenBot/agent-api-keys/.vault"  slug comfyui-imagegen  why a secret root as a module constant
+expect  x  config_root = os.environ.get("OPENBOT_CONFIG_DIR") or "/data/.config/OpenBot"  slug ela-comfy  why a hardcoded default beside the env var meant to replace it
+expect  x  (`/data/OpenBot/Agents/<agentId>/AGENTS.md`). Merge the shared block  slug ops-multi-agent-persona-sync  why a per-agent path in prose inside brackets
+expect  x  patch_wf <workflow> --set-file <base> --set-file <shared> --out /tmp/stack.json  slug ela-comfy  why a fixed temp folder inside a command a reader copies
+expect  x  git switch state/<host> 2>/dev/null || git switch -c state/<host> origin/main  slug openbot-state-workflow  why a device node in a fallback chain
+expect  x  Windows: `C:/Users/...` with forward slashes, never `/C:/...`  slug comfyui-imagegen  why the drive path a Windows reader copies, and the wrong form beside it
+expect  x  candidates.append(Path("/data/OpenBot/Shared/Data/agent-data.db"))  slug rulebook-engine  why a database probe candidate

@@ -13,6 +13,21 @@ Version meaning here:
 A skill's own revision number is separate: it lives in the skill name in
 OpenBot's library and moves when that one skill is republished.
 
+## [0.6.2] - 2026-12-12
+
+### Added
+
+- Fourteen fixture cases from a second corpus: ten red lines measured on this
+  gate, one per shape, and two pairs that separate a route from a container path.
+  The corpus reports 35 findings across 18 skills in total; ten covers every
+  shape once, which is what a fixture file is for.
+
+### Fixed
+
+- `app` and `workspace` are container roots and also the first word of a web
+  route. An HTTP method in front of the token decides which one it is, so
+  `GET /app/dashboard` passes while `WORKDIR /app/dashboard` fails.
+
 ## [0.6.1] - 2026-12-12
 
 ### Fixed
