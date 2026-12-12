@@ -13,6 +13,16 @@ Version meaning here:
 A skill's own revision number is separate: it lives in the skill name in
 OpenBot's library and moves when that one skill is republished.
 
+## [Unreleased]
+
+### Fixed
+
+- `fleet_window.py` listed only agents that wrote in the window, so a silent
+  agent vanished from the audit instead of showing up as a finding: no block, no
+  name, exit 0. Every known agent now gets a bucket, quiet ones end the text as
+  `silent (n with no messages in window): ...`, JSON marks them `"silent": true`,
+  and a single quiet agent comes back with exit 3 instead of an empty report.
+
 ## [0.6.2] - 2026-12-12
 
 ### Added
