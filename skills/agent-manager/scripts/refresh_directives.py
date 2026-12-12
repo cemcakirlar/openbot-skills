@@ -56,7 +56,12 @@ def main(argv):
     if (root / fleet.AGENTS_NAME).is_file():
         targets = [root / fleet.AGENTS_NAME]
     else:
-        targets = sorted(root.glob(f"*/{fleet.AGENTS_NAME}"))
+        # Only agent workspaces: a sibling folder that merely holds an AGENTS.md
+        # is not one, and skipping it every run would keep the check red.
+        targets = [workspace / fleet.AGENTS_NAME
+                   for workspace in fleet.agent_dirs(
+                       root, cfg.get("agent_prefix", "agent-"))
+                   if (workspace / fleet.AGENTS_NAME).is_file()]
     if not targets:
         print(f"no {fleet.AGENTS_NAME} under {root}")
         return 1
