@@ -13,6 +13,24 @@ Version meaning here:
 A skill's own revision number is separate: it lives in the skill name in
 OpenBot's library and moves when that one skill is republished.
 
+## [0.6.1] - 2026-12-12
+
+### Fixed
+
+- The absolute-path pattern skipped a path beside a quote, a backtick, a bracket
+  or a brace, which is exactly how skill text writes one. Four backticked paths
+  on a second host went unseen while their bare-prose twin was caught. The
+  lookbehind now skips only what makes a token relative: a word character, a
+  dot, a slash, a backslash or an environment sigil.
+- Widening the net needs three filters, or the gate flags routes and regular
+  expressions as host paths. A token after `.` is relative, a token carrying a
+  regex metacharacter is a pattern, and a first segment outside the top-level
+  roots is a route, a slash command or a placeholder. The root list is closed,
+  so it is not a blocklist of machines. A UNC token with a doubled backslash
+  inside it is JSON escaping, not a share.
+- Twelve fixture cases from a real skill corpus, four must-fail and eight
+  must-pass, so the shape that hid the paths stays covered.
+
 ## [0.6.0] - 2026-12-12
 
 The portability gate now measures portability instead of remembering machines.

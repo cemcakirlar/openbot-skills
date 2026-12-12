@@ -37,3 +37,17 @@ expect  x  D:/work/x  slug mine  why Windows drive with forward slashes, missed 
 expect  x  \\server\share\x  slug mine  why UNC path, no drive letter so no rule sees it
 expect  x  192.168.1.10/share  slug verified  why private network address
 expect  x  100.101.102.103/x  slug verified  why tailnet address
+# The shape a real skill uses: a path inside backticks, a string, a link or a
+# literal, and the four shapes that look like a path but are not one.
+expect  x  see `/data/OpenBot/Shared` here  slug sous  why a backticked path is how markdown writes one
+expect  x  _DATA_DEFAULT_HOME = Path("/data/OpenBot")  slug openbot_paths  why a path inside a python literal
+expect  x  [open](/data/OpenBot/Shared)  slug sous  why a markdown link target
+expect  x  ('C:\Users\x\skill')  slug sous  why a windows path in a literal, invisible while the lookbehind skips quotes
+expect  v  ./outputs  slug comfyui-imagegen  why the default download folder, dotted and relative
+expect  v  ../<name>-test  slug portable-skill-repo-porting  why the parent-relative clone folder in the fixed example
+expect  v  GET /prompt  slug comfyui-imagegen  why an HTTP route, not a path
+expect  v  /v1/jobs/{jobId}/events  slug mockup  why an API route carrying a placeholder
+expect  v  /multi-agent-persona-sync  slug ops-multi-agent-persona-sync  why a slash command
+expect  v  re.sub(r"/AGENTS\.md$", "", rel)  slug openbot-state-workflow  why a regex literal
+expect  v  "\\concept\\Deep_Throat.safetensors"  slug ela-comfy  why a model subfolder inside a preset JSON, not a share
+expect  v  <mount>/Shared  slug sous  why a placeholder a reader substitutes

@@ -46,12 +46,27 @@ SHEBANG_ENV = re.compile(r"^#!\s*/usr/bin/env\s+\S+")
 TMP_PATH = re.compile(r"/tmp\b|/var/tmp\b|/private/tmp\b")
 ENV_PREFIX = re.compile(r"^(\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%)")
 
+# The lookbehind may only skip what makes a token relative: a word character,
+# a dot (./x and ../x), a slash, a backslash, or an environment sigil. Written in
+# backticks or inside a Python string is how real skill text spells a path, so a
+# quote or a bracket must not hide one.
 PATH_PATTERNS = [
     (re.compile(r"(?<!\w)([A-Za-z]:[\\/][^\s`'\")\]]*)"), "Windows drive path"),
     (re.compile(r"(\\\\[A-Za-z0-9._$-]+\\[^\s`'\")\]]*)"), "UNC path"),
-    (re.compile(r"(?<![\w`'\"()\[\]{}<>=/\\~%$*?])"
-                r"(/[A-Za-z0-9._~%$-][^\s`'\")\]]*)"), "absolute path"),
+    (re.compile(r"(?<![\w./\\~%$*?])(/[A-Za-z0-9._~%$-][^\s`'\")\]]*)"),
+     "absolute path"),
 ]
+
+# A path on a machine starts at a top-level root. A fixed list of roots is closed;
+# a list of machines is not. Anything else is an HTTP route, a slash command or a
+# placeholder, and the reader knows what it is.
+ROOTS = {
+    "usr", "etc", "var", "opt", "srv", "mnt", "media", "home", "root", "tmp",
+    "private", "Users", "Volumes", "data", "dev", "proc", "sys", "run", "boot",
+    "lib", "lib64", "snap", "nix", "bin", "sbin", "System", "Library",
+    "Applications", "app", "workspace",
+}
+PATTERN_META = re.compile(r"[\\^$\[\]()*+?{}|]")
 
 ADDRESSES = [
     (re.compile(r"(?<![\d.])192\.168\.\d{1,3}\.\d{1,3}(?![\d.])"), "private network address"),
@@ -165,6 +180,14 @@ def path_findings(line, allowances=()):
             token = match.group(1).rstrip(".,;:")
             if token.startswith("~") or ENV_PREFIX.match(token):
                 continue
+            if label == "UNC path" and token.count("\\\\") >= 2:
+                continue  # a JSON-escaped pair of backslashes is a subfolder, not a share
+            if label == "absolute path":
+                if PATTERN_META.search(token):
+                    continue  # a regex or a route carries a metacharacter
+                first = token.split("/")[1] if token.count("/") >= 1 else ""
+                if first not in ROOTS:
+                    continue  # /prompt and /multi-agent are routes, not host paths
             if any(token.startswith(prefix) for prefix, _ in allowances):
                 continue
             out.append((token, f"{label}: keep it relative, start it with ~, read it "
