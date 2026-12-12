@@ -22,6 +22,15 @@ OpenBot's library and moves when that one skill is republished.
   name, exit 0. Every known agent now gets a bucket, quiet ones end the text as
   `silent (n with no messages in window): ...`, JSON marks them `"silent": true`,
   and a single quiet agent comes back with exit 3 instead of an empty report.
+- `fleet_window.py` no longer lets a bad input look like silence: `--since` and
+  `--until` are parsed as ISO times, a reversed window is an argparse error, and
+  `--chars` below 1 is clamped where it used to lengthen the text and invent a
+  message.
+- A message whose thread row is missing is reported as unattributable in a
+  warning line instead of disappearing into the silent list. Agents that share a
+  name, an unknown `--agent` id, a numeric name and a name with a line break each
+  give one honest line. A missing store exits 2 as `SKILL.md` always said, not 1
+  with a traceback.
 
 ## [0.6.2] - 2026-12-12
 
