@@ -15,6 +15,21 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+### Added
+
+- `agent-manager` runs a teammate's whole life instead of one moment: create
+  from a brief, audit the fleet in one table, change a profile, skill or routine,
+  promote a habit out of a note, and retire an agent with its work moved first.
+  The create flow and the host-directives contract are carried over from
+  `agent-designer`, which is now deprecated.
+
+### Deprecated
+
+- `agent-designer` is superseded by `agent-manager` and carries the same rule set.
+  It stays in the catalog until one real create run has passed through its
+  successor, then it is removed. Do not install both for the same agent: two
+  skills that claim the same job make the match ambiguous.
+
 ### Fixed
 
 - `fleet_window.py` listed only agents that wrote in the window, so a silent

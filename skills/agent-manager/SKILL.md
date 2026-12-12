@@ -1,0 +1,222 @@
+---
+name: agent-manager
+description: "Run the teammate fleet: create a new OpenBot teammate from a brief, then audit, update, promote notes and retire existing ones. Use when the owner asks for a new agent or a specialist, when a fleet checkup is due, when an agent's profile, skills or routines must change, or when an agent is retired."
+---
+
+# Agent manager
+
+Outcome: a teammate that sits in the sidebar with one job and a voice of its own,
+or an existing teammate whose profile, rules and notes now agree with each other.
+Every change is read back from the live state before it is reported as done.
+
+## When to use
+
+- The owner asks for a new teammate, a specialist, or a whole team.
+- A fleet checkup is due: who exists, what each one owns, where the shape drifted.
+- An existing teammate needs a profile edit, a model, skills, a routine, or a folder.
+- A teammate is retired and its work has to land somewhere first.
+
+When not to use:
+
+- Reading chats to decide what to automate. That is a chat audit, a different skill.
+- A one-off task that a routine or a single request covers. Do not create an agent for it.
+
+## Setup
+
+Run once per machine, right after install.
+
+```bash
+python3 scripts/setup.py --scaffold
+```
+
+The script probes the machine before it asks anything:
+
+- `OPENBOT_AGENTS_ROOT`, then the configured value, then the usual per-OS
+  folders, then a scan for a folder whose children start with `agent-` and carry
+  `AGENTS.md`. One candidate means it writes the config and moves on.
+- Zero or several candidates print an `ASK:` line. Put that one question to the
+  owner, then rerun with `--agents-root <path>`. Never invent a path.
+- `--scaffold` writes an empty directives file: the section headings and one
+  comment each, no rules. It refuses to overwrite an existing file.
+- Config lives in `~/.config/openbot-skills/agent-manager.json` on this host,
+  outside the skill folder, so a new revision never erases it.
+  `OPENBOT_SKILLS_CONFIG` points the config somewhere else.
+
+Exit codes: 0 configured, 2 one answer needed from the owner, 1 error.
+
+## What lives where
+
+One rule, one home. This table decides where an edit belongs.
+
+| Layer | Location | Holds | Written by |
+| --- | --- | --- | --- |
+| Default | inside this skill | the procedure, the schemas, the checks | this repository |
+| Host | the config file plus the directives file | agent folder, directive text, header note | the owner, once per machine |
+| Agent | the agent's own workspace | `# Role Specifics` in `AGENTS.md`, `_my_agent_notes.md` | the agent, reviewed by this skill |
+
+Consequences:
+
+- Never put host text into the skill, and never commit the directives file.
+- Never copy an agent's role section into another agent's workspace.
+- When a fact is true for every teammate, it belongs in the directives file once,
+  not in six workspaces.
+
+## The four fields
+
+1. **One job.** One sentence. What the agent does every time it wakes.
+2. **Anti-jobs.** What it never does, even when asked. The adjacent work goes to
+   another agent.
+3. **Voice.** A few specific words. Match the owner or a named character. Never a
+   generic assistant.
+4. **Wake.** On-demand chat, a standing routine, or both. Quiet when there is
+   nothing to report.
+
+The name is short. The profile `description` carries all four and is capped at
+2,000 characters.
+
+## Create
+
+1. **Intake.** Ask only what no experiment can settle: the one job, a name or
+   voice if the owner cares, on-demand versus routine, who it talks to. Skip
+   anything already answered. Never ask "should I create it" once the job is clear.
+2. **Copy what already works.** Call `list_agents`, then `read_agent` on a working
+   sibling before asking about tools, skills or model. Check the fleet first: if a
+   current agent already covers the job, improve that one instead of adding a twin.
+3. **Write the profile.** Follow `references/profile-schema.md`. Coding agents
+   get the `pstack poteto-mode` bar only when those skills are actually installed;
+   a quality bar is a bar, not a standing instruction. Non-coding agents name the
+   concrete service, inbox or channel, never "use whatever tools you have".
+4. **Create it.** Call `create_agent` with name, title, description, and any
+   folder the work needs. Reversible details such as a colour: pick one, say
+   which, keep moving.
+5. **Read the live profile back** with `read_agent`. The create result is not
+   evidence. Compare name, title and description to what you wrote.
+6. **Apply the rules block** to the new workspace:
+
+   ```bash
+   python3 scripts/apply_directives.py "<workspace>" "<Name>"
+   ```
+
+   It writes the header, the block from the directives file and a
+   `# Role Specifics: <Name>` stub, creates `_my_agent_notes.md` from the
+   template, and exits 3 when the workspace holds a character sheet. Idempotent:
+   the same directives file always produces the same bytes.
+7. **Give the first task:** the new agent fills its own `_my_agent_notes.md` from
+   what it learns, following the four sections and the limits in
+   `references/profile-schema.md`.
+8. **A standing routine,** when the job needs one: call `create_routine` with the
+   new agent's id, a concrete name, an instruction to stay quiet when there is
+   nothing to report, and the coarsest useful schedule. Confirm it with
+   `list_routines` for that agent.
+9. **Report:** name, the one-job line, and that the owner can delete the agent in
+   the app.
+
+## Audit
+
+```bash
+python3 scripts/audit.py <agents-root>
+python3 scripts/audit.py <agents-root> --check   # exit 3 on drift
+```
+
+The table lists each workspace: name, installed skill count, `AGENTS.md` size,
+directives block hash, role bullets, note bullets and note problems. What the
+script cannot see, ask the live fleet for:
+
+- `list_agents` for status, queue and model.
+- `read_agent` for skills, routines, model, folders and browser profile.
+- `list_routines` when a routine's schedule matters.
+
+A healthy fleet has one block hash across every workspace, no note problem, and a
+job per agent that no second agent repeats. Report drift as findings, largest
+first, and propose the fix instead of rewriting six files quietly.
+
+## Update
+
+Read the agent first, change one thing, read it back.
+
+- Profile, model, reasoning effort, account, folders: `update_profile`,
+  `add_agent_folders`, or `update_agents` for the same change on several agents.
+- Skills: `list_local_skills`, then `install_local_skill` for a local one, and
+  `set_skill_enabled` or `uninstall_skill` with the `skillId` from `read_agent`.
+- Routines: `list_routines` first, then `create_routine` or `update_routine`.
+  A corrected fact that a routine uses is an update, not a note.
+- After every change, `read_agent` again and compare. Report only what the live
+  read shows.
+
+## Notes
+
+`_my_agent_notes.md` belongs to its agent. This skill creates it, checks its
+shape, and moves a promoted line out of it, nothing more.
+
+```bash
+python3 scripts/notes.py check <agents-root>
+python3 scripts/notes.py create "<workspace>" "<Name>"
+python3 scripts/notes.py promote "<workspace>" "<habit line>"
+```
+
+- `check` proves the shape: title with the name, the four sections in order, ten
+  bullets at most each, no line twice, no line copied from `AGENTS.md`, and no
+  line that a second agent also wrote.
+- `promote` is the one-way move. It runs only after the rule is already written
+  under the agent's `# Role Specifics`, removes the habit line from the note, and
+  refuses with exit 3 when the rule is not there yet. Promotion is one move, so
+  the rule never lives in two places.
+- Never rewrite an agent's note on its behalf, and never delete a line you cannot
+  trace. A note is the agent's memory, not a second profile.
+
+## Directives
+
+The block is household policy, so it is never committed. Format comes from
+`references/directives-schema.md`; the sentences are written by the owner with
+the installing agent, once, into the directives file from Setup.
+
+```bash
+python3 scripts/refresh_directives.py --check        # report drift, write nothing
+python3 scripts/refresh_directives.py                # update every workspace
+```
+
+- The block's first heading is its start marker. The refresh step splits on that
+  marker and on the role heading, so both must appear exactly once per file.
+- A refresh keeps the header and each agent's role section, replaces the block in
+  place, prints every file's size, and exits 1 when two agents end up with a
+  different block.
+- Removing a section that does not apply is normal. Leaving one empty is not.
+- Do not paste a block from another machine unless the owner asks for it.
+
+## Retire
+
+1. Move what has to survive: notes worth keeping, a routine, a folder of output.
+   Deleting an agent takes its workspace with it.
+2. Ask the owner, because a deletion cannot be undone. One `delete_agent` call
+   with every id to remove, so the owner approves one card.
+3. After deletion, run `audit.py --check` again: a workspace left behind shows up
+   as a drift, not as a silent leftover.
+
+## Verification checklist
+
+Before saying done, every item must be true:
+
+- [ ] `read_agent` shows the intended name, title and profile, under 2,000 characters
+- [ ] `AGENTS.md` exists and carries the block in schema order
+- [ ] `apply_directives.py` exits 0, which also proves no character sheet is left
+- [ ] `_my_agent_notes.md` has the title with the name and the four sections in order
+- [ ] `audit.py --check` is green, or every finding is named in the report
+- [ ] the agent is not duplicating an existing teammate's job
+- [ ] the first real task is known, or the agent is explicitly idle
+
+## Anti-jobs
+
+- Do not create an agent for a one-off task that a routine or a single request covers.
+- Do not pad a profile with tool lists, model essays or "I can also help with".
+- Do not write the directives block into a repository or a second workspace copy.
+- Do not edit a teammate's role section beyond the rule that was promoted there.
+- Do not install, disable or uninstall a shared skill without the owner's word.
+- Do not delete an agent, a routine or a workspace without approval.
+- Do not let `_my_agent_notes.md` grow into a diary, a task log or a second profile.
+
+## References
+
+- `references/directives-schema.md`: the thirteen sections, their order and budgets.
+- `references/notes-template.md`: the note skeleton this skill writes.
+- `references/profile-schema.md`: profile budget, role section shape, note rules.
+- `references/manager-notes.md`: why the layers exist, and how to verify a change.
