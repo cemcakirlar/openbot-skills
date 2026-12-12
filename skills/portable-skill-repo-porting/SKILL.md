@@ -44,7 +44,9 @@ agent notes, machine configs) stay separate.
 - one declared place for the mounts that must stay, one line per mount naming
   the config key behind it, and the gate fails when that key is missing from
   the example config. An exception with no key is the same blocklist, one line
-  longer.
+  longer. Resolve the path at install time first, so the file stays empty: an
+  allowance is for a mount that cannot be resolved, not for a path nobody
+  wanted to move.
 - POSIX-only commands: `TZ=`, `chmod`, `bash x.sh`, `export NAME=`, and a temp
   path written as one fixed folder. They exist on one platform, and the OS
   assumption usually sits in the prose, so a check that reads only scripts sees
