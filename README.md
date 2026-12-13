@@ -9,7 +9,6 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | Skill | What it does | Setup |
 | --- | --- | --- |
 | [agent-chat-healthcheck](skills/agent-chat-healthcheck/SKILL.md) | Finds user friction in local agent chats and proposes skills, agents or routines from it | needs the local chat store |
-| [agent-designer](skills/agent-designer/SKILL.md) | Designs, creates and verifies a teammate: profile fields, intake, rules block, notes (deprecated, use agent-manager) | needs the agents folder and a local directives file |
 | [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, then audits, updates, promotes notes, keeps its own routines installed and retires | needs the agents folder and a local directives file |
 | [cloudflare-worker-site-releases](skills/cloudflare-worker-site-releases/SKILL.md) | Ships a Worker-hosted site with version, changelog and tag in agreement, verifies it live, rolls it back | needs a Cloudflare account; the token comes from the environment |
 | [dokploy-resource-setup](skills/dokploy-resource-setup/SKILL.md) | Creates a remote Postgres and the app beside it on a Dokploy panel, over the safest connection path | needs the panel address |
@@ -57,7 +56,7 @@ Config location: `~/.config/openbot-skills/<slug>.json`, override with the
 ### Who writes a skill's own values
 
 Machine values are probed. Policy is not: the host owner and the installing
-agent write it together, once. `agent-designer` is the case that matters: its
+agent write it together, once. `agent-manager` is the case that matters: its
 rules block is the household's policy, so the repository ships only the format
 (`references/directives-schema.md`) and a scaffold with headings and empty
 sections. The sentences are written into the local directives file and are never

@@ -1,6 +1,6 @@
 ---
 name: shared-branch-pr-flow
-description: "Keep several agents and people working on one repository without losing commits: check open pull requests before opening one, choose the merge style from how many are in flight, repair a moved base by merging it into the branch, and use cherry-pick only as a declared rescue. Use whenever a pull request targets a base branch that someone else is also merging into."
+description: "Keep several agents and people working on one repository without losing commits: check open pull requests before opening one, choose the merge style from how many are in flight, protect the base with a ruleset, repair a moved base by merging it into the branch, and use cherry-pick only as a declared rescue. Use whenever a pull request targets a base branch that someone else is also merging into."
 ---
 
 # Shared branch PR flow
@@ -34,6 +34,10 @@ about the outcome from a summary instead of from her own merge.
    after a fetch, not from a stale local copy.
 3. **Keep scope to one topic.** Unrelated cleanup rides in its own pull
    request; a mixed one cannot be merged early when the base is busy.
+4. **One clone per worker.** Each worker keeps its own clone and a branch named
+   `<worker>/<topic>`; never share a working copy and never write into another
+   worker's clone. Two editors in one working tree lose each other's
+   uncommitted changes, and git gives no warning.
 
 ## Choosing the merge style
 
@@ -45,6 +49,38 @@ about the outcome from a summary instead of from her own merge.
 
 Record the choice in the pull request before merging, so the next person does
 not have to guess.
+
+**Squash names the merger as author.** Squash always authors the new commit with
+the merging account and keeps the branch author only as a `Co-authored-by:`
+trailer. That trailer is an accurate record, not an error, so never rewrite the
+base history to drop it: the force push it needs breaks every clone and retires
+the recorded SHA for a cosmetic gain.
+
+**Rebase only when nobody built on the branch.** Rebase changes every SHA on the
+branch, so allow it only for a branch no one else has based work on; while
+several branches are in flight, keep it out of the allowed merge methods.
+
+## Protecting the base
+
+Before a second worker starts, protect the base with a repository ruleset:
+
+1. Require a pull request (an approval count of 0 is fine for a solo owner) and
+   allow only `squash` and `merge` as merge methods.
+2. Require the real status check, such as the repository's gate, and set it
+   strict, so a queued pull request must merge the base into itself and rerun
+   the gate.
+3. Enable `non_fast_forward` and `deletion`; never enable
+   `required_linear_history` while merge commits are allowed, because it makes
+   that method impossible.
+4. Leave the bypass list empty so the direct-push rejection is real. For an
+   emergency, disable the rule in the repository settings and re-enable it
+   afterwards.
+5. Apply it with the provider's API, for example
+   `gh api -X POST repos/<owner>/<repo>/rulesets --input ruleset.json`, and read
+   the ruleset back to confirm the merge methods and the check name.
+
+Verify the protection with one direct push to the base: it must fail with a
+repository-rule violation and leave the base SHA unchanged.
 
 ## Repairing a moved base
 
@@ -78,5 +114,6 @@ two pull requests from editing the same release lines.
 
 The author's work is on the base through a merge they were told about, the pull
 request is closed or merged with a comment explaining which path was used, the
-base builds and its live version was read back after deploy, and no other open
-pull request lost its base.
+base is protected and a direct push was actually rejected, the base builds and
+its live version was read back after deploy, and no other open pull request lost
+its base.
