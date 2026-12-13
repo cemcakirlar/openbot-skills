@@ -17,6 +17,13 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Removed
 
+- `agent-chat-healthcheck` drops the `LICENSE.txt` and `NOTICE.txt` it
+  inherited from the skill it was built on. The skill has since been rewritten
+  to the point that no sentence of its behaviour is the original, so carrying a
+  PolyForm licence and a third-party notice next to this repository's MIT
+  licence states two different owners for one folder. The folder is now covered
+  by the repository licence like every other skill, and the repository ships no
+  `NOTICE` files as a convention.
 - `agent-designer` is gone from the repository, not only marked deprecated.
   `agent-manager` has covered its job since the previous release, and a retired
   skill left in the catalog is still a second name for one procedure. A host
@@ -93,8 +100,7 @@ OpenBot's library and moves when that one skill is republished.
   revision. `agent-chat-healthcheck`, `local-skill-publishing`,
   `marketplace-skill-forking`, `portable-skill-repo-porting`,
   `publish-identity-gate` and `shared-branch-pr-flow` now match the folder here
-  exactly, including the `LICENSE.txt` and `NOTICE.txt` that
-  `agent-chat-healthcheck` inherited from the skill it was built on.
+  exactly.
 
 ### Fixed
 
