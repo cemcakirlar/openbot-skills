@@ -190,6 +190,11 @@ A routine belongs to one agent, not to a machine, and no shell script can create
 one: OpenBot has no routine command and its local endpoints need an authenticated
 client. So the skill ships the definition, and the agent makes the one tool call.
 
+The live instruction stays short: it names the spec file and says to follow it, so
+the wording can be edited in this repository without touching an installed
+routine. The scope, both tiers, the maturity gate and the report shape all live in
+the spec.
+
 One rule for names: the skill that owns the routine comes first, then the job, as
 in `agent-manager-notes-promotion`. A prefixed name is found again on the next
 install instead of being created a second time, and the owner can tell from the
@@ -209,9 +214,9 @@ python3 scripts/routine_spec.py --verify notes-promotion <live.json>
 
 Install order, once per host, for the agent that runs fleet upkeep:
 
-1. `--print` fills this host's agent folder, directives file and skill folder into
-   the spec. Nothing in the output needs editing, so two installs of the same
-   revision differ only where the host differs.
+1. `--print` fills this host's skill folder into the spec path and renders the
+   routine's short instruction. Nothing in the output needs editing, so two
+   installs of the same revision differ only where the host differs.
 2. Call `list_routines` for that agent first. A routine with the spec's name is an
    update, not a second routine: pass the same fields to `update_routine`.
 3. `create_routine` with the printed object. `runIn: thread` keeps a routine
