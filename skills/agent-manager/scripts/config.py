@@ -51,6 +51,16 @@ def config_path():
     return config_root() / f"{SLUG}.json"
 
 
+def state_path(name):
+    """A state file that belongs to this config, not to every config on the host.
+
+    It lives next to the config file, so a host that points OPENBOT_SKILLS_CONFIG
+    at a second fleet keeps two separate fingerprints instead of one that keeps
+    overwriting the other.
+    """
+    return config_path().parent / SLUG / "state" / name
+
+
 def load():
     path = config_path()
     if not path.is_file():

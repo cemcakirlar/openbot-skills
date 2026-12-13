@@ -42,6 +42,17 @@ tie there is a wrong pick, not a coin toss.
 | `notes.py check` | the note shape, plus no line shared with `AGENTS.md` or another agent | 0, 1 |
 | `notes.py promote` | the rule was written first, so the habit can leave the note | 0, 3 blocked |
 | `audit.py` | one table for the fleet, and one block hash across it | 0, 3 drift with `--check` |
+| `notes_gate.py` | whether a notes pass has a file to read this week | 0 (decision only) |
+| `fleet_audit_gate.py` | the same, plus installed skill names and a 14-day age limit | 0 (decision only) |
+| `directives_gate.py` | which shape the fleet is in: `in-sync`, `all-follow-older`, `split`, `missing-block` | 0 (decision only) |
+| `routine_spec.py --check-all` | every spec against one saved live answer, and a live `agent-manager-*` routine with no spec | 0, 3 drift or missing |
+
+The gates exist because a standing routine is only cheap when it can decide, with
+no model turn, that there is nothing to read. `--status` on the directives gate is
+the same information without the wake line, so a run can quote the verdict instead
+of guessing it from `refresh_directives.py --check` output.
+`gates_selftest.py` proves every branch on a temporary two-workspace fleet, so a
+gate that only worked on one machine fails before it is published.
 
 ## Verification habits
 

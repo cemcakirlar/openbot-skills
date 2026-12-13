@@ -17,6 +17,29 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `agent-manager` ships three routines instead of one, each with its own gate:
+  `notes-promotion`, `fleet-audit` and `directives-sync`. A spec now carries its
+  own `pointer:` block and the gate script it launches, so the live instruction can
+  differ per routine without any code change and one workspace can hold one
+  launcher per routine.
+- `scripts/fleet_audit_gate.py` wakes the audit on a changed file, a changed skill
+  list, or a pass older than 14 days, because a profile, a model or a routine
+  changes in the app and leaves every file untouched.
+- `scripts/directives_gate.py` compares the owner's file with every workspace block
+  and prints one verdict: `in-sync`, `all-follow-older`, `split`, `missing-block`.
+  `--status` says the same in words, so the directives routine repairs only pure
+  propagation and reports a split instead of guessing.
+- `scripts/routine_spec.py --plan` is the whole routine install in one read, and
+  `--check-all` is the whole check in one read: every spec against one saved
+  `list_routines` answer, both directions, so a missing routine and a live
+  `agent-manager-*` routine that no spec describes both fail with exit 3.
+- `setup.py` reads the install back: workspace, note and block counts, directives
+  size and section count, and how many routine specs are waiting. It prints the
+  ordered next steps, so a fresh host is finished by an agent with at most one
+  question to the owner.
+- `config.state_path()` keeps a gate's fingerprint next to the config file, so a
+  host that points `OPENBOT_SKILLS_CONFIG` at a second fleet no longer has one
+  state file overwriting the other.
 - `agent-manager` ships the routine it owns instead of leaving it to memory:
   `references/routines/notes-promotion.md` holds the definition, and
   `scripts/routine_spec.py` renders the exact `create_routine` arguments, installs

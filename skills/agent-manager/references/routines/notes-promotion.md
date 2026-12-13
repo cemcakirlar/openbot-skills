@@ -1,10 +1,19 @@
 ---
 name: agent-manager-notes-promotion
 check: agent-manager-notes-gate.sh
+gate: notes_gate.py
 run_in: thread
 limit_policy: wait
 missed_policy: skip
 schedule: {"kind": "weekly", "weekday": 1, "time": "08:05"}
+pointer: |
+  Fleet notes promotion pass, run from the agent-manager skill.
+
+  Read {{spec_path}} and follow it exactly: the scope, both promotion tiers, the
+  maturity gate, the report shape and the quiet case are all written there.
+
+  Read-only: edit no file anywhere. When nothing passes the gate, call
+  openbot.routine_no_update and send no message.
 ---
 
 # Procedure: fleet notes promotion
@@ -15,9 +24,18 @@ brief.
 
 Read-only: edit no file anywhere.
 
+## Where the values come from
+
+`{{agents_root}}`, `{{directives_path}}` and `{{skill_dir}}` are placeholders, not
+paths. Read them from this host's skill config, the file
+`~/.config/openbot-skills/agent-manager.json` (or the path in
+`OPENBOT_SKILLS_CONFIG`): `agents_root` and `directives_path` are the two keys a
+run needs, and `{{skill_dir}}` is the folder the pointer's file came from. Never
+reuse a path from another machine.
+
 ## Scope
 
-Every agent workspace under {{agents_root}}, meaning a folder whose name starts
+Every agent workspace under `{{agents_root}}`, meaning a folder whose name starts
 with `agent-`. For each one read `_my_agent_notes.md` and `AGENTS.md`.
 
 ## Shape first
@@ -35,7 +53,7 @@ The question is: who needs this rule?
 
 Tier 1, shared block. The rule must hold for every agent, whatever its job: how
 to treat another agent, how to touch shared assets, resource limits, language,
-secrets. Target is {{directives_path}}; read that file and name the exact
+secrets. Target is `{{directives_path}}`; read that file and name the exact
 `# Heading` the rule belongs under, or write "new section".
 
 Tier 2, own profile. The rule only makes sense for that agent's own job, tools or
