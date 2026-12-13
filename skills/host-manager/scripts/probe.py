@@ -10,11 +10,14 @@ import pathlib
 import re
 import shutil
 import subprocess
+from datetime import datetime, timezone
 
 import report
 
 VERSION = re.compile(r"\d+(?:\.\d+)*")
 TIMEOUT = 10
+STAMP = "%Y-%m-%dT%H:%M:%SZ"
+DASHBOARD = {"card": "openbot-dashboard-v1.json", "page": "openbot-dashboard-pages-v1.json"}
 
 
 def _run_both(argv):
@@ -145,8 +148,8 @@ def account(entry):
     wanted = str(entry.get("match", "")).lower()
     if not wanted:
         return report.line(entry["id"], "unverified", "no match key in the config", "owner")
-    home = pathlib.Path.home()
-    oauth = home / ".config" / "OpenBot" / "openbot-mcp-oauth-v1.json"
+    home = openbot_dir()
+    oauth = home / "openbot-mcp-oauth-v1.json"
     if oauth.is_file():
         try:
             data = json.loads(oauth.read_text(encoding="utf-8"))
@@ -155,7 +158,7 @@ def account(entry):
         servers = [str(key).lower() for key in (data.get("servers") or {})]
         if any(wanted in key for key in servers):
             return report.line(entry["id"], "ok", "credential stored", entry.get("lane", "owner"))
-    connector = home / ".config" / "OpenBot" / "openbot-github-connector-v1.json"
+    connector = home / "openbot-github-connector-v1.json"
     if wanted == "github" and connector.is_file():
         return report.line(entry["id"], "ok", "connector configured", entry.get("lane", "owner"))
     return report.line(
@@ -165,6 +168,69 @@ def account(entry):
         entry.get("lane", "owner"),
         f"ask the owner to sign in to {wanted} in the app",
     )
+
+
+def openbot_dir():
+    """Where this OpenBot keeps its own state, which the dashboard lives in."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return pathlib.Path(override).expanduser()
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = pathlib.Path(xdg) if xdg else pathlib.Path("~/.config").expanduser()
+    return base / "OpenBot"
+
+
+def dashboard(item):
+    """A card or a report page exists, read from OpenBot's own store.
+
+    The title is matched exactly: a renamed card is drift, not a lucky hit.
+    """
+    kind = item.get("kind", "card")
+    store = openbot_dir() / DASHBOARD.get(kind, DASHBOARD["card"])
+    wanted = item.get("title", "")
+    lane = item.get("lane", "owner")
+    if not store.is_file():
+        return report.line(
+            item["id"], "unverified", f"no OpenBot dashboard store at {store}", lane,
+            "start OpenBot once, then add the card",
+        )
+    try:
+        data = json.loads(store.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return report.line(item["id"], "unverified", f"cannot read {store}: {exc}", lane)
+    rows = data.get("cards" if kind == "card" else "pages") or []
+    for row in rows:
+        if str(row.get("title", "")) == wanted:
+            return report.line(item["id"], "ok", f"{kind} {str(row.get('id', ''))[:8]} present", lane)
+    return report.line(
+        item["id"], "missing", f"no {kind} titled {wanted!r}", lane, item.get("fix", "")
+    )
+
+
+def history(item):
+    """The last verify run: how old it is and how many records are kept."""
+    import journal
+
+    lane = item.get("lane", "owner")
+    entries = journal.read()
+    if not entries:
+        return report.line(
+            item["id"], "missing", "no verify run recorded", lane, item.get("fix", "run hm verify")
+        )
+    last = entries[-1]
+    stamp = str(last.get("recorded_at", ""))
+    try:
+        moment = datetime.strptime(stamp, STAMP).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return report.line(item["id"], "unverified", f"unreadable timestamp {stamp!r}", lane)
+    age = max(0.0, (datetime.now(timezone.utc) - moment).total_seconds() / 3600)
+    detail = f"{len(entries)} records, last {age:.1f}h ago (exit {last.get('exit')})"
+    limit = item.get("max_age_hours", 192)
+    if age > limit:
+        return report.line(
+            item["id"], "drift", f"{detail}, over {limit}h", lane, item.get("fix", "")
+        )
+    return report.line(item["id"], "ok", detail, lane)
 
 
 def stray_folders(paths):
@@ -190,6 +256,12 @@ def run(declared, data, paths):
     for item in declared.get("info", []):
         if item["id"] not in parked:
             lines.append(info(item, paths))
+    for item in declared.get("dashboard", []):
+        if item["id"] not in parked:
+            lines.append(dashboard(item))
+    for item in declared.get("history", []):
+        if item["id"] not in parked:
+            lines.append(history(item))
     for entry in data.get("repos", []):
         if entry.get("id") and entry["id"] not in parked:
             lines.append(repo(entry, paths))

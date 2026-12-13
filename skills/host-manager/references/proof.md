@@ -8,7 +8,7 @@ not happen.
 
 ```text
 $ HOME=<empty dir> bin/hm verify
-host-manager verify: declared v2, this host accepted v0
+host-manager verify: declared v3, this host accepted v0
 DECLARED
   tool.python3      3.12.3
   ...
@@ -18,14 +18,18 @@ DRIFT
   path.shared_root  <empty dir>/OpenBot/Shared    -> host
                     fix: hm apply creates the folder, or set it in the config
   config            no config at <empty dir>/.config/openbot-skills/...  -> host
+  dashboard.card.drift  no OpenBot dashboard store at <empty dir>/.config/OpenBot/...
+  history.verify    no verify run recorded  -> owner
 UNEXPECTED
   none
+
+recorded <empty dir>/.local/state/openbot-skills/host-manager/history.jsonl
 exit 1
 ```
 
-Files written into the isolated home: 0. Directories: 0. The prop is then
-checked again after the run, so a probe that writes state (a CLI printing its
-version, for instance) would fail it.
+Files written into the isolated home: exactly one, the history line for this
+run. Nothing else appears, not even a `.pyc`. `bin/hm verify --no-record` on the
+same empty home wrote 0 files, which is the replayable form of the old promise.
 
 ## 2. `apply` on a fixture, then `apply` again
 
@@ -80,17 +84,22 @@ not read as "the host is up to date".
 
 ```text
 $ bin/hm verify
+host-manager verify: declared v3, this host accepted v2
 DECLARED
-  tool.python3      3.12.3
-  tool.node         26.15.0
-  tool.git          2.43.0
-  tool.pnpm         present
-  tool.gh           present
-  path.agents_root  <agents root>
-  path.shared_root  <shared root>
-  disk.shared_root  123.7 GB free
-  info.agents       6 agent workspaces
-  info.skills       214 installed skill copies
+  tool.python3             3.12.3
+  tool.node                26.15.0
+  tool.git                 2.43.0
+  tool.pnpm                present
+  tool.gh                  present
+  path.agents_root         <agents root>
+  path.shared_root         <shared root>
+  disk.shared_root         123.7 GB free
+  info.agents              6 agent workspaces
+  info.skills              214 installed skill copies
+  dashboard.card.drift     card 6392e72e present
+  dashboard.card.runs      card 5c86166f present
+  dashboard.page.last_run  page 62569a95 present
+  history.verify           2 records, last 0.0h ago (exit 0)
 DRIFT
   none
 UNEXPECTED
@@ -114,3 +123,32 @@ SHAPE OK
 $ python3 scripts/doctor.py
 clean: 12 skill(s), 74 fixture case(s)
 ```
+
+## 7. The history, one line per run
+
+```text
+$ bin/hm verify --json > a.json
+$ bin/hm verify --json > b.json
+$ tail -1 <state>/history.jsonl
+{"recorded_at": "...", "host": "...", "status": "ok", ...}
+
+extra fields beyond the payload: ['host', 'recorded_at']
+payload identical to --json: True
+lines in the file: 2
+```
+
+Other paths, all run on this machine:
+
+```text
+--no-record on an empty home               0 files written
+--dry-run                                  no state folder created
+history capped at 3, five appends         3 records kept, the newest three
+state folder made unwritable              "history not written: ...", exit unchanged
+record 1029h old                          history.verify  over 192h  -> owner
+no dashboard store on the host            dashboard.card.*  unverified, fix names the store
+card renamed by one word                  dashboard.card.drift  no card titled '...'
+```
+
+The last two are why the title is matched exactly: a renamed card is drift, and a
+card that is simply absent is reported with the title somebody declared, not a
+guess at what it became.

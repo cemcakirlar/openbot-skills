@@ -122,7 +122,7 @@ def check_state():
     if not isinstance(data.get("version"), int):
         fail("declared state has no integer version")
     seen = set()
-    for group in ("tools", "paths", "disk", "info"):
+    for group in ("tools", "paths", "disk", "info", "dashboard", "history"):
         for item in data.get(group, []):
             name = item.get("id")
             if not name:
@@ -135,6 +135,12 @@ def check_state():
                 fail(f"{name}: lane {item.get('lane')!r} is not one of {sorted(LANES)}")
             if "from" in item and "paths" in group and item["from"] not in ("agents_root", "shared_root"):
                 fail(f"{name}: from {item['from']!r} is not a documented config key")
+            if group == "dashboard" and item.get("kind") not in ("card", "page"):
+                fail(f"{name}: dashboard kind {item.get('kind')!r} is not card or page")
+            if group == "dashboard" and not item.get("title"):
+                fail(f"{name}: a dashboard check needs the exact card or page title")
+            if group == "history" and not isinstance(item.get("max_age_hours"), (int, float)):
+                fail(f"{name}: max_age_hours must be a number")
     example = SKILL / "config.example.json"
     if not example.is_file():
         fail("config.example.json is missing")
@@ -165,6 +171,20 @@ def check_portable():
             fail(f"{rel}: looks like a secret: {match.group(0)[:40]}")
 
 
+def check_journal():
+    """A record of last week must survive a new revision of this folder."""
+    sys.path.insert(0, str(SKILL / "scripts"))
+    import journal
+
+    history = journal.path().resolve()
+    if SKILL.resolve() in history.parents:
+        fail(f"the verify history is written inside the skill folder: {history}")
+    if not isinstance(journal.MAX_RECORDS, int) or journal.MAX_RECORDS < 1:
+        fail("journal.MAX_RECORDS must be a positive integer")
+    if not str(history).endswith(journal.FILE):
+        fail(f"the verify history is not named {journal.FILE}")
+
+
 def check_runner():
     runner = SKILL / "bin" / "hm"
     if not runner.is_file():
@@ -181,6 +201,7 @@ def main(argv):
     check_references()
     check_modules()
     check_state()
+    check_journal()
     check_portable()
     check_runner()
     if problems:

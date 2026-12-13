@@ -15,12 +15,25 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+### Added
+
+- `host-manager` keeps a history: every `hm verify` run appends one JSON line to
+  `~/.local/state/openbot-skills/host-manager/history.jsonl`, the same payload
+  `--json` prints plus `recorded_at` and `host`, capped at the last 200 runs.
+  `--no-record` and `--dry-run` skip the write.
+- The dashboard is part of the declared state: `dashboard` checks a card or a
+  report page by its exact title in OpenBot's own store, and `history` checks how
+  long ago the last verify run happened. The declared version goes to 3.
+
 ### Changed
 
+- `hm verify` no longer says it writes nothing. It writes nothing on the host and
+  records its own answer outside the skill folder, so the promise a new revision
+  would otherwise erase is now "the host is not touched".
 - `host-manager` no longer requires `rsync` or `sqlite3`. The declared state
-  drops both, so the version goes to 2, and a host that carries 1 is one
-  `hm apply` behind. Neither tool was used by the skill itself; a required line
-  nobody acts on only woke the weekly routine with the same two sentences.
+  drops both, so the declared version moved and a host that carries an older one
+  is one `hm apply` behind. Neither tool was used by the skill itself; a required
+  line nobody acts on only woke the weekly routine with the same two sentences.
 - `host-manager` says plainly what the exit code counts: a declared line that
   differs. A line under `UNEXPECTED` is reported and leaves the exit code alone,
   because the declared state names nothing it could hold wrong.

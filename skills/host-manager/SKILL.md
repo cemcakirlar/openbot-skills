@@ -27,7 +27,7 @@ Three commands. Nothing else, and no question inside any of them.
 
 ```bash
 bin/hm update    # refresh what is declared; only the clones are touched
-bin/hm verify    # compare this host with the declared state; writes nothing
+bin/hm verify    # compare this host with the declared state; records the answer
 bin/hm apply     # close the diff; a second run prints "no change"
 ```
 
@@ -38,7 +38,9 @@ bin/hm apply     # close the diff; a second run prints "no change"
    differs. Every drift line carries the lane that owns the fix: `host` means
    `hm apply` closes it, `owner` means a person must act and the line says how.
    A line under `UNEXPECTED` is reported and does not change the exit code,
-   because the declared state names nothing it could hold wrong.
+   because the declared state names nothing it could hold wrong. The host is not
+   touched; the answer itself is appended to a history file, one JSON line per
+   run (see `references/verbs.md`). `--no-record` skips that write.
 3. Run `hm apply` to close the `host` lane. It creates missing folders, clones
    missing repositories, writes the config on a first run, and records the
    declared version this host now carries. It never installs system packages:
@@ -69,6 +71,14 @@ This skill stands alone and is meant to stay that way.
 - Features may move here from another skill over time. A move is a copy and then
   a delete, never two halves joined by shared code.
 
+## What is declared
+
+Tools, folders, free disk, the two counters, the dashboard surfaces that must
+exist, and how fresh the last verify run has to be. All of it is data in
+`state/declared.json`; adding a requirement there changes no code. A card or a
+report page counts as a host fact, so `verify` names the missing one and its
+exact title instead of trusting that somebody added it.
+
 ## Failure paths
 
 - **No config** — `verify` uses the documented defaults, adds one drift line
@@ -81,10 +91,16 @@ This skill stands alone and is meant to stay that way.
   typo never silently changes a check.
 - **A path does not exist** — `apply` creates it; if the parent is missing too,
   the line says which config key to set instead of guessing a location.
+- **The history cannot be written** — one line says so and the exit code stays
+  the one the checks gave, because a lost record is not a wrong host.
+- **A card was renamed** — reported as missing with the title that was declared.
+  Titles are matched exactly, so a near miss never counts as a hit.
 
 ## Done means
 
 - `bin/hm verify --json` exits 0 and `counts.drift` is 0.
+- Each run appends exactly one JSON line to the history, and the last line equals
+  what `--json` printed plus `recorded_at` and `host`.
 - A second `bin/hm apply` prints `no change` and exits with the same code
   `verify` would give.
 - `python3 scripts/gate.py` prints `SHAPE OK`.
