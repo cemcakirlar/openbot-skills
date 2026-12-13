@@ -77,7 +77,9 @@ Tools, folders, free disk, the two counters, the dashboard surfaces that must
 exist, and how fresh the last verify run has to be. All of it is data in
 `state/declared.json`; adding a requirement there changes no code. A card or a
 report page counts as a host fact, so `verify` names the missing one and its
-exact title instead of trusting that somebody added it.
+exact title instead of trusting that somebody added it. A folder OpenBot creates
+for itself under the agents root is declared with its reason, so it is not
+reported as a stray one.
 
 ## Failure paths
 

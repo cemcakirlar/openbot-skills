@@ -233,9 +233,16 @@ def history(item):
     return report.line(item["id"], "ok", detail, lane)
 
 
-def stray_folders(paths):
+def stray_folders(paths, declared):
+    """Folders under the agents root that nobody declared.
+
+    A folder OpenBot ships itself is declared in `system_folders` with its
+    reason, so an exception is read by a person instead of guessed by a probe.
+    """
+    known = {entry.get("name") for entry in declared.get("system_folders", []) if entry.get("name")}
     stray, _ = agents(paths)
-    return [f"folder {name} under the agents root is not an agent workspace" for name in stray]
+    return [f"folder {name} under the agents root is not an agent workspace"
+            for name in stray if name not in known]
 
 
 def run(declared, data, paths):

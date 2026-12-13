@@ -141,6 +141,11 @@ def check_state():
                 fail(f"{name}: a dashboard check needs the exact card or page title")
             if group == "history" and not isinstance(item.get("max_age_hours"), (int, float)):
                 fail(f"{name}: max_age_hours must be a number")
+    for entry in data.get("system_folders", []):
+        if not entry.get("name"):
+            fail("system_folders: an entry names no folder")
+        if not entry.get("why"):
+            fail(f"system_folders: {entry['name']} has no reason, so the exception is silent")
     example = SKILL / "config.example.json"
     if not example.is_file():
         fail("config.example.json is missing")

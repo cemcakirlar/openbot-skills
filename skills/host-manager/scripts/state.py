@@ -47,6 +47,11 @@ def load(path=None):
                     raise StateInvalid(f"{item['id']}: title must name the card or page")
             if kind == "history" and not isinstance(item.get("max_age_hours"), (int, float)):
                 raise StateInvalid(f"{item['id']}: max_age_hours must be a number")
+    for entry in data.get("system_folders", []):
+        if not entry.get("name"):
+            raise StateInvalid("system_folders: an entry names no folder")
+        if not entry.get("why"):
+            raise StateInvalid(f"system_folders: {entry['name']} has no reason, so the exception is silent")
     return data
 
 

@@ -53,7 +53,7 @@ def collect():
             f"no config at {config.config_path()}",
             "host", "hm apply writes one from the probe",
         ))
-    unexpected = list(probe.stray_folders(paths))
+    unexpected = list(probe.stray_folders(paths, declared))
     for key in config.unknown_keys(data):
         unexpected.append(f"config key {key} is not known to this skill and was ignored")
     for park in state.dead_parks(declared, data):

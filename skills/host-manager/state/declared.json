@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "tools": [
     {
       "id": "tool.python3",
@@ -68,6 +68,12 @@
       "id": "info.skills",
       "kind": "skills",
       "lane": "host"
+    }
+  ],
+  "system_folders": [
+    {
+      "name": "openbot-workflow-builder",
+      "why": "OpenBot creates it for the workflow canvas assistant, so it is not an agent workspace"
     }
   ],
   "dashboard": [

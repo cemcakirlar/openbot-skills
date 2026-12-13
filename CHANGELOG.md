@@ -24,6 +24,11 @@ OpenBot's library and moves when that one skill is republished.
 - The dashboard is part of the declared state: `dashboard` checks a card or a
   report page by its exact title in OpenBot's own store, and `history` checks how
   long ago the last verify run happened. The declared version goes to 3.
+- `host-manager` declares the folders OpenBot creates for itself under the agents
+  root, with a reason each. `openbot-workflow-builder` was reported as a stray
+  workspace on this host though OpenBot made it for the workflow canvas
+  assistant. A folder with no entry still shows up, so a real stray one is not
+  hidden. The declared version goes to 4.
 
 ### Changed
 
