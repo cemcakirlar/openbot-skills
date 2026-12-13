@@ -34,9 +34,11 @@ bin/hm apply     # close the diff; a second run prints "no change"
 1. Run `hm update` when the declared state may have moved: it pulls the
    configured clones and reports how far behind each one is. A failed clone exits
    1 and names itself, so a network fault never looks like drift.
-2. Run `hm verify`. It prints three sections and exits 0 only when nothing
+2. Run `hm verify`. It prints three sections and exits 0 when no declared line
    differs. Every drift line carries the lane that owns the fix: `host` means
    `hm apply` closes it, `owner` means a person must act and the line says how.
+   A line under `UNEXPECTED` is reported and does not change the exit code,
+   because the declared state names nothing it could hold wrong.
 3. Run `hm apply` to close the `host` lane. It creates missing folders, clones
    missing repositories, writes the config on a first run, and records the
    declared version this host now carries. It never installs system packages:

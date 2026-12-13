@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "tools": [
     {
       "id": "tool.python3",
@@ -33,18 +33,6 @@
       "cmd": "gh",
       "lane": "owner",
       "fix": "install the GitHub CLI and run gh auth login"
-    },
-    {
-      "id": "tool.rsync",
-      "cmd": "rsync",
-      "lane": "owner",
-      "fix": "install the rsync package"
-    },
-    {
-      "id": "tool.sqlite3",
-      "cmd": "sqlite3",
-      "lane": "owner",
-      "fix": "install the sqlite3 package"
     }
   ],
   "paths": [
