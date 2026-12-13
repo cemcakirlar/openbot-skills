@@ -17,6 +17,17 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- Four skills taken in from a working fleet and made host-agnostic:
+  `product-brief` (one-page brief before anyone builds, with
+  `scripts/check-brief.mjs` as the gate), `dokploy-resource-setup` (remote
+  Postgres and app on a Dokploy panel, panel address through
+  `scripts/setup.py`), `cloudflare-worker-site-releases` (version, changelog,
+  tag and live verification in one order) and `skill-deprecation-handoff` (a
+  replacement marked in three places, removal tied to the successor's first real
+  run).
+- `dokploy-resource-setup` stores only the panel address and reads
+  `DOKPLOY_API_KEY` from the environment on each call, so the key never reaches
+  a config file, a log or a message.
 - `agent-manager` ships three routines instead of one, each with its own gate:
   `notes-promotion`, `fleet-audit` and `directives-sync`. A spec now carries its
   own `pointer:` block and the gate script it launches, so the live instruction can

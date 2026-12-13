@@ -11,11 +11,15 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | [agent-chat-healthcheck](skills/agent-chat-healthcheck/SKILL.md) | Finds user friction in local agent chats and proposes skills, agents or routines from it | needs the local chat store |
 | [agent-designer](skills/agent-designer/SKILL.md) | Designs, creates and verifies a teammate: profile fields, intake, rules block, notes (deprecated, use agent-manager) | needs the agents folder and a local directives file |
 | [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, then audits, updates, promotes notes, keeps its own routines installed and retires | needs the agents folder and a local directives file |
+| [cloudflare-worker-site-releases](skills/cloudflare-worker-site-releases/SKILL.md) | Ships a Worker-hosted site with version, changelog and tag in agreement, verifies it live, rolls it back | needs a Cloudflare account; the token comes from the environment |
+| [dokploy-resource-setup](skills/dokploy-resource-setup/SKILL.md) | Creates a remote Postgres and the app beside it on a Dokploy panel, over the safest connection path | needs the panel address |
 | [local-skill-publishing](skills/local-skill-publishing/SKILL.md) | Publishes a settled skill edit as a new revision and proves every installed copy is current | none |
 | [marketplace-skill-forking](skills/marketplace-skill-forking/SKILL.md) | Turns a read-only marketplace skill into one editable local copy, without two versions installed | none |
 | [portable-skill-repo-porting](skills/portable-skill-repo-porting/SKILL.md) | Turns local skills into one public repository with a probe-first setup and a portability gate | none |
+| [product-brief](skills/product-brief/SKILL.md) | Shapes a fuzzy request into a one-page brief with a goal, scope, done checks and pieces | none |
 | [publish-identity-gate](skills/publish-identity-gate/SKILL.md) | Proves what a project is before it gets a label, a category or a card | none |
 | [shared-branch-pr-flow](skills/shared-branch-pr-flow/SKILL.md) | Keeps several hands on one base branch without losing commits | none |
+| [skill-deprecation-handoff](skills/skill-deprecation-handoff/SKILL.md) | Retires a replaced skill with a marker, a removal trigger and repointed references | none |
 
 ## Install
 
