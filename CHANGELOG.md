@@ -15,7 +15,15 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- `host-manager` no longer requires `rsync` or `sqlite3`. The declared state
+  drops both, so the version goes to 2, and a host that carries 1 is one
+  `hm apply` behind. Neither tool was used by the skill itself; a required line
+  nobody acts on only woke the weekly routine with the same two sentences.
+- `host-manager` says plainly what the exit code counts: a declared line that
+  differs. A line under `UNEXPECTED` is reported and leaves the exit code alone,
+  because the declared state names nothing it could hold wrong.
 
 ## [0.7.0] - 2026-12-14
 

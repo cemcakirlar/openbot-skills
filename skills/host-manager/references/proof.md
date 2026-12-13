@@ -8,15 +8,16 @@ not happen.
 
 ```text
 $ HOME=<empty dir> bin/hm verify
-host-manager verify: declared v1, this host accepted v0
+host-manager verify: declared v2, this host accepted v0
 DECLARED
   tool.python3      3.12.3
   ...
 DRIFT
-  tool.rsync        not on PATH                            -> owner
-  path.agents_root  <empty dir>/OpenBot/Agents             -> host
-  path.shared_root  <empty dir>/OpenBot/Shared             -> host
-  config            no config at <empty dir>/.config/...    -> host
+  path.agents_root  <empty dir>/OpenBot/Agents    -> host
+                    fix: hm apply creates the folder, or set it in the config
+  path.shared_root  <empty dir>/OpenBot/Shared    -> host
+                    fix: hm apply creates the folder, or set it in the config
+  config            no config at <empty dir>/.config/openbot-skills/...  -> host
 UNEXPECTED
   none
 exit 1
@@ -45,7 +46,8 @@ no change
 exit 0
 ```
 
-`state_version` in the config went from 0 to 1 after the first run.
+`state_version` in the config went from 0 to 2 after the first run, which is the
+declared version this host now carries.
 
 ## 3. A declared item disappears
 
@@ -88,21 +90,20 @@ DECLARED
   path.shared_root  <shared root>
   disk.shared_root  123.7 GB free
   info.agents       6 agent workspaces
-  info.skills       212 installed skill copies
+  info.skills       214 installed skill copies
 DRIFT
-  tool.rsync        not on PATH  -> owner
-                    fix: install the rsync package
-  tool.sqlite3      not on PATH  -> owner
-                    fix: install the sqlite3 package
+  none
 UNEXPECTED
   folder openbot-workflow-builder under the agents root is not an agent workspace
-exit 1
+exit 0
 ```
 
-`rsync` and `sqlite3` are genuinely absent on this machine, which is what the
-first run was expected to find. Both are `owner` lines, so `apply` leaves them
-alone and says so. `state_version` was written anyway, because no `host` line
-remained: the accepted version records the host side, not the human side.
+`rsync` and `sqlite3` were dropped from the declared state after the first run:
+the machine never needed either, and a required line nobody acts on would wake
+the weekly routine with the same two sentences for as long as it stayed. What
+remains is one folder nobody declared. It is reported, it does not change the
+exit code, and `hm apply` does not touch it, because the declared state cannot
+prove an undeclared folder wrong; that call belongs to the owner.
 
 ## 6. The two gates
 

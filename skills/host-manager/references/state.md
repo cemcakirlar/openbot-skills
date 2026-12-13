@@ -38,7 +38,7 @@ Ships with the skill, so every host reads the same standard.
   "paths": {"agents_root": "~/OpenBot/Agents", "shared_root": "~/OpenBot/Shared"},
   "repos": [{"id": "repo.example", "path": "{shared_root}/example", "remote": "https://example.com/example.git"}],
   "accounts": [{"id": "account.example", "match": "example", "lane": "owner"}],
-  "checks_disabled": [{"id": "tool.rsync", "reason": "this host does not need it"}],
+  "checks_disabled": [{"id": "tool.gh", "reason": "this host never talks to GitHub"}],
   "state_version": 1
 }
 ```
