@@ -1,0 +1,74 @@
+---
+name: skill-deprecation-handoff
+description: "Retire a skill that a successor replaces without breaking the gate or leaving a live reference behind: a one-line deprecation marker in three places, removal tied to the first real run of the successor, live pointers repointed, and a dated fallback that asks the owner instead of deleting alone. Use when one skill takes over another skill's job."
+---
+
+# Skill deprecation handoff
+
+Outcome: the old skill stays readable and findable until the successor has
+proven itself on a real run, then it leaves in one change that breaks no gate,
+no routine and no profile.
+
+## When to use
+
+- A skill is replaced: the new one does the same job, or a wider one, under a
+  new name.
+- Not for a wording fix or a new section in the same skill. That is an edit,
+  and the successor keeps its name.
+- Not for removing a skill nobody replaced. That is a plain deletion, and the
+  owner decides it.
+
+## Procedure
+
+1. **Fix the successor's name once.** Use the same name everywhere: folder,
+   frontmatter `name:`, config file, command paths, README catalog, CHANGELOG.
+   Do not invent a second name for the transition; two names split every
+   reference that follows.
+2. **Keep the old folder in the same change.** Do not delete it while the
+   handoff is open. Two versions are a deliberate exception with an end
+   condition, and the exception is written down with it, otherwise it becomes
+   permanent double maintenance.
+3. **Write the marker as one line in three places.** In the old `SKILL.md`
+   directly under the title, as a blockquote:
+   `> Deprecated: superseded by <new-name>. Kept until the first successful run, then removed.`
+   In the README catalog row, as a suffix: `(deprecated, use <new-name>)`.
+   In `CHANGELOG.md` under `Unreleased` as a `### Deprecated` entry. One line per
+   place; the same sentence retold at length in three places drifts apart.
+4. **Leave the frontmatter alone.** Do not add `deprecated: true`. The gate
+   reads frontmatter strictly, so an extra flag turns it red for no reason, and
+   a red gate is then ignored. The marker lives in the body.
+5. **Tie removal to the successor's first real run.** Create or update a real
+   agent with the successor, read it back, and check what landed. Set a dated
+   fallback: when that date arrives and the successor still has not run, ask the
+   owner. Never delete the old folder on a date alone.
+6. **Repoint every live reference.** Routines, the directives file, note files,
+   agent profiles, `AGENTS.md`. A routine whose target sits in the removed
+   folder keeps running against an empty path, and it reports success.
+7. **Rehearse before writing real files.** Build a throwaway workspace in a
+   temporary folder that a script creates, run the successor's scripts against
+   it, and use the check mode of the write step so it reports drift without
+   writing. Real writes happen only with the owner's approval.
+8. **Run the gate, do not adjust it.** `python3 scripts/doctor.py` must be
+   green. Fixture cases must accept the new commands and still reject the
+   forbidden paths; a gate with only one direction rots quietly.
+9. **One wave, one merge.** Keep the marker, the repointing and any config change
+   in one change. A version tag is the owner's decision unless the repository
+   says otherwise.
+
+## Failure paths
+
+- **Gate red:** take back the flag or the placeholder that broke it and fix the
+  rule. Never relax the gate to let a deprecation through.
+- **Old name still referenced:** report the remaining matches with their paths
+  instead of declaring the handoff done.
+- **Successor has not run yet:** keep the old folder, and say in one line what
+  is waiting and what triggers the removal.
+
+## Done means
+
+- A table of what was added, what stayed, what was removed and what is installed
+  where.
+- A search for the old name, with the remaining matches listed, or a clean zero.
+- The audit numbers and the gate line quoted as printed.
+- The deliberate no-ops named: no deletion, no tag, no owner decision taken
+  silently.
