@@ -62,8 +62,10 @@ reads.
    shape to copy.
 5. A deprecated skill still installed in a workspace. Look in
    `<workspace>/.agents/skills/*/SKILL.md` and the same path under `.claude/`: a
-   sheet whose first ten lines carry `Deprecated:` names its successor on the same
-   line.
+   line near the top that starts with `>` and reads `Deprecated:` marks the sheet,
+   and the same line names the successor. A page that merely talks about
+   deprecation is not one: the marker is a blockquote line, not a mention inside a
+   sentence or a code span.
 
 ## Report
 
