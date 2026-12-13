@@ -210,6 +210,7 @@ python3 scripts/routine_spec.py --print notes-promotion
 python3 scripts/routine_spec.py --print notes-promotion --json
 python3 scripts/routine_spec.py --gate notes-promotion <workspace>
 python3 scripts/routine_spec.py --verify notes-promotion <live.json>
+python3 scripts/routine_spec.py --selftest
 ```
 
 Install order, once per host, for the agent that runs fleet upkeep:
@@ -225,6 +226,8 @@ Install order, once per host, for the agent that runs fleet upkeep:
    folder. Run it once: the first run stores the fingerprint.
 5. Save the `list_routines` result to a file and run `--verify`. Exit 0 means the
    live routine still agrees with the spec; exit 3 names each field that drifted.
+   `--selftest` proves the reader on both shapes, a saved create result and a
+   `list_routines` result, without needing a live routine.
 
 The check script is what makes a standing routine cheap. OpenBot runs it before
 each scheduled run and skips the turn when its last line is `{"wakeAgent": false}`.

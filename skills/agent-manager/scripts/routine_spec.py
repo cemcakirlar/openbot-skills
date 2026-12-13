@@ -200,24 +200,8 @@ def command_gate(args, cfg):
     return 0
 
 
-def command_verify(args, cfg):
-    spec = find_spec(args.slug)
-    path = pathlib.Path(args.live).expanduser()
-    if not path.is_file():
-        print(f"error: live routine JSON not found: {path}")
-        return 1
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError as exc:
-        print(f"error: {path} is not JSON: {exc}")
-        return 1
-
-    wait = tool_args(spec, cfg)
-    live = pick_routine(data, wait["name"])
-    if live is None:
-        print(f"miss: no routine named {wait['name']} in {path.name}")
-        return 3
-
+def compare(wait, live):
+    """Every way a live routine can disagree with the rendered spec."""
     problems = []
     # list_routines nests the schedule under `trigger`; a saved create result may
     # carry it at the top level. Accept both instead of reporting a false drift.
@@ -236,10 +220,31 @@ def command_verify(args, cfg):
                         f"expected {wait.get('checkScript')!r}")
     if not live.get("active", True):
         problems.append("routine is paused")
-    for key, target in (("limitPolicy", "limitPolicy"), ("missedPolicy", "missedPolicy")):
+    for key in ("limitPolicy", "missedPolicy"):
         if key in wait and live.get(key) != wait[key]:
-            problems.append(f"{target} is {live.get(key)!r}, expected {wait[key]!r}")
+            problems.append(f"{key} is {live.get(key)!r}, expected {wait[key]!r}")
+    return problems
 
+
+def command_verify(args, cfg):
+    spec = find_spec(args.slug)
+    path = pathlib.Path(args.live).expanduser()
+    if not path.is_file():
+        print(f"error: live routine JSON not found: {path}")
+        return 1
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        print(f"error: {path} is not JSON: {exc}")
+        return 1
+
+    wait = tool_args(spec, cfg)
+    live = pick_routine(data, wait["name"])
+    if live is None:
+        print(f"miss: no routine named {wait['name']} in {path.name}")
+        return 3
+
+    problems = compare(wait, live)
     if problems:
         print(f"drift: {wait['name']}")
         for problem in problems:
@@ -249,17 +254,68 @@ def command_verify(args, cfg):
     return 0
 
 
+def command_selftest():
+    """Prove the verifier reads both shapes, without a live routine.
+
+    A checker that only knows the shape the tool does not return reports drift on
+    a correct routine, which teaches the owner to ignore exit 3.
+    """
+    spec = find_spec("notes-promotion")
+    wait = tool_args(spec, None)
+    flat = dict(wait, active=True)
+    nested = {
+        "name": wait["name"],
+        "instruction": wait["instruction"],
+        "runIn": wait.get("runIn"),
+        "checkScript": wait.get("checkScript"),
+        "limitPolicy": wait.get("limitPolicy"),
+        "missedPolicy": wait.get("missedPolicy"),
+        "active": True,
+        "trigger": {"schedule": wait["schedule"]},
+    }
+    moved = json.loads(json.dumps(nested))
+    moved["trigger"]["schedule"]["time"] = "23:59"
+    paused = json.loads(json.dumps(nested))
+    paused["active"] = False
+
+    cases = [
+        ("flat create result", flat, []),
+        ("list_routines result", nested, []),
+        ("moved schedule", moved, ["schedule.time"]),
+        ("paused routine", paused, ["paused"]),
+    ]
+    failed = 0
+    for label, live, expect in cases:
+        problems = compare(wait, live)
+        if expect:
+            hit = all(any(token in problem for problem in problems) for token in expect)
+        else:
+            hit = not problems
+        if not hit:
+            failed += 1
+            print(f"selftest: {label}: got {problems or 'no problem'}")
+    if failed:
+        print(f"selftest: {failed} of {len(cases)} case(s) failed")
+        return 1
+    print(f"selftest: {len(cases)} case(s) ok, both shapes read")
+    return 0
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true", help="name every spec in this skill")
     ap.add_argument("--print", dest="print_slug", metavar="SLUG")
     ap.add_argument("--gate", dest="gate_slug", metavar="SLUG")
     ap.add_argument("--verify", dest="verify_slug", metavar="SLUG")
+    ap.add_argument("--selftest", action="store_true",
+                    help="prove the verifier on both routine shapes")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("workspace", nargs="?", help="workspace for --gate")
     ap.add_argument("live", nargs="?", help="saved list_routines JSON for --verify")
     args = ap.parse_args(argv)
 
+    if args.selftest:
+        return command_selftest()
     if args.list or not (args.print_slug or args.gate_slug or args.verify_slug):
         found = specs()
         if not found:
