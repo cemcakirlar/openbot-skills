@@ -107,7 +107,8 @@ The name is short. The profile `description` carries all four and is capped at
 8. **A standing routine,** when the job needs one: call `create_routine` with the
    new agent's id, a concrete name, an instruction to stay quiet when there is
    nothing to report, and the coarsest useful schedule. Confirm it with
-   `list_routines` for that agent.
+   `list_routines` for that agent. The name carries the skill that owns it, as in
+   `agent-manager-notes-promotion`; see Routines.
 9. **Report:** name, the one-job line, and that the owner can delete the agent in
    the app.
 
@@ -183,6 +184,51 @@ python3 scripts/refresh_directives.py                # update every workspace
 - Removing a section that does not apply is normal. Leaving one empty is not.
 - Do not paste a block from another machine unless the owner asks for it.
 
+## Routines
+
+A routine belongs to one agent, not to a machine, and no shell script can create
+one: OpenBot has no routine command and its local endpoints need an authenticated
+client. So the skill ships the definition, and the agent makes the one tool call.
+
+One rule for names: the skill that owns the routine comes first, then the job, as
+in `agent-manager-notes-promotion`. A prefixed name is found again on the next
+install instead of being created a second time, and the owner can tell from the
+name which skill to open when a run goes wrong.
+
+| Spec | Routine | What it does |
+| --- | --- | --- |
+| `notes-promotion` | `agent-manager-notes-promotion` | weekly read of every note, proposes what to promote |
+
+```bash
+python3 scripts/routine_spec.py --list
+python3 scripts/routine_spec.py --print notes-promotion
+python3 scripts/routine_spec.py --print notes-promotion --json
+python3 scripts/routine_spec.py --gate notes-promotion <workspace>
+python3 scripts/routine_spec.py --verify notes-promotion <live.json>
+```
+
+Install order, once per host, for the agent that runs fleet upkeep:
+
+1. `--print` fills this host's agent folder, directives file and skill folder into
+   the spec. Nothing in the output needs editing, so two installs of the same
+   revision differ only where the host differs.
+2. Call `list_routines` for that agent first. A routine with the spec's name is an
+   update, not a second routine: pass the same fields to `update_routine`.
+3. `create_routine` with the printed object. `runIn: thread` keeps a routine
+   report out of the owner's chat until they open the thread.
+4. `--gate <workspace>` writes the check script into that workspace's `scripts`
+   folder. Run it once: the first run stores the fingerprint.
+5. Save the `list_routines` result to a file and run `--verify`. Exit 0 means the
+   live routine still agrees with the spec; exit 3 names each field that drifted.
+
+The check script is what makes a standing routine cheap. OpenBot runs it before
+each scheduled run and skips the turn when its last line is `{"wakeAgent": false}`.
+The gate fingerprints every note, every `AGENTS.md` and the directives file, so a
+run costs tokens only when one of them changed since the last pass.
+
+Renaming an older routine is one `update_routine` call with `name`: the id,
+schedule and run history stay, only the label moves.
+
 ## Retire
 
 1. Move what has to survive: notes worth keeping, a routine, a folder of output.
@@ -203,6 +249,8 @@ Before saying done, every item must be true:
 - [ ] `audit.py --check` is green, or every finding is named in the report
 - [ ] the agent is not duplicating an existing teammate's job
 - [ ] the first real task is known, or the agent is explicitly idle
+- [ ] every routine the agent wakes on carries the skill name, and one this skill
+      owns is checked with `routine_spec.py --verify`
 
 ## Anti-jobs
 
@@ -220,3 +268,5 @@ Before saying done, every item must be true:
 - `references/notes-template.md`: the note skeleton this skill writes.
 - `references/profile-schema.md`: profile budget, role section shape, note rules.
 - `references/manager-notes.md`: why the layers exist, and how to verify a change.
+- `references/routines/`: one file per routine this skill owns, read by
+  `scripts/routine_spec.py`.
