@@ -1,0 +1,88 @@
+---
+name: host-manager
+description: "Takes a bare machine to a fleet-ready host and keeps it there with three commands: update what is declared, verify the machine against it, apply the difference. Use on a new host, after a machine drifts, when a host requirement changes, or when someone asks what is missing on this machine."
+---
+
+# Host manager
+
+Outcome: the machine matches one declared state, or a report says exactly what
+differs and which lane owns each fix.
+
+## When to use
+
+- A host is new and has to become ready for a fleet of agents.
+- A machine drifted: a folder moved, a tool disappeared, a clone is stale.
+- A requirement changed and the host has to catch up with it.
+- Someone asks what this machine has, what it lacks, and what is odd about it.
+
+When not to use:
+
+- Agent profiles, notes, routines, retirement. Those belong to `agent-manager`.
+- Project repositories, tags, deploys. Those belong to `repo-bootstrap`.
+- Installing OpenBot itself or creating the first agent. A person does that.
+
+## Procedure
+
+Three commands. Nothing else, and no question inside any of them.
+
+```bash
+bin/hm update    # refresh what is declared; only the clones are touched
+bin/hm verify    # compare this host with the declared state; writes nothing
+bin/hm apply     # close the diff; a second run prints "no change"
+```
+
+1. Run `hm update` when the declared state may have moved: it pulls the
+   configured clones and reports how far behind each one is. A failed clone exits
+   1 and names itself, so a network fault never looks like drift.
+2. Run `hm verify`. It prints three sections and exits 0 only when nothing
+   differs. Every drift line carries the lane that owns the fix: `host` means
+   `hm apply` closes it, `owner` means a person must act and the line says how.
+3. Run `hm apply` to close the `host` lane. It creates missing folders, clones
+   missing repositories, writes the config on a first run, and records the
+   declared version this host now carries. It never installs system packages:
+   those lines stay under `owner`.
+4. Send what remains to the owner in one short paragraph. This is the only step
+   that needs a model; `hm verify --json` carries every field it needs.
+
+## Setup
+
+The config lives outside the skill folder, so a new revision never erases it:
+`~/.config/openbot-skills/host-manager.json`, overridable with
+`OPENBOT_SKILLS_CONFIG`. `hm apply` writes it on a first run from what the probe
+found. `config.example.json` shows every key, `references/state.md` explains
+what goes in it and what must never go in it, `references/verbs.md` holds one
+page per command, and `references/proof.md` carries the runs that back this
+page.
+
+## Independence
+
+This skill stands alone and is meant to stay that way.
+
+- No import, no read, no call into another skill's folder or config, in either
+  direction. A helper it needs, it copies.
+- Nothing is shared but words: a report may name the lane that owns a fix as
+  plain text, and never opens that skill.
+- Every command answers from the machine and this skill's own config alone, so
+  it works on a host where it is the only skill installed.
+- Features may move here from another skill over time. A move is a copy and then
+  a delete, never two halves joined by shared code.
+
+## Failure paths
+
+- **No config** — `verify` uses the documented defaults, adds one drift line
+  naming the missing file, writes nothing, exits 1.
+- **A tool is missing or too old** — reported under `owner` with the command that
+  fixes it. `apply` does not install packages.
+- **A clone cannot be fetched** — `update` exits 1 and names that clone, rather
+  than reporting the host as behind.
+- **A key the skill does not know** — listed under `UNEXPECTED` and ignored, so a
+  typo never silently changes a check.
+- **A path does not exist** — `apply` creates it; if the parent is missing too,
+  the line says which config key to set instead of guessing a location.
+
+## Done means
+
+- `bin/hm verify --json` exits 0 and `counts.drift` is 0.
+- A second `bin/hm apply` prints `no change` and exits with the same code
+  `verify` would give.
+- `python3 scripts/gate.py` prints `SHAPE OK`.

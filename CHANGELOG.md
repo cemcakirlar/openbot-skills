@@ -15,6 +15,12 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+### Added
+
+- `host-manager`: a bare machine is brought to a fleet-ready host and kept there
+  with three commands, `hm update`, `hm verify` and `hm apply`, over one
+  versioned declared state. It reads no other skill's folder or config.
+
 ### Removed
 
 - `agent-chat-healthcheck` drops the `LICENSE.txt` and `NOTICE.txt` it

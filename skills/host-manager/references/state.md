@@ -1,0 +1,67 @@
+# Declared state and host config
+
+Two files, two jobs, and they never hold the same fact.
+
+| File | Lives | Holds | Changes when |
+|---|---|---|---|
+| `state/declared.json` | inside the skill | kinds, thresholds, lanes, a version | the standard changes |
+| `~/.config/openbot-skills/host-manager.json` | on the host | intent: paths, repos, accounts, parked checks, accepted version | this host changes |
+
+## Declared state
+
+Ships with the skill, so every host reads the same standard.
+
+```json
+{
+  "version": 1,
+  "tools":   [{"id": "tool.git", "cmd": "git", "min": "2.30", "lane": "owner", "fix": "install git 2.30 or newer"}],
+  "paths":   [{"id": "path.agents_root", "from": "agents_root", "lane": "host", "fix": "..."}],
+  "disk":    [{"id": "disk.shared_root", "from": "shared_root", "min_free_gb": 5, "lane": "owner", "fix": "..."}],
+  "info":    [{"id": "info.agents", "kind": "agents", "lane": "host"}]
+}
+```
+
+- **`id`** is the name a report prints and the key a park uses. Keep it stable.
+- **`lane`** is `host` when `hm apply` can close it, `owner` when a person must.
+- **`min`** is optional. Without it the check reports presence only, because some
+  CLIs write a little state when they print their version, and `verify` promises
+  to write nothing.
+- **`from`** names a config key, never a literal path. A declared file that
+  carries one machine's folder is no longer portable.
+- **`version`** goes up when a requirement is added, changed or dropped. A host
+  that carries an older accepted version is behind, and one `hm apply` closes it.
+
+## Host config
+
+```json
+{
+  "paths": {"agents_root": "~/OpenBot/Agents", "shared_root": "~/OpenBot/Shared"},
+  "repos": [{"id": "repo.example", "path": "{shared_root}/example", "remote": "https://example.com/example.git"}],
+  "accounts": [{"id": "account.example", "match": "example", "lane": "owner"}],
+  "checks_disabled": [{"id": "tool.rsync", "reason": "this host does not need it"}],
+  "state_version": 1
+}
+```
+
+- **`paths`** may use `~`. `{shared_root}` and the other path keys are available
+  inside `repos[].path`.
+- **`repos`** is intent: which repositories this host follows. A missing clone is
+  created by `hm apply`; an existing clone is never pulled by it.
+- **`accounts`** names a credential this host expects, matched against the
+  application's stored sign-ins by substring. The credential value is never read.
+- **`checks_disabled`** parks a check with a reason. An id that names nothing is
+  listed under `UNEXPECTED`, so a park cannot quietly rot.
+- **`state_version`** is written by `hm apply` when no `host` line is left. It
+  says what this host has accepted, not what the standard says today.
+
+## Two rules
+
+1. A detected fact written into the config is reported as drift, never used as a
+   quiet override. Facts come from the probe.
+2. An unknown key is reported under `UNEXPECTED` and ignored. A typo that changes
+   nothing is better than a typo that changes a check.
+
+## What never goes in either file
+
+- A secret, a token or a password. `accounts` names a service, never a value.
+- Another skill's settings. Each skill keeps its own config and its own facts.

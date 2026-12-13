@@ -1,0 +1,22 @@
+{
+  "paths": {
+    "agents_root": "~/OpenBot/Agents",
+    "shared_root": "~/OpenBot/Shared"
+  },
+  "repos": [
+    {
+      "id": "repo.example",
+      "path": "{shared_root}/example",
+      "remote": "https://example.com/example.git"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "account.example",
+      "match": "example",
+      "lane": "owner"
+    }
+  ],
+  "checks_disabled": [],
+  "state_version": 0
+}
