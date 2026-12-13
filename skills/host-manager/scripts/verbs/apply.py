@@ -47,7 +47,17 @@ def run(opts):
             entry = next((row for row in context.data.get("repos", []) if row.get("id") == item.id), None)
             if entry is None:
                 continue
-            target = pathlib.Path(config.render(entry["path"], context.paths))
+            try:
+                target = pathlib.Path(config.render(entry["path"], context.paths))
+            except config.MeFolderUnknown as exc:
+                changed.append(f"{item.id} left alone, {exc}")
+                continue
+            if entry.get("scope") == "agent":
+                elsewhere = [path for path in config.sibling_targets(entry, context.paths, target)
+                             if (path / ".git").exists()]
+                if elsewhere:
+                    changed.append(f"{item.id} left alone, one clone is enough for this host")
+                    continue
             if target.is_dir():
                 changed.append(f"{item.id} exists but is not a clone, left alone")
                 continue

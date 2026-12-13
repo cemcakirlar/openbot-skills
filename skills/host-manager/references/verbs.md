@@ -23,6 +23,11 @@ state may have moved, because a stale clone makes yesterday's answer look right.
 No config, no repositories: prints one line and exits 0, because there is
 nothing declared to refresh.
 
+An agent-scoped repo with no clone in this workspace and a clone in another one
+prints `no clone in this agent workspace, nothing to fetch here` and exits 0.
+One clone is enough for the host, and a fetch into somebody else's working tree
+is not this command's job.
+
 ## `hm verify`
 
 ```bash

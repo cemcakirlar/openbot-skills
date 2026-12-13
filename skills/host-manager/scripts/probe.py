@@ -125,11 +125,31 @@ def info(item, paths):
     return report.line(item["id"], "info", "unknown counter", item["lane"])
 
 
+def _owners(paths, targets):
+    """Agent folder names that hold one of these paths."""
+    root = pathlib.Path(paths["agents_root"])
+    return sorted({path.relative_to(root).parts[0] for path in targets if root in path.parents})
+
+
 def repo(entry, paths):
     import config
 
-    target = pathlib.Path(config.render(entry["path"], paths))
+    try:
+        target = pathlib.Path(config.render(entry["path"], paths))
+    except config.MeFolderUnknown as exc:
+        return report.line(
+            entry["id"], "unverified", str(exc), "host",
+            "run hm from a copy installed in an agent workspace under the agents root",
+        )
+    scoped = entry.get("scope") == "agent"
     if not target.is_dir():
+        if scoped:
+            elsewhere = [path for path in config.sibling_targets(entry, paths, target)
+                         if (path / ".git").exists()]
+            if elsewhere:
+                names = _owners(paths, elsewhere)
+                more = f" and {len(names) - 1} more" if len(names) > 1 else ""
+                return report.line(entry["id"], "ok", f"clone lives in {names[0]}{more}", "host")
         return report.line(entry["id"], "missing", str(target), "host", f"hm apply clones {entry['remote']}")
     if not (target / ".git").exists():
         return report.line(entry["id"], "drift", f"{target} is not a git clone", "host", "move it away and run hm apply")

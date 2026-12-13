@@ -8,6 +8,12 @@
       "id": "repo.example",
       "path": "{shared_root}/example",
       "remote": "https://example.com/example.git"
+    },
+    {
+      "id": "repo.agent-example",
+      "path": "{agents_root}/{me_folder}/developer/example",
+      "remote": "https://example.com/example.git",
+      "scope": "agent"
     }
   ],
   "accounts": [

@@ -17,6 +17,12 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `host-manager` follows the repositories this host must carry: each declared
+  repo names a path and a remote, `verify` reports a missing clone or one that is
+  not a git clone, and `update` reports how far each stands from its upstream.
+  A repo can be `scope: "agent"` so one clone in one agent workspace satisfies the
+  host, and `{me_folder}` fills the agent folder name from the location of the
+  copy that runs, never from a caller-supplied value.
 - `host-manager` keeps a history: every `hm verify` run appends one JSON line to
   `~/.local/state/openbot-skills/host-manager/history.jsonl`, the same payload
   `--json` prints plus `recorded_at` and `host`, capped at the last 200 runs.

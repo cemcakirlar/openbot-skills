@@ -107,6 +107,7 @@ DECLARED
   dashboard.card.runs      card 5c86166f present
   dashboard.page.last_run  page 62569a95 present
   history.verify           5 records, last 0.0h ago (exit 0)
+  repo.openbot-skills      main
 DRIFT
   none
 UNEXPECTED
@@ -126,8 +127,46 @@ OpenBot creates under the agents root, each with the reason it is not an agent.
 A folder with no entry is still reported, so a real stray one is not hidden, and
 an entry without a reason fails the gate instead of becoming a silent exception.
 
-## 6. The two gates
+## 6. A repository that one agent keeps
 
+The config is one file per host, so a path can mean "here, in the workspace of
+whichever agent is reading this". `{me_folder}` is filled from the location of
+the running copy, never from a variable a caller could pass in. Two agent
+workspaces, one clone, one declaration:
+
+```text
+$ bin/hm verify --no-record          # run from agent-aaa, clone in agent-bbb
+  repo.demo                clone lives in agent-bbb
+exit 0
+
+$ bin/hm update                      # same workspace, no clone of its own
+repo.demo  no clone in this agent workspace, nothing to fetch here
+exit 0
+```
+
+The clone is removed from every workspace, and the same command now names the
+absent path and its clone command:
+
+```text
+DRIFT
+  repo.demo                <agents root>/agent-aaa/developer/demo  -> host
+                           fix: hm apply clones <remote>
+exit 1
+```
+
+A copy that runs outside the agents root cannot name an agent, so it says so
+instead of reading `{me_folder}` as an empty string:
+
+```text
+  repo.demo                this copy of the skill runs outside <agents root>, so it cannot name its agent folder  -> host
+                           fix: run hm from a copy installed in an agent workspace under the agents root
+exit 1
+```
+
+`apply` leaves the sibling clone alone rather than filling every workspace:
+`repo.demo left alone, one clone is enough for this host`.
+
+## 7. The two gates
 ```text
 $ python3 scripts/gate.py
 SHAPE OK
@@ -136,7 +175,7 @@ $ python3 scripts/doctor.py
 clean: 12 skill(s), 74 fixture case(s)
 ```
 
-## 7. The history, one line per run
+## 8. The history, one line per run
 
 ```text
 $ bin/hm verify --json > a.json

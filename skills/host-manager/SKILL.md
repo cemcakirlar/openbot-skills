@@ -73,13 +73,11 @@ This skill stands alone and is meant to stay that way.
 
 ## What is declared
 
-Tools, folders, free disk, the two counters, the dashboard surfaces that must
-exist, and how fresh the last verify run has to be. All of it is data in
-`state/declared.json`; adding a requirement there changes no code. A card or a
-report page counts as a host fact, so `verify` names the missing one and its
-exact title instead of trusting that somebody added it. A folder OpenBot creates
-for itself under the agents root is declared with its reason, so it is not
-reported as a stray one.
+Tools, folders, free disk, the two counters, the dashboard surfaces, and how
+fresh the last verify run has to be: all data in `state/declared.json`, so adding
+a requirement changes no code. A card or page counts as a host fact, so `verify`
+names the missing one and its exact title. A folder OpenBot creates for itself
+under the agents root is declared with its reason, so it is not a stray one.
 
 ## Failure paths
 
@@ -93,10 +91,14 @@ reported as a stray one.
   typo never silently changes a check.
 - **A path does not exist** — `apply` creates it; if the parent is missing too,
   the line says which config key to set instead of guessing a location.
-- **The history cannot be written** — one line says so and the exit code stays
-  the one the checks gave, because a lost record is not a wrong host.
+- **The history cannot be written** — one line says so and the exit code stays as
+  the checks gave it, because a lost record is not a wrong host.
 - **A card was renamed** — reported as missing with the title that was declared.
   Titles are matched exactly, so a near miss never counts as a hit.
+- **The config names `{me_folder}` and this copy runs outside the agents root** —
+  `unverified` with that reason, never an empty folder name.
+- **An agent-scoped repo is missing here** — `ok` naming the workspace that holds
+  the clone, so agents that never touch it stay quiet.
 
 ## Done means
 

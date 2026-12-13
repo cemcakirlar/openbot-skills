@@ -30,10 +30,17 @@ DEFAULTS = {
 }
 
 KEYS = set(DEFAULTS)
+TOKENS = ("agents_root", "shared_root", "me_folder")
+
+unresolved = {}
 
 
 class ConfigMissing(Exception):
     pass
+
+
+class MeFolderUnknown(Exception):
+    """This run cannot name the agent folder it belongs to."""
 
 
 def config_path():
@@ -76,18 +83,68 @@ def expand(value):
     return os.path.normpath(os.path.expanduser(str(value)))
 
 
+def me_folder(agents_root):
+    """The agent folder name of the copy that runs, read from where it sits.
+
+    The config is one file per host, so a path may need to mean "here, in the
+    workspace of whichever agent is reading this". The only honest source for
+    that is the location of the running copy: every agent installs its own.
+    """
+    root = pathlib.Path(agents_root).resolve()
+    parts = pathlib.Path(__file__).resolve().parts
+    root_parts = root.parts
+    if len(parts) <= len(root_parts) or parts[:len(root_parts)] != root_parts:
+        return None, f"this copy of the skill runs outside {root}, so it cannot name its agent folder"
+    if not parts[len(root_parts)].startswith("agent-"):
+        return None, f"this copy of the skill runs under {root} but not inside an agent folder"
+    return parts[len(root_parts)], ""
+
+
 def resolve_paths(data):
     """Expand every configured path once, so callers never expand twice."""
     paths = {key: expand(value) for key, value in data["paths"].items()}
+    unresolved.clear()
+    if paths.get("agents_root"):
+        folder, why = me_folder(paths["agents_root"])
+        if folder:
+            paths["me_folder"] = folder
+        else:
+            unresolved["me_folder"] = why
     return paths
 
 
 def render(template, paths):
-    """Fill `{shared_root}` and its siblings in a configured path."""
+    """Fill `{shared_root}`, `{me_folder}` and their siblings in a path."""
     try:
         return template.format(**paths)
     except KeyError as exc:
+        name = exc.args[0] if exc.args else str(exc)
+        if name == "me_folder":
+            raise MeFolderUnknown(
+                unresolved.get("me_folder") or "{me_folder} has no value in this run"
+            )
         raise ConfigMissing(f"unknown placeholder {exc} in {template!r}")
+
+
+def sibling_targets(entry, paths, target):
+    """The same clone path inside the other agent workspaces on this host.
+
+    Only an agent-scoped entry has siblings: a clone one agent keeps is not a
+    requirement on the five that do not work on that repository.
+    """
+    root = paths.get("agents_root")
+    folder = paths.get("me_folder")
+    if not root or not folder or not pathlib.Path(root).is_dir():
+        return []
+    rel = pathlib.Path(target).parts[len(pathlib.Path(root).parts):]
+    if len(rel) < 2 or rel[0] != folder:
+        return []
+    out = []
+    for child in sorted(pathlib.Path(root).iterdir()):
+        if child.name == folder or not child.name.startswith("agent-") or not child.is_dir():
+            continue
+        out.append(child.joinpath(*rel[1:]))
+    return out
 
 
 def save(values):

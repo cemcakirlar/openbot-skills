@@ -31,8 +31,19 @@ def run(opts):
         return 0
     failed = []
     for entry in repos:
-        target = pathlib.Path(config.render(entry["path"], paths))
+        try:
+            target = pathlib.Path(config.render(entry["path"], paths))
+        except config.MeFolderUnknown as exc:
+            print(f"{entry['id']}  skipped, {exc}")
+            failed.append(entry["id"])
+            continue
         if not (target / ".git").exists():
+            if entry.get("scope") == "agent":
+                elsewhere = [path for path in config.sibling_targets(entry, paths, target)
+                             if (path / ".git").exists()]
+                if elsewhere:
+                    print(f"{entry['id']}  no clone in this agent workspace, nothing to fetch here")
+                    continue
             print(f"{entry['id']}  skipped, no clone at {target}")
             failed.append(entry["id"])
             continue
