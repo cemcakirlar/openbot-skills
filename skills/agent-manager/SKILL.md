@@ -1,6 +1,6 @@
 ---
 name: agent-manager
-description: "Run the teammate fleet: create a new OpenBot teammate from a brief, then audit, update, promote notes and retire existing ones. Use when the owner asks for a new agent or a specialist, when a fleet checkup is due, when an agent's profile, skills or routines must change, or when an agent is retired."
+description: "Run the teammate fleet: create a new OpenBot teammate from a brief, then audit, update, promote notes, install the routines this skill owns and retire existing ones. Use when the owner asks for a new agent or a specialist, when a fleet checkup is due, when an agent's profile, skills or routines must change, or when an agent is retired."
 ---
 
 # Agent manager
@@ -43,6 +43,38 @@ The script probes the machine before it asks anything:
   `OPENBOT_SKILLS_CONFIG` points the config somewhere else.
 
 Exit codes: 0 configured, 2 one answer needed from the owner, 1 error.
+
+The run ends by reading the install back, so "configured" is never the only
+evidence:
+
+```
+state: workspaces: 6, with notes 6, with a rule block 6
+state: directives: 9791 bytes, 13 section(s) at <path>
+state: routines: 3 spec(s) to install from references/routines/
+```
+
+### A fresh host, in order
+
+An agent that installs this skill on a new machine finishes the whole job, and
+asks the owner at most one question.
+
+1. `python3 scripts/setup.py --scaffold`, or `--agents-root <path>` when it prints
+   `ASK:`. The `state:` lines say what is still missing.
+2. Directives text. When the `state:` line reads "not written yet", ask the owner
+   once for the sentences, or for the file from their other machine, and write it
+   to the path setup printed. Nothing else in the install needs the owner.
+3. `scripts/apply_directives.py "<workspace>" "<Name>"` for every workspace that
+   has no role section yet.
+4. `python3 scripts/routine_spec.py --plan`, then install each routine: call
+   `list_routines` first, `create_routine` for a name that is absent,
+   `update_routine` for one that is present, using the printed arguments as they
+   are.
+5. `python3 scripts/routine_spec.py --gate <slug> "<workspace>"` for each spec, and
+   run the written launcher once so it stores its first fingerprint.
+6. Save the `list_routines` answer and run
+   `python3 scripts/routine_spec.py --check-all <file>`. Exit 0 is the only
+   finished state; exit 3 names the routine that is missing or drifted.
+
 
 ## What lives where
 
@@ -200,18 +232,32 @@ in `agent-manager-notes-promotion`. A prefixed name is found again on the next
 install instead of being created a second time, and the owner can tell from the
 name which skill to open when a run goes wrong.
 
-| Spec | Routine | What it does |
-| --- | --- | --- |
-| `notes-promotion` | `agent-manager-notes-promotion` | weekly read of every note, proposes what to promote |
+| Spec | Routine | What it does | Gate wakes when |
+| --- | --- | --- | --- |
+| `notes-promotion` | `agent-manager-notes-promotion` | weekly read of every note, proposes what to promote | a note, an `AGENTS.md` or the directives file changed |
+| `fleet-audit` | `agent-manager-fleet-audit` | drift pass over files and the live fleet, five checks only | a file or the skill list changed, or the last pass is 14 days old |
+| `directives-sync` | `agent-manager-directives-sync` | carries the owner's block to the workspaces, one safe write | a workspace block differs from the directives file, or the file changed |
 
 ```bash
 python3 scripts/routine_spec.py --list
+python3 scripts/routine_spec.py --plan
+python3 scripts/routine_spec.py --plan --json
 python3 scripts/routine_spec.py --print notes-promotion
 python3 scripts/routine_spec.py --print notes-promotion --json
 python3 scripts/routine_spec.py --gate notes-promotion <workspace>
 python3 scripts/routine_spec.py --verify notes-promotion <live.json>
+python3 scripts/routine_spec.py --check-all <live.json>
 python3 scripts/routine_spec.py --selftest
+python3 scripts/gates_selftest.py
 ```
+
+`--plan` is the whole install in one read: every spec, its schedule and its gate.
+`--check-all` is the whole check in one read: every spec against one saved
+`list_routines` answer, in both directions, so a routine that is missing and a
+`agent-manager-*` routine that no spec describes both fail. `--selftest` reads
+both JSON shapes for every spec without needing a live routine.
+`gates_selftest.py` builds a throwaway two-workspace fleet and proves all fifteen
+gate branches, including the one write the directives routine may make.
 
 Install order, once per host, for the agent that runs fleet upkeep:
 
@@ -223,16 +269,21 @@ Install order, once per host, for the agent that runs fleet upkeep:
 3. `create_routine` with the printed object. `runIn: thread` keeps a routine
    report out of the owner's chat until they open the thread.
 4. `--gate <workspace>` writes the check script into that workspace's `scripts`
-   folder. Run it once: the first run stores the fingerprint.
-5. Save the `list_routines` result to a file and run `--verify`. Exit 0 means the
-   live routine still agrees with the spec; exit 3 names each field that drifted.
-   `--selftest` proves the reader on both shapes, a saved create result and a
-   `list_routines` result, without needing a live routine.
+   folder. It launches the gate script the spec names, so one folder holds one
+   launcher per routine. Run it once: the first run stores the fingerprint.
+5. Save the `list_routines` result to a file and run `--check-all`. Exit 0 means
+   every spec is live as written. Exit 3 names each field that drifted, each spec
+   with no live routine, and each `agent-manager-*` routine with no spec.
+   `--verify <slug>` does the same for one routine; `--selftest` proves the reader
+   on both shapes, a saved create result and a `list_routines` result, without
+   needing a live routine at all.
 
 The check script is what makes a standing routine cheap. OpenBot runs it before
 each scheduled run and skips the turn when its last line is `{"wakeAgent": false}`.
-The gate fingerprints every note, every `AGENTS.md` and the directives file, so a
-run costs tokens only when one of them changed since the last pass.
+Each gate reads the same fleet: the notes and directives gates fingerprint every
+note, every `AGENTS.md` and the directives file; the fleet gate adds the installed
+skill names and a 14-day age limit, because a profile or a routine changes in the
+app and leaves every file untouched.
 
 Renaming an older routine is one `update_routine` call with `name`: the id,
 schedule and run history stay, only the label moves.
@@ -257,8 +308,8 @@ Before saying done, every item must be true:
 - [ ] `audit.py --check` is green, or every finding is named in the report
 - [ ] the agent is not duplicating an existing teammate's job
 - [ ] the first real task is known, or the agent is explicitly idle
-- [ ] every routine the agent wakes on carries the skill name, and one this skill
-      owns is checked with `routine_spec.py --verify`
+- [ ] every routine the agent wakes on carries the skill name, and every spec this
+      skill owns passes `routine_spec.py --check-all`
 
 ## Anti-jobs
 

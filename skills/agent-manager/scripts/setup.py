@@ -22,9 +22,11 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import config  # noqa: E402
+import fleet  # noqa: E402
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA = SKILL_DIR / "references" / "directives-schema.md"
+ROUTINES = SKILL_DIR / "references" / "routines"
 
 
 def candidates():
@@ -73,6 +75,55 @@ def inspect(path):
     if agents:
         return True, f"{agents} agent workspace(s)"
     return True, "empty, no agent-* folder yet"
+
+
+def state_of_install(cfg):
+    """What a finished install looks like, read back instead of assumed.
+
+    A setup that prints only "configured" hides a host whose directives file was
+    never written or whose routines were never created. These three lines are the
+    difference between a config file and a working skill.
+    """
+    rows = []
+    root = pathlib.Path(cfg["agents_root"])
+    workspaces = []
+    if root.is_dir():
+        workspaces = fleet.agent_dirs(root, cfg.get("agent_prefix", "agent-"))
+    notes = 0
+    blocked = 0
+    for workspace in workspaces:
+        if (workspace / fleet.NOTES_NAME).is_file():
+            notes += 1
+        head = workspace / fleet.AGENTS_NAME
+        if head.is_file():
+            text = head.read_text(encoding="utf-8")
+            if text.startswith("# Standing Directives") and cfg["role_heading"] in text:
+                blocked += 1
+    rows.append(f"workspaces: {len(workspaces)}, with notes {notes}, "
+                f"with a rule block {blocked}")
+
+    block, path = fleet.block_text(cfg)
+    if block is None:
+        rows.append(f"directives: not written yet at {path} (one question for the "
+                    "owner, then rerun)")
+    else:
+        headings = sum(1 for line in block.splitlines() if line.startswith("# "))
+        rows.append(f"directives: {path.stat().st_size} bytes, "
+                    f"{headings} section(s) at {path}")
+
+    specs = len([p for p in ROUTINES.glob("*.md")]) if ROUTINES.is_dir() else 0
+    rows.append(f"routines: {specs} spec(s) to install from references/routines/")
+    return rows
+
+
+def routine_steps():
+    """The commands a fresh host runs after config, in the order that works."""
+    return [
+        "python3 scripts/routine_spec.py --plan",
+        "apply_directives.py once per workspace, with that agent's name",
+        "install each routine: list_routines, then create or update",
+        "save the list_routines answer and run routine_spec.py --check-all <file>",
+    ]
 
 
 def sections():
@@ -168,7 +219,8 @@ def main(argv):
         directives_note = f"{'created' if created else 'kept'} {path}"
 
     result = {"status": "configured", "config": str(written),
-              "agents_root": chosen, "detail": detail}
+              "agents_root": chosen, "detail": detail,
+              "state": state_of_install(cfg), "next": routine_steps()}
     if directives_note:
         result["directives"] = directives_note
     if args.json:
@@ -176,11 +228,17 @@ def main(argv):
     else:
         print(f"agents root: {chosen} ({detail})")
         print(f"config: {written}")
+        block, block_path = fleet.block_text(cfg)
         if directives_note:
             print(f"directives: {directives_note}")
-        else:
-            print(f"ASK: write the directives file at {cfg['directives_path']} "
-                  "with the owner, or rerun with --scaffold for an empty skeleton.")
+        elif block is None:
+            print(f"ASK: write the directives file at {block_path} with the owner, "
+                  "or rerun with --scaffold for an empty skeleton.")
+        for line in result["state"]:
+            print(f"state: {line}")
+        print("next: " + result["next"][0])
+        for line in result["next"][1:]:
+            print("      " + line)
     return 0
 
 

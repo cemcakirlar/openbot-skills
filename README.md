@@ -10,7 +10,7 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | --- | --- | --- |
 | [agent-chat-healthcheck](skills/agent-chat-healthcheck/SKILL.md) | Finds user friction in local agent chats and proposes skills, agents or routines from it | needs the local chat store |
 | [agent-designer](skills/agent-designer/SKILL.md) | Designs, creates and verifies a teammate: profile fields, intake, rules block, notes (deprecated, use agent-manager) | needs the agents folder and a local directives file |
-| [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, then audits, updates, promotes notes and retires | needs the agents folder and a local directives file |
+| [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, then audits, updates, promotes notes, keeps its own routines installed and retires | needs the agents folder and a local directives file |
 | [local-skill-publishing](skills/local-skill-publishing/SKILL.md) | Publishes a settled skill edit as a new revision and proves every installed copy is current | none |
 | [marketplace-skill-forking](skills/marketplace-skill-forking/SKILL.md) | Turns a read-only marketplace skill into one editable local copy, without two versions installed | none |
 | [portable-skill-repo-porting](skills/portable-skill-repo-porting/SKILL.md) | Turns local skills into one public repository with a probe-first setup and a portability gate | none |

@@ -34,7 +34,7 @@ def wake(reason):
 
 
 def state_path():
-    return config.config_root() / config.SLUG / "state" / "notes-gate.json"
+    return config.state_path("notes-gate.json")
 
 
 def fingerprint(cfg):
