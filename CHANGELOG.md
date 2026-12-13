@@ -22,7 +22,9 @@ OpenBot's library and moves when that one skill is republished.
   `scripts/routine_spec.py` renders the exact `create_routine` arguments, installs
   the check script into a workspace, and compares a live routine with the spec
   field by field. The live instruction is a short pointer to the spec file, so
-  editing the wording never means editing six installed routines. Routine names
+  editing the wording never means editing six installed routines. `--verify` reads
+  both the saved create result and a `list_routines` result, and `--selftest`
+  proves that on four cases with no live routine at hand. Routine names
   now carry the skill that owns them, as in `agent-manager-notes-promotion`, so the
   next install finds the routine instead of creating a second one.
 - `scripts/notes_gate.py` is the check script a notes routine runs first. It
