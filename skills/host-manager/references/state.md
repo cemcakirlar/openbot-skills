@@ -48,7 +48,10 @@ Ships with the skill, so every host reads the same standard.
 ```json
 {
   "paths": {"agents_root": "~/OpenBot/Agents", "shared_root": "~/OpenBot/Shared"},
-  "repos": [{"id": "repo.example", "path": "{shared_root}/example", "remote": "https://example.com/example.git"}],
+  "repos": [
+    {"id": "repo.example", "path": "{shared_root}/example", "remote": "https://example.com/example.git"},
+    {"id": "repo.agent-example", "path": "{agents_root}/{me_folder}/developer/example", "remote": "https://example.com/example.git", "scope": "agent"}
+  ],
   "accounts": [{"id": "account.example", "match": "example", "lane": "owner"}],
   "checks_disabled": [{"id": "tool.gh", "reason": "this host never talks to GitHub"}],
   "state_version": 1
@@ -56,9 +59,18 @@ Ships with the skill, so every host reads the same standard.
 ```
 
 - **`paths`** may use `~`. `{shared_root}` and the other path keys are available
-  inside `repos[].path`.
+  inside `repos[].path`, and so is `{me_folder}`.
+- **`{me_folder}`** is the name of the agent workspace the running copy of this
+  skill sits in. It is filled only when that copy lives under `agents_root`;
+  otherwise the line is `unverified` with the reason, because a config read by
+  every agent must never guess which one is asking.
 - **`repos`** is intent: which repositories this host follows. A missing clone is
   created by `hm apply`; an existing clone is never pulled by it.
+- **`scope`** on a repo is `host` by default, meaning the clone must sit at that
+  path for every run. `agent` means one clone in one working agent workspace is
+  enough: `verify` names the workspace that has it, and `apply` clones nothing
+  while it exists. Without this, a config all agents share would demand the same
+  clone in every workspace.
 - **`accounts`** names a credential this host expects, matched against the
   application's stored sign-ins by substring. The credential value is never read.
 - **`checks_disabled`** parks a check with a reason. An id that names nothing is

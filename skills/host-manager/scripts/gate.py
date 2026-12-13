@@ -161,6 +161,31 @@ def check_state():
     for key in shown:
         if key not in config.KEYS:
             fail(f"config.example.json shows a key the skill does not read: {key}")
+    for entry in shown.get("repos", []):
+        for field in ("id", "path", "remote"):
+            if not entry.get(field):
+                fail(f"config.example.json: a repo has no {field}")
+        scope = entry.get("scope", "host")
+        if scope not in ("host", "agent"):
+            fail(f"config.example.json: repo scope {scope!r} is not host or agent")
+        if scope == "agent" and "{me_folder}" not in str(entry.get("path", "")):
+            fail("config.example.json: an agent-scoped repo needs {me_folder} in its path, "
+                 "or nothing tells it apart from the other workspaces")
+    for text in _strings(shown):
+        for name in re.findall(r"\{(\w+)\}", text):
+            if name not in config.TOKENS:
+                fail(f"config.example.json: {text} fills {{{name}}}, which is not a token this skill knows")
+
+
+def _strings(value):
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+    elif isinstance(value, str):
+        yield value
 
 
 def check_portable():
