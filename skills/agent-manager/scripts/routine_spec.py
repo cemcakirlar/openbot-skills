@@ -39,6 +39,15 @@ TO_TOOL = {
 
 PLACEHOLDER = re.compile(r"\{\{([a-z_]+)\}\}")
 
+POINTER = """Fleet notes promotion pass, run from the agent-manager skill.
+
+Read {{spec_path}} and follow it exactly: the scope, both promotion tiers, the
+maturity gate, the report shape and the quiet case are all written there.
+
+Read-only: edit no file anywhere. When nothing passes the gate, call
+openbot.routine_no_update and send no message.
+"""
+
 LAUNCHER = """{shebang}
 # OpenBot runs this before each scheduled run of the routine.
 # The logic lives in the agent-manager skill; this file only launches it.
@@ -89,7 +98,8 @@ def parse_spec(path):
             raise ValueError(f"{path.name}: missing '{key}'")
     meta["instruction"] = "\n".join(lines[end + 1:]).strip("\n")
     if not meta["instruction"]:
-        raise ValueError(f"{path.name}: empty instruction")
+        raise ValueError(f"{path.name}: empty procedure")
+    meta["path"] = path
     return meta
 
 
@@ -102,26 +112,20 @@ def find_spec(slug):
     return parse_spec(path)
 
 
-def render(spec, cfg):
-    """Fill the host values once, so the printed instruction needs no edit."""
-    values = {
-        "agents_root": cfg["agents_root"],
-        "directives_path": cfg["directives_path"],
-        "skill_dir": str(SKILL_DIR),
-    }
-    text = spec["instruction"]
-    for key in set(PLACEHOLDER.findall(text)):
-        if key not in values:
-            raise ValueError(f"unknown placeholder {{{{{key}}}}}")
-        text = text.replace("{{" + key + "}}", values[key])
-    return text
+def pointer_text(spec):
+    """The short live instruction: a run reads the spec file, not a copy of it."""
+    text = POINTER.replace("{{spec_path}}", str(spec["path"]))
+    unknown = set(PLACEHOLDER.findall(text))
+    if unknown:
+        raise ValueError(f"unknown placeholder in the pointer: {sorted(unknown)}")
+    return text.strip("\n")
 
 
 def tool_args(spec, cfg):
     """Exactly the object `create_routine` takes, with no extra keys."""
     args = {
         "name": spec["name"],
-        "instruction": render(spec, cfg),
+        "instruction": pointer_text(spec),
         "schedule": spec["schedule"],
     }
     for key, target in TO_TOOL.items():

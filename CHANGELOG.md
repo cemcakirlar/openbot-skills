@@ -19,11 +19,12 @@ OpenBot's library and moves when that one skill is republished.
 
 - `agent-manager` ships the routine it owns instead of leaving it to memory:
   `references/routines/notes-promotion.md` holds the definition, and
-  `scripts/routine_spec.py` renders the exact `create_routine` arguments with the
-  host's own paths filled in, installs the check script into a workspace, and
-  compares a live routine with the spec field by field. Routine names now carry
-  the skill that owns them, as in `agent-manager-notes-promotion`, so the next
-  install finds the routine instead of creating a second one.
+  `scripts/routine_spec.py` renders the exact `create_routine` arguments, installs
+  the check script into a workspace, and compares a live routine with the spec
+  field by field. The live instruction is a short pointer to the spec file, so
+  editing the wording never means editing six installed routines. Routine names
+  now carry the skill that owns them, as in `agent-manager-notes-promotion`, so the
+  next install finds the routine instead of creating a second one.
 - `scripts/notes_gate.py` is the check script a notes routine runs first. It
   fingerprints every `_my_agent_notes.md`, every `AGENTS.md` and the directives
   file, and prints `{"wakeAgent": false}` when none of them changed, so a
