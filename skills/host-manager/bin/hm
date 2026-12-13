@@ -1,0 +1,4 @@
+#!/bin/sh
+# hm: one word in front of scripts/host.py, the way apt is one word.
+# No .pyc files: a skill folder stays exactly what the repository holds.
+PYTHONDONTWRITEBYTECODE=1 exec python3 "$(dirname "$0")/../scripts/host.py" "$@"

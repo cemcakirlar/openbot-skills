@@ -1,0 +1,79 @@
+"""Apply flow: close the diff. Second run changes nothing."""
+
+import pathlib
+import subprocess
+
+import check
+import config
+import report
+
+
+def _mkdir(target):
+    target.mkdir(parents=True, exist_ok=True)
+
+
+def _clone(remote, target, dry):
+    if dry:
+        return f"would clone {remote} into {target}"
+    done = subprocess.run(
+        ["git", "clone", "--quiet", remote, str(target)],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+    )
+    if done.returncode != 0:
+        return f"clone failed: {done.stdout.decode('utf-8', 'replace').strip()[:200]}"
+    return f"cloned {remote} into {target}"
+
+
+def run(opts):
+    dry = bool(opts.get("dry_run"))
+    context = check.collect()
+    changed = []
+
+    if context.config_error:
+        if dry:
+            changed.append(f"would write {config.config_path()} from the probe")
+        else:
+            changed.append(f"wrote {config.config_path()} from the probe")
+
+    for item in context.lines:
+        if item.status not in ("missing", "drift") or item.lane != "host":
+            continue
+        if item.id.startswith("path."):
+            target = pathlib.Path(item.detail)
+            if not dry:
+                _mkdir(target)
+            changed.append(f"{'would create' if dry else 'created'} {target}")
+        elif item.id.startswith("repo."):
+            entry = next((row for row in context.data.get("repos", []) if row.get("id") == item.id), None)
+            if entry is None:
+                continue
+            target = pathlib.Path(config.render(entry["path"], context.paths))
+            if target.is_dir():
+                changed.append(f"{item.id} exists but is not a clone, left alone")
+                continue
+            if not dry:
+                target.parent.mkdir(parents=True, exist_ok=True)
+            changed.append(_clone(entry["remote"], target, dry))
+
+    if changed and not dry and context.config_error:
+        config.save(context.data)
+
+    after = check.collect()
+    host_left = [item for item in after.lines if item.status in report.BAD and item.lane == "host"]
+    if not host_left and not dry and after.accepted_version != after.declared_version:
+        after.data["state_version"] = after.declared_version
+        config.save(after.data)
+        after = check.collect()
+
+    plot = "\n".join(f"  {line}" for line in changed) if changed else "  nothing to change"
+    print(f"host-manager apply{' (dry run)' if dry else ''}")
+    print(plot)
+    print()
+    print(report.render(after.lines, after.unexpected, ""))
+    owner_left = [item for item in after.lines if item.status in report.BAD and item.lane == "owner"]
+    if not changed:
+        print("\nno change")
+    if owner_left:
+        print(f"{len(owner_left)} item(s) need the owner, listed under DRIFT")
+    print(f"\nexit {after.exit_code}")
+    return after.exit_code

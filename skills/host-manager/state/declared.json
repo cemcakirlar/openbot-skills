@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "tools": [
+    {
+      "id": "tool.python3",
+      "cmd": "python3",
+      "min": "3.10",
+      "lane": "owner",
+      "fix": "install python3 3.10 or newer"
+    },
+    {
+      "id": "tool.node",
+      "cmd": "node",
+      "min": "20",
+      "lane": "owner",
+      "fix": "install Node 20 or newer"
+    },
+    {
+      "id": "tool.git",
+      "cmd": "git",
+      "min": "2.30",
+      "lane": "owner",
+      "fix": "install git 2.30 or newer"
+    },
+    {
+      "id": "tool.pnpm",
+      "cmd": "pnpm",
+      "lane": "owner",
+      "fix": "install pnpm with corepack enable"
+    },
+    {
+      "id": "tool.gh",
+      "cmd": "gh",
+      "lane": "owner",
+      "fix": "install the GitHub CLI and run gh auth login"
+    },
+    {
+      "id": "tool.rsync",
+      "cmd": "rsync",
+      "lane": "owner",
+      "fix": "install the rsync package"
+    },
+    {
+      "id": "tool.sqlite3",
+      "cmd": "sqlite3",
+      "lane": "owner",
+      "fix": "install the sqlite3 package"
+    }
+  ],
+  "paths": [
+    {
+      "id": "path.agents_root",
+      "from": "agents_root",
+      "lane": "host",
+      "fix": "hm apply creates the folder, or set it in the config"
+    },
+    {
+      "id": "path.shared_root",
+      "from": "shared_root",
+      "lane": "host",
+      "fix": "hm apply creates the folder, or set it in the config"
+    }
+  ],
+  "disk": [
+    {
+      "id": "disk.shared_root",
+      "from": "shared_root",
+      "min_free_gb": 5,
+      "lane": "owner",
+      "fix": "free space on the disk that holds the shared folder"
+    }
+  ],
+  "info": [
+    {
+      "id": "info.agents",
+      "kind": "agents",
+      "lane": "host"
+    },
+    {
+      "id": "info.skills",
+      "kind": "skills",
+      "lane": "host"
+    }
+  ]
+}
