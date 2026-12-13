@@ -219,7 +219,11 @@ def command_verify(args, cfg):
         return 3
 
     problems = []
-    problems += infer_schedule(wait["schedule"], live.get("schedule") or {})
+    # list_routines nests the schedule under `trigger`; a saved create result may
+    # carry it at the top level. Accept both instead of reporting a false drift.
+    live_schedule = (live.get("schedule")
+                     or (live.get("trigger") or {}).get("schedule") or {})
+    problems += infer_schedule(wait["schedule"], live_schedule)
     if digest(live.get("instruction", "")) != digest(wait["instruction"]):
         problems.append("instruction differs from the spec: "
                         f"{digest(live.get('instruction', ''))} live, "
