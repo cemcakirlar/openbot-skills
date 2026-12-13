@@ -15,27 +15,18 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.7.0] - 2026-12-14
+
+The fleet gains a skill that owns the host itself, and the management skill
+covers a teammate's whole life instead of one moment of it.
+
 ### Added
 
 - `host-manager`: a bare machine is brought to a fleet-ready host and kept there
   with three commands, `hm update`, `hm verify` and `hm apply`, over one
   versioned declared state. It reads no other skill's folder or config.
-
-### Removed
-
-- `agent-chat-healthcheck` drops the `LICENSE.txt` and `NOTICE.txt` it
-  inherited from the skill it was built on. The skill has since been rewritten
-  to the point that no sentence of its behaviour is the original, so carrying a
-  PolyForm licence and a third-party notice next to this repository's MIT
-  licence states two different owners for one folder. The folder is now covered
-  by the repository licence like every other skill, and the repository ships no
-  `NOTICE` files as a convention.
-- `agent-designer` is gone from the repository, not only marked deprecated.
-  `agent-manager` has covered its job since the previous release, and a retired
-  skill left in the catalog is still a second name for one procedure. A host
-  that still holds an installed copy uninstalls it from the library first.
-
-### Added
 - Four skills taken in from a working fleet and made host-agnostic:
   `product-brief` (one-page brief before anyone builds, with
   `scripts/check-brief.mjs` as the gate), `dokploy-resource-setup` (remote
@@ -89,6 +80,20 @@ OpenBot's library and moves when that one skill is republished.
   promote a habit out of a note, and retire an agent with its work moved first.
   The create flow and the host-directives contract are carried over from
   `agent-designer`, which this release removes.
+
+### Removed
+
+- `agent-chat-healthcheck` drops the `LICENSE.txt` and `NOTICE.txt` it
+  inherited from the skill it was built on. The skill has since been rewritten
+  to the point that no sentence of its behaviour is the original, so carrying a
+  PolyForm licence and a third-party notice next to this repository's MIT
+  licence states two different owners for one folder. The folder is now covered
+  by the repository licence like every other skill, and the repository ships no
+  `NOTICE` files as a convention.
+- `agent-designer` is gone from the repository, not only marked deprecated.
+  `agent-manager` has covered its job since the previous release, and a retired
+  skill left in the catalog is still a second name for one procedure. A host
+  that still holds an installed copy uninstalls it from the library first.
 
 ### Deprecated
 
