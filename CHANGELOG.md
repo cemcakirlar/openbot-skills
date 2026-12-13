@@ -15,8 +15,14 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
-### Added
+### Removed
 
+- `agent-designer` is gone from the repository, not only marked deprecated.
+  `agent-manager` has covered its job since the previous release, and a retired
+  skill left in the catalog is still a second name for one procedure. A host
+  that still holds an installed copy uninstalls it from the library first.
+
+### Added
 - Four skills taken in from a working fleet and made host-agnostic:
   `product-brief` (one-page brief before anyone builds, with
   `scripts/check-brief.mjs` as the gate), `dokploy-resource-setup` (remote
@@ -69,14 +75,26 @@ OpenBot's library and moves when that one skill is republished.
   from a brief, audit the fleet in one table, change a profile, skill or routine,
   promote a habit out of a note, and retire an agent with its work moved first.
   The create flow and the host-directives contract are carried over from
-  `agent-designer`, which is now deprecated.
+  `agent-designer`, which this release removes.
 
 ### Deprecated
 
-- `agent-designer` is superseded by `agent-manager` and carries the same rule set.
-  It stays in the catalog until one real create run has passed through its
-  successor, then it is removed. Do not install both for the same agent: two
-  skills that claim the same job make the match ambiguous.
+- Nothing at present. `agent-designer` was the last entry and it is removed in
+  this release.
+
+### Changed
+
+- `shared-branch-pr-flow` regains what the port dropped: protecting the base with
+  a repository ruleset, the note that squash authors the new commit with the
+  merging account, the rebase rule, and one clone per worker. The local source
+  had grown those sections after the portable copy was made, so the newer text
+  now lives in one place.
+- Six skills were carrying two bodies: the portable copy here and an older local
+  revision. `agent-chat-healthcheck`, `local-skill-publishing`,
+  `marketplace-skill-forking`, `portable-skill-repo-porting`,
+  `publish-identity-gate` and `shared-branch-pr-flow` now match the folder here
+  exactly, including the `LICENSE.txt` and `NOTICE.txt` that
+  `agent-chat-healthcheck` inherited from the skill it was built on.
 
 ### Fixed
 
