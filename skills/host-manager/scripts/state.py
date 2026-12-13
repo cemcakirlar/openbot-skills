@@ -9,7 +9,8 @@ import json
 import pathlib
 
 LANES = {"host", "owner"}
-KINDS = {"tool", "path", "disk", "info"}
+KINDS = {"tool", "path", "disk", "info", "dashboard", "history"}
+DASHBOARD_KINDS = {"card", "page"}
 
 
 class StateInvalid(Exception):
@@ -30,7 +31,8 @@ def load(path=None):
         raise StateInvalid(f"{target} is not valid JSON: {exc}")
     if not isinstance(data.get("version"), int):
         raise StateInvalid(f"{target} has no integer version")
-    for group, kind in (("tools", "tool"), ("paths", "path"), ("disk", "disk"), ("info", "info")):
+    for group, kind in (("tools", "tool"), ("paths", "path"), ("disk", "disk"), ("info", "info"),
+                        ("dashboard", "dashboard"), ("history", "history")):
         for item in data.get(group, []):
             if not item.get("id"):
                 raise StateInvalid(f"{group}: an item has no id")
@@ -38,12 +40,24 @@ def load(path=None):
                 raise StateInvalid(f"{item['id']}: lane must be one of {sorted(LANES)}")
             if kind == "disk" and not isinstance(item.get("min_free_gb"), (int, float)):
                 raise StateInvalid(f"{item['id']}: min_free_gb must be a number")
+            if kind == "dashboard":
+                if item.get("kind") not in DASHBOARD_KINDS:
+                    raise StateInvalid(f"{item['id']}: kind must be one of {sorted(DASHBOARD_KINDS)}")
+                if not item.get("title"):
+                    raise StateInvalid(f"{item['id']}: title must name the card or page")
+            if kind == "history" and not isinstance(item.get("max_age_hours"), (int, float)):
+                raise StateInvalid(f"{item['id']}: max_age_hours must be a number")
+    for entry in data.get("system_folders", []):
+        if not entry.get("name"):
+            raise StateInvalid("system_folders: an entry names no folder")
+        if not entry.get("why"):
+            raise StateInvalid(f"system_folders: {entry['name']} has no reason, so the exception is silent")
     return data
 
 
 def ids(data):
     found = set()
-    for group in ("tools", "paths", "disk", "info"):
+    for group in KINDS:
         found.update(item["id"] for item in data.get(group, []))
     return found
 

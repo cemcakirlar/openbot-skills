@@ -6,7 +6,7 @@ without parsing prose.
 | Command | Writes | Exit 0 | Exit 1 |
 |---|---|---|---|
 | `hm update` | the configured clones only | every clone fetched | a clone is missing or its fetch failed |
-| `hm verify` | nothing at all | nothing differs | at least one line under `DRIFT` |
+| `hm verify` | one history record, nothing on the host | nothing differs | at least one line under `DRIFT` |
 | `hm apply` | folders, clones, the config | nothing differs after the run | a line still differs |
 
 ## `hm update`
@@ -28,6 +28,7 @@ nothing declared to refresh.
 ```bash
 bin/hm verify
 bin/hm verify --json
+bin/hm verify --no-record     # read the host, keep no record of the run
 ```
 
 Reads the declared state, the config, and the machine, then prints three
@@ -38,8 +39,30 @@ sections:
 - **UNEXPECTED** what nobody declared: an unknown config key, a parked check that
   names nothing, a folder in the agents root that is not an agent workspace.
 
-Nothing is written, not even a `.pyc`. A routine reads `--json` and needs no
-prose: `status`, `exit`, `counts`, and one record per line.
+The host is not touched, not even a `.pyc`. The answer is appended to one
+history file, so the last run can be read later without probing again:
+
+```text
+~/.local/state/openbot-skills/host-manager/history.jsonl
+```
+
+One line per run, and one record is the `--json` payload plus two fields:
+
+```json
+{"recorded_at": "2026-12-14T00:21:00Z", "host": "builder-1", "status": "ok", "exit": 0,
+ "declared_version": 3, "accepted_version": 3, "counts": {"ok": 14, "drift": 0, "unexpected": 1},
+ "declared": [], "drift": [], "unexpected": []}
+```
+
+- **Append-only**, last 200 records kept. The folder takes `XDG_STATE_HOME`, and
+  `OPENBOT_SKILLS_STATE` overrides it.
+- **Outside the skill folder**, so a new revision never erases last week.
+- **`--dry-run` also records nothing**, and `--no-record` is the explicit form.
+- **A failure to write is a line, not a crash**: the exit code still says what
+  the checks found, because a lost record is not a wrong host.
+- **A routine reads `--json` and needs no prose**: `status`, `exit`, `counts`,
+  and one record per line. The history file answers the same question for a
+  dashboard, a trend or "what did it say on Tuesday".
 
 ## `hm apply`
 

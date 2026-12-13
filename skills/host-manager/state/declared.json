@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 4,
   "tools": [
     {
       "id": "tool.python3",
@@ -68,6 +68,43 @@
       "id": "info.skills",
       "kind": "skills",
       "lane": "host"
+    }
+  ],
+  "system_folders": [
+    {
+      "name": "openbot-workflow-builder",
+      "why": "OpenBot creates it for the workflow canvas assistant, so it is not an agent workspace"
+    }
+  ],
+  "dashboard": [
+    {
+      "id": "dashboard.card.drift",
+      "kind": "card",
+      "title": "Host verify · drift",
+      "lane": "owner",
+      "fix": "add the card with the openbot.dashboard tool, titled Host verify · drift"
+    },
+    {
+      "id": "dashboard.card.runs",
+      "kind": "card",
+      "title": "Host verify · koşular",
+      "lane": "owner",
+      "fix": "add the card with the openbot.dashboard tool, titled Host verify · koşular"
+    },
+    {
+      "id": "dashboard.page.last_run",
+      "kind": "page",
+      "title": "Host verify · son koşu",
+      "lane": "owner",
+      "fix": "write the page with the openbot.dashboard_page tool, titled Host verify · son koşu"
+    }
+  ],
+  "history": [
+    {
+      "id": "history.verify",
+      "max_age_hours": 192,
+      "lane": "owner",
+      "fix": "run hm verify, or check that the weekly routine still fires"
     }
   ]
 }

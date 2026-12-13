@@ -17,7 +17,10 @@ Ships with the skill, so every host reads the same standard.
   "tools":   [{"id": "tool.git", "cmd": "git", "min": "2.30", "lane": "owner", "fix": "install git 2.30 or newer"}],
   "paths":   [{"id": "path.agents_root", "from": "agents_root", "lane": "host", "fix": "..."}],
   "disk":    [{"id": "disk.shared_root", "from": "shared_root", "min_free_gb": 5, "lane": "owner", "fix": "..."}],
-  "info":    [{"id": "info.agents", "kind": "agents", "lane": "host"}]
+  "info":    [{"id": "info.agents", "kind": "agents", "lane": "host"}],
+  "system_folders": [{"name": "openbot-workflow-builder", "why": "OpenBot creates it for the workflow canvas assistant"}],
+  "dashboard": [{"id": "dashboard.card.drift", "kind": "card", "title": "Host verify · drift", "lane": "owner", "fix": "..."}],
+  "history": [{"id": "history.verify", "max_age_hours": 192, "lane": "owner", "fix": "run hm verify"}]
 }
 ```
 
@@ -25,9 +28,18 @@ Ships with the skill, so every host reads the same standard.
 - **`lane`** is `host` when `hm apply` can close it, `owner` when a person must.
 - **`min`** is optional. Without it the check reports presence only, because some
   CLIs write a little state when they print their version, and `verify` promises
-  to write nothing.
+  to write nothing but its own record.
 - **`from`** names a config key, never a literal path. A declared file that
   carries one machine's folder is no longer portable.
+- **`system_folders`** names a folder that OpenBot creates under the agents root
+  itself, with the reason. Anything else that is not an agent workspace stays
+  under `UNEXPECTED`, so a real stray folder still shows up.
+- **`dashboard`** names a card or a report page by its **exact title**, read from
+  the OpenBot dashboard store. `kind` is `card` or `page`. A title that no longer
+  exists is drift, so a rename shows up instead of passing quietly.
+- **`history`** names the last verify run and its `max_age_hours`. Set it a day
+  above the routine interval: a weekly check that stops firing should surface
+  before the second week.
 - **`version`** goes up when a requirement is added, changed or dropped. A host
   that carries an older accepted version is behind, and one `hm apply` closes it.
 

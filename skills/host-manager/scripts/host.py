@@ -2,7 +2,7 @@
 """host-manager: three commands over one declared state.
 
     hm update    refresh what is declared; only the clones are touched
-    hm verify    compare this host with the declared state; writes nothing
+    hm verify    compare this host with the declared state; records the answer
     hm apply     close the diff; a second run changes nothing
 
 Exit codes: 0 the host matches, 1 drift or a failed action, 2 bad usage.
@@ -32,6 +32,7 @@ def main(argv):
     parser.add_argument("command", choices=sorted(COMMANDS) + ["help"], nargs="?")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--dry-run", action="store_true", help="plan, change nothing")
+    parser.add_argument("--no-record", action="store_true", help="do not add this run to the history")
     parser.add_argument("--version", action="store_true", help="print the declared version")
     args = parser.parse_args(argv)
 
@@ -44,7 +45,7 @@ def main(argv):
         print(__doc__.strip())
         return 0
 
-    opts = {"json": args.json, "dry_run": args.dry_run}
+    opts = {"json": args.json, "dry_run": args.dry_run, "no_record": args.no_record}
     return COMMANDS[args.command].run(opts)
 
 
