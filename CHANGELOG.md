@@ -26,6 +26,14 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `openbot-host-on-dokploy` creates an OpenBot host as a Dokploy compose app
+  over the panel API, deploys it, registers it with a one-time claim fed on
+  standard input and sets the display name. Revision 2 fixes `register` to
+  judge only the `== after ==` block. The skill is portable: panel address,
+  project, template repository, service name and container work folder live in
+  a host config written by `scripts/setup.py` outside the skill folder, and the
+  panel key stays in `DOKPLOY_API_KEY`. The one container mount it writes to is
+  declared in `references/host-paths.md`.
 - `host-manager` can register this host into a hosts repository: `hm register`
   exports the local config into `hosts/<name>/host.json`, checks that file
   against the schema in the same clone, commits that one file, and pushes only

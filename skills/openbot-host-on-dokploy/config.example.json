@@ -1,0 +1,15 @@
+{
+  "panel_url": "https://panel.example.com",
+  "project": "Open Bot",
+  "environment": "",
+  "provider": "",
+  "service_name": "openbot",
+  "container_work_dir": "/data",
+  "template": {
+    "owner": "owner",
+    "repository": "docker-template",
+    "branch": "main",
+    "compose_path": "./docker/docker-compose.yml",
+    "compose_type": "docker-compose"
+  }
+}
