@@ -1,23 +1,11 @@
 # Declared state and host config
 
-Four places, and no fact lives in two of them.
+Two places, and no fact lives in both of them.
 
 | Place | Lives | Holds | Written by |
 |---|---|---|---|
 | `state/declared.json` | inside the skill | the standard: kinds, thresholds, lanes, a version | the skill's revision |
-| `hosts/<name>/host.json` | a hosts repo, in git | the whole first state of one machine | a person, through a reviewed commit |
-| `~/.config/openbot-skills/host-manager.host` | the host | which repo and which host folder this machine belongs to | `hm provision`, once |
-| `~/.config/openbot-skills/host-manager.json` | the host | the same intent for a machine with no repo behind it | `hm apply` on a first run |
-
-The tracked file wins. When the pointer exists, the local file is not read at
-all, so two copies of one machine's intent can never disagree. A pointer that
-names a missing host file is an error naming both paths, never a quiet fallback to
-the local file: a machine that silently loses its declaration looks healthy and is
-not.
-
-A tracked host file carries two keys the local file does not: `schema`, the
-format version, and `host`, the slug, which must equal the folder name. Everything
-else is the same shape, so a file moves between the two by copy.
+| `~/.config/openbot-skills/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version | `hm apply` on a first run |
 
 ## Declared state
 

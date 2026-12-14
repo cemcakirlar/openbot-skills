@@ -1,34 +1,13 @@
 # The commands
 
-One declared state, five verbs, and an exit code that a routine can read
+One declared state, three verbs, and an exit code that a routine can read
 without parsing prose.
 
 | Command | Writes | Exit 0 | Exit 1 |
 |---|---|---|---|
-| `hm provision` | declared paths, declared clones, the pointer | every declared path exists and every clone is present | a path or a clone failed |
 | `hm update` | the configured clones only | every clone fetched | a clone is missing or its fetch failed |
 | `hm verify` | one history record, nothing on the host | nothing differs | at least one line under `DRIFT` |
 | `hm apply` | folders, clones, the config | nothing differs after the run | a line still differs |
-| `hm hosts-check` | nothing | every host file is valid | at least one file is invalid |
-
-## `hm provision`
-
-```bash
-bin/hm provision --repo ~/openbot-hosts            # this machine's host folder
-bin/hm provision --repo https://… --host harem     # clone the repo, then build
-bin/hm provision --repo ~/openbot-hosts --dry-run  # plan only
-```
-
-Reads `hosts/<name>/host.json`, creates the declared paths, clones the declared
-repos, and writes the pointer at `~/.config/openbot-skills/host-manager.host`.
-The host name is this machine's hostname unless `--host` names another folder. A
-remote passed to `--repo` is cloned into `--into`, default `~/openbot-hosts`.
-
-Second run: every path reports `kept`, every clone reports `left … alone`. The
-pointer is written only when nothing failed, because a half-built machine must not
-claim to be declared.
-
-`hosts/_template/` is skipped everywhere: a folder starting with `_` is not a host.
 
 ## `hm update`
 
@@ -110,16 +89,3 @@ signing in to an account is a person's act. The line says what to run.
 
 A second run finds nothing to change, prints `no change`, and exits with the same
 code `verify` would give, so a routine can loop on it safely.
-
-## `hm hosts-check`
-
-```bash
-bin/hm hosts-check --repo ~/openbot-hosts
-```
-
-Validates every `hosts/<name>/host.json` without reading the machine it runs on,
-so it fits a pre-commit hook or CI. It names the file and the field: an unknown
-key, a missing block, a repo without a remote, a duplicate id, an unpaired
-`{me_folder}`, a folder whose name disagrees with its `host` value. One invalid
-file exits 1; the other hosts still print their own line, so a single commit does
-not hide the rest.
