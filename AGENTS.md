@@ -38,6 +38,14 @@ This repository is public and host-agnostic. Before a skill is committed:
 - Personal examples are fine when anonymized. A lesson keeps its value without
   the name of the project it came from.
 
+## Independence
+
+- A skill stands alone: no import, read or call into another skill's folder or
+  config. If a helper is needed, copy it; share words, not code.
+- Avoid naming another skill in a procedure when plain words describe the
+  boundary. A named reference is documentation, never a dependency or a required
+  install.
+
 ## Setup contract
 
 If a skill needs a machine-local value, ship `config.example.json` and
@@ -55,6 +63,24 @@ If a skill needs a machine-local value, ship `config.example.json` and
   `ASK:` answer needed) with the setup command printed; `3` and above only where
   the script documents its own non-error result, such as drift found by a check.
   A routine gate prints its `wakeAgent` decision and exits `0`.
+
+## Secrets
+
+A secret key is never a config value, a repository file or a chat message. Every
+skill uses the same lookup order and names the variable in uppercase:
+
+1. Ask the OpenBot Vault through `openbot.list_api_keys`; when a saved key exists,
+   quote its returned file path only in the environment of the single command
+   that needs it.
+2. When the Vault has no matching key, use the same-named environment variable
+   already set on the host.
+3. When neither exists, call `openbot.request_api_key` with the variable name and
+   a short title so the owner enters the value in the secure form and OpenBot
+   saves it in the Vault. If the owner pastes a key into chat, call
+   `openbot.save_api_key` at once and never repeat it.
+4. Never ask for a secret in plain chat prose, print it, copy it into a file or
+   pass it as a command argument. A script that needs a key reads the environment
+   and exits `2` with the secure next step when it is missing.
 
 ## Before you push
 

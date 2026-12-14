@@ -38,12 +38,15 @@ values it cannot know:
 Optional flags fill the rest when the defaults do not fit: `--environment`,
 `--provider`, `--service-name`, `--template-owner`, `--template-repository`,
 `--branch`, `--compose-path`, `--container-work-dir`. The panel API key is never
-stored in the config or in chat: it lives in the OpenBot vault as
-`DOKPLOY_API_KEY` and is passed only in the environment of the command that runs
-`hostctl.py`.
+stored in the config or in chat: resolve `DOKPLOY_API_KEY` from the OpenBot
+vault through `openbot.list_api_keys` first, then from the environment variable
+when it is already set, and only otherwise through `openbot.request_api_key`
+(the secure form saves it in the vault; a key pasted into chat is saved at once
+with `openbot.save_api_key`). Pass it only in the environment of the command
+that runs `hostctl.py`.
 
 Exit codes: 0 done, 1 error or bad usage, 2 setup or vault key needed (run
-`scripts/setup.py` or save `DOKPLOY_API_KEY` in the vault).
+`scripts/setup.py` or provide `DOKPLOY_API_KEY` through the secret flow).
 
 ## Inputs
 
@@ -63,14 +66,16 @@ if the host is meant to be used, a model provider on the host afterwards.
 
 ## Before anything
 
-1. Call `openbot.list_api_keys` for `DOKPLOY_API_KEY`. When a saved key fits,
-   read it from the returned path and quote that path in the environment of the
-   single command that needs it. When it does not exist, call
-   `openbot.request_api_key` with name `DOKPLOY_API_KEY` and a short title such
-   as "Dokploy panel API key": the owner enters it in the secure form and
-   OpenBot saves it in the vault. If a key is pasted into chat, call
-   `openbot.save_api_key` at once and never repeat it. Never print the key,
-   copy it into a file, or ask for it in plain chat prose.
+1. Resolve `DOKPLOY_API_KEY` through the standard secret flow. Call
+   `openbot.list_api_keys`; when a saved key fits, read it from the returned
+   path and quote that path in the environment of the single command that needs
+   it. When the vault has none, use `DOKPLOY_API_KEY` from the environment when
+   it is already set. When neither exists, call `openbot.request_api_key` with
+   name `DOKPLOY_API_KEY` and a short title such as "Dokploy panel API key": the
+   owner enters it in the secure form and OpenBot saves it in the vault. If a
+   key is pasted into chat, call `openbot.save_api_key` at once and never repeat
+   it. Never print the key, copy it into a file, or ask for it in plain chat
+   prose.
 2. The panel address comes from the config key `panel_url`, or `DOKPLOY_PANEL`
    in the environment when that is set. When the config is missing or
    incomplete, stop and run `python3 scripts/setup.py`.

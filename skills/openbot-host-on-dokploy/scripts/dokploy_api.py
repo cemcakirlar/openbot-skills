@@ -31,9 +31,9 @@ class Api:
         self.panel = str(panel).rstrip("/")
         self.key = key or os.environ.get("DOKPLOY_API_KEY", "").strip()
         if not self.key:
-            print("error: DOKPLOY_API_KEY is empty; save it in the OpenBot vault "
-                  "with openbot.request_api_key and pass the key file path in the "
-                  "environment of this command", file=sys.stderr)
+            print("error: DOKPLOY_API_KEY is empty; resolve it from the OpenBot "
+                  "vault (openbot.list_api_keys or openbot.request_api_key) or set "
+                  "it in the environment of this command", file=sys.stderr)
             raise SystemExit(2)
 
     def _open(self, endpoint, data=None, params=None):
