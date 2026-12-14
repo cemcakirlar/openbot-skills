@@ -203,3 +203,151 @@ card renamed by one word                  dashboard.card.drift  no card titled '
 The last two are why the title is matched exactly: a renamed card is drift, and a
 card that is simply absent is reported with the title somebody declared, not a
 guess at what it became.
+
+## 9. `register`, on a throwaway repository
+
+A bare remote, the real `schema/host.schema.json`, an isolated home, and a config
+with one repository. Every line below was run against that clone; no fleet
+repository was touched.
+
+### What it refuses
+
+```text
+$ bin/hm register                      (no config in the isolated home)
+  no config on this machine: <home>/cfg/host-manager.json
+  run bin/hm apply first: it writes the config this command exports
+exit 1
+
+$ bin/hm register --name cennet --repo <absent>
+no hosts repository at <absent>
+clone it there, or pass --remote <url> and this command opens it
+exit 1
+
+$ bin/hm register                      (this machine's hostname is a container id)
+this machine is named 'e0f1f5f850ed', a container id rather than a host name.
+pass one: bin/hm register --name <name>
+exit 1
+
+$ bin/hm register --name 'Cennet!'
+  host: 'Cennet!' does not match ^[a-z0-9][a-z0-9-]{1,30}$
+nothing written
+exit 1
+
+$ bin/hm register --name cennet        (config repo id 'bad')
+  repos[0].id: 'bad' does not match ^repo\.[a-z0-9][a-z0-9.-]*$
+nothing written
+exit 1
+
+$ bin/hm register --name cennet --repo <clone with schema removed>
+  no schema/host.schema.json in <clone>, so there is no shape to check against
+exit 1
+```
+
+### What it writes, and what it leaves alone
+
+```text
+$ bin/hm register --name cennet --dry-run
+  exported   repos 1, accounts 0, parked 0, state_version 3
+would write  hosts/cennet/host.json
+exit 0
+files under the clone after the dry run: schema/host.schema.json
+
+$ bin/hm register --name cennet
+  exported   repos 1, accounts 0, parked 0, state_version 3
+  written    hosts/cennet/host.json
+  committed  hosts: register cennet
+  pushed     no, the commit stays local; --push sends it
+exit 0
+
+$ git -C <clone> log --oneline -1
+0491a3d hosts: register cennet
+
+$ bin/hm register --name cennet        (same config again)
+already registered, no change
+exit 0
+
+$ bin/hm register --name cennet        (an account appeared in the config)
+this machine would change its registered host file
+  accounts: [] -> [{"id": "account.github", "lane": "owner", "match": "github"}]
+refusing to overwrite: --force writes this version
+exit 1
+
+$ bin/hm register --name cennet --force
+overwriting the registered host file
+  accounts: [] -> [{"id": "account.github", "lane": "owner", "match": "github"}]
+  written    hosts/cennet/host.json
+  committed  hosts: register cennet
+exit 0
+```
+
+The file itself, from that run:
+
+```json
+{
+  "schema": 1,
+  "host": "cennet",
+  "paths": {
+    "agents_root": "<home>/OpenBot/Agents",
+    "shared_root": "<home>/OpenBot/Shared"
+  },
+  "repos": [
+    {"id": "repo.demo", "path": "{shared_root}/demo", "remote": "https://example.com/demo.git"}
+  ],
+  "accounts": [],
+  "checks_disabled": [],
+  "state_version": 3
+}
+```
+
+`{shared_root}` survived as a token, and so would `{me_folder}`, so the file
+describes a rule for every machine rather than one machine's folder.
+
+### Push, including a rejection
+
+```text
+$ bin/hm register --name cennet --force --push
+  pushed     origin
+exit 0
+$ git -C <remote> log --oneline -1
+3ddf1ac hosts: register cennet
+
+# another clone pushes a commit first, then this host registers again
+$ bin/hm register --name cennet --force --push
+  written    hosts/cennet/host.json
+  committed  hosts: register cennet
+  pushed     origin, after one rebase
+exit 0
+$ git -C <remote> log --oneline -2
+a1378c0 hosts: register cennet
+3d57128 other: a file
+```
+
+### No flags on the second run
+
+The first success writes three bootstrap keys into the config, so the next run
+needs none of them:
+
+```text
+host_name     "cennet"
+hosts_repo    "<home>/OpenBot/Shared/openbot-hosts"
+hosts_remote  ""
+
+$ bin/hm register --dry-run
+already registered, no change
+exit 0
+```
+
+### Only a remote, the default path
+
+```text
+$ bin/hm register --name builder-1 --remote <remote>
+  repo       <home>/OpenBot/Shared/openbot-hosts
+  cloned     <remote>
+  written    hosts/builder-1/host.json
+  committed  hosts: register builder-1
+exit 0
+default path holds the file: True
+```
+
+Nothing was written into the skill folder by any of these runs: the folder held
+no `__pycache__` afterwards.

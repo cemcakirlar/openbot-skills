@@ -26,6 +26,12 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `host-manager` can register this host into a hosts repository: `hm register`
+  exports the local config into `hosts/<name>/host.json`, checks that file
+  against the schema in the same clone, commits that one file, and pushes only
+  with `--push`. The direction is machine to repository: no other host file is
+  read and nothing is scanned, a differing file is shown as a diff until
+  `--force`, and a rejected push gets one rebase retry before it exits 1.
 - `host-manager` follows the repositories this host must carry: each declared
   repo names a path and a remote, `verify` reports a missing clone or one that is
   not a git clone, and `update` reports how far each stands from its upstream.

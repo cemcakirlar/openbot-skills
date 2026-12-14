@@ -5,7 +5,7 @@ Two places, and no fact lives in both of them.
 | Place | Lives | Holds | Written by |
 |---|---|---|---|
 | `state/declared.json` | inside the skill | the standard: kinds, thresholds, lanes, a version | the skill's revision |
-| `~/.config/openbot-skills/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version | `hm apply` on a first run |
+| `~/.config/openbot-skills/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, and where this host registers itself | `hm apply` on a first run, `hm register` for the bootstrap keys |
 
 ## Declared state
 
@@ -77,6 +77,17 @@ Ships with the skill, so every host reads the same standard.
   listed under `UNEXPECTED`, so a park cannot quietly rot.
 - **`state_version`** is written by `hm apply` when no `host` line is left. It
   says what this host has accepted, not what the standard says today.
+
+### Bootstrap keys
+
+`hm register` remembers three machine-local values in the same file. They are
+not declared state: they never enter a host file and never leave this machine.
+
+- **`host_name`** the slug this host registers under, chosen once with `--name`
+  when the machine hostname is a container id.
+- **`hosts_repo`** the clone of the hosts repository to write into, expanded
+  like any other configured path.
+- **`hosts_remote`** the URL to open that clone from when the folder is absent.
 
 ## Two rules
 
