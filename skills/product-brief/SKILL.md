@@ -61,11 +61,6 @@ Use `references/brief-template.md` as the shape, and
 Give the brief a path, and hand it over with one status line:
 `stage — path to the brief — open gaps`.
 
-When the brief becomes a new repository, fill that flow's `brief.json` from it
-instead of retyping: `purpose` is the goal line, `user` is the who,
-`done_when` is the first done check, `status` starts as `experiment`, and
-`kill_by` is the date the out-of-scope list gets re-read.
-
 ## Verify
 
 ```bash

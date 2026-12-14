@@ -145,13 +145,6 @@ OpenBot's library and moves when that one skill is republished.
 - `hm verify` no longer says it writes nothing. It writes nothing on the host and
   records its own answer outside the skill folder, so the promise a new revision
   would otherwise erase is now "the host is not touched".
-- `host-manager` no longer requires `rsync` or `sqlite3`. The declared state
-  drops both, so the declared version moved and a host that carries an older one
-  is one `hm apply` behind. Neither tool was used by the skill itself; a required
-  line nobody acts on only woke the weekly routine with the same two sentences.
-- `host-manager` says plainly what the exit code counts: a declared line that
-  differs. A line under `UNEXPECTED` is reported and leaves the exit code alone,
-  because the declared state names nothing it could hold wrong.
 - Exit codes are consistent across every skill: drift or findings found by a
   check return `3` (`agent-manager` `notes.py check` and
   `refresh_directives.py --check`, `host-manager` `verify` and `apply`), while
@@ -170,10 +163,27 @@ OpenBot's library and moves when that one skill is republished.
 - `AGENTS.md` names the marked deprecation handoff as the one temporary
   exception to the single-version rule, matching `skill-deprecation-handoff`.
 - `README.md` names `v0.7.1` as the current tag, matching the repository tags.
+- `product-brief` hands a brief off by path and status line only; the paragraph
+  that filled an outside flow's `brief.json` was removed, so the skill names no
+  format outside its own folder.
 - `scripts/new_skill.py` now generates the same config layout the gate enforces
   (`%APPDATA%`, `$XDG_CONFIG_HOME`, `~/.config` with `OPENBOT_SKILLS_CONFIG`),
   rejects descriptions over OpenBot's 500-character limit, and returns `1` for
   bad arguments just like the skills it scaffolds.
+- `CHANGELOG.md` records the released `v0.7.1` tag under its own `[0.7.1]`
+  heading and keeps only later work under `[Unreleased]`.
+
+## [0.7.1] - 2026-12-14
+
+### Changed
+
+- `host-manager` no longer requires `rsync` or `sqlite3`. The declared state
+  drops both, so the version goes to 2, and a host that carries 1 is one
+  `hm apply` behind. Neither tool was used by the skill itself; a required line
+  nobody acts on only woke the weekly routine with the same two sentences.
+- `host-manager` says plainly what the exit code counts: a declared line that
+  differs. A line under `UNEXPECTED` is reported and leaves the exit code alone,
+  because the declared state names nothing it could hold wrong.
 
 ## [0.7.0] - 2026-12-14
 
