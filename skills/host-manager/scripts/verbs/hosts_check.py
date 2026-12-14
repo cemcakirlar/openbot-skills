@@ -26,8 +26,8 @@ def run(opts):
     folders = sorted(child for child in hosts_dir.iterdir()
                      if child.is_dir() and not child.name.startswith("_"))
     if not folders:
-        print(f"hosts-check: {hosts_dir} declares no host")
-        return 1
+        print(f"hosts-check: no host declared yet in {hosts_dir}, nothing to validate")
+        return 0
 
     failed = []
     for folder in folders:

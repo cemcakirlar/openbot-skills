@@ -47,6 +47,13 @@ OpenBot's library and moves when that one skill is republished.
   assistant. A folder with no entry still shows up, so a real stray one is not
   hidden. The declared version goes to 4.
 
+### Fixed
+
+- `hm hosts-check` failed on a hosts repo that declares no host yet. An empty
+  repo is a valid first state, so the gate now reports that there is nothing to
+  validate and exits 0, while `provision` still refuses to build a host that
+  nobody declared.
+
 ### Changed
 
 - `hm verify` no longer says it writes nothing. It writes nothing on the host and
