@@ -1,17 +1,15 @@
 """Thin client for the Dokploy panel API.
 
-Only the calls this workspace has actually used are in here. The panel sits
-behind Cloudflare, which answers 403 (error 1010) to Python's default user
-agent, so the client names itself.
+Only the calls this skill has actually used are in here. The panel address
+comes from the config; the client names itself in the user agent because some
+proxies refuse Python's default one.
 """
 import json
 import os
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 
-PANEL = os.environ.get("DOKPLOY_PANEL", "https://cakirlar.cloud").rstrip("/")
 USER_AGENT = "openbot-hostctl/1.0"
 
 
@@ -25,7 +23,9 @@ class ApiError(RuntimeError):
 
 class Api:
     def __init__(self, key=None, panel=None):
-        self.panel = (panel or PANEL).rstrip("/")
+        if not panel:
+            raise SystemExit("panel_url is missing; run python3 scripts/setup.py")
+        self.panel = str(panel).rstrip("/")
         self.key = key or os.environ.get("DOKPLOY_API_KEY", "").strip()
         if not self.key:
             raise SystemExit("DOKPLOY_API_KEY is empty; take a key from the panel")

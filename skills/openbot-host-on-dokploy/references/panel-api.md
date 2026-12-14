@@ -1,16 +1,18 @@
 # Panel API reference
 
-Everything here was exercised on the owner's panel on 2026-12-14, except where a
+Everything here was exercised on a Dokploy panel on 2026-12-14, except where a
 line says otherwise.
 
 ## Call shape
 
-- Base address: `<panel>/api`, key header `x-api-key`.
+- Base address: `<panel>/api`, key header `x-api-key`. The panel address comes
+  from the config key `panel_url` (or `DOKPLOY_PANEL` in the environment).
 - Methods are written `entity.action` and are called as
   `GET /api/<entity>.<action>` with query parameters, or `POST /api/<entity>.<action>`
   with a JSON body.
-- The panel sits behind Cloudflare, which answers 403 (error 1010) to Python's
-  default user agent, so the client names itself (`openbot-hostctl/1.0`).
+- The panel may sit behind Cloudflare, which answers 403 (error 1010) to
+  Python's default user agent, so the client names itself
+  (`openbot-hostctl/1.0`).
 - A wrong action name comes back 404, a wrong or expired key 401. Both stop the
   run: a retry cannot fix either.
 
@@ -41,6 +43,11 @@ Not available, and why the schedule is used at all:
 
 ## Schedule call
 
+The schedule runs a copied helper script inside the host container. `<work_dir>`
+is the config key `container_work_dir`, the one container folder declared in
+`references/host-paths.md`. Helper files are removed after each call, and the
+claim reaches the container as a file rather than in this command:
+
 ```json
 {
   "name": "hostctl-<epoch>",
@@ -49,14 +56,15 @@ Not available, and why the schedule is used at all:
   "composeId": "<composeId>",
   "serviceName": "openbot",
   "shellType": "bash",
-  "command": "bash /tmp/hostctl-run.sh '<arg>' > /data/hostctl-out.txt 2>&1; echo '== done ==' >> /data/hostctl-out.txt",
+  "command": "bash <run_script> '<arg>' <claim_file> > <output_file> 2>&1; echo '== done ==' >> <output_file>",
   "enabled": false
 }
 ```
 
 The container is found by `com.docker.compose.project=<appName>` and
-`com.docker.compose.service=<serviceName>`, running only. `serviceName` must match
-the compose file (`openbot`); a mismatch comes back as "Container not found".
+`com.docker.compose.service=<serviceName>`, running only. `serviceName` must
+match the compose file (`openbot` by default, config key `service_name`); a
+mismatch comes back as "Container not found".
 
 `enabled: false` plus `runManually` keeps the row out of the cron loop. The row
 keeps its command in the panel database in plain text, which is why a claim is
@@ -81,10 +89,9 @@ Proven on 2026-12-14: `compose.create`, `compose.update`, `compose.one`,
 `schedule.runManually`, `schedule.delete`, and the display-name change through
 `openbot name` with a spaced, Turkish-lettered name.
 
-Proven end to end on a fresh host (`vera-deneme`): `create` and deploy, one-time
-claim minted and spent with `openbot login --claim` (`login exit=0`),
-`openbot status` showing the account and the server online, then `rename` to the
-display name.
+Proven end to end on a fresh host: `create` and deploy, one-time claim minted
+and spent with `openbot login --claim` (`login exit=0`), `openbot status`
+showing the account and the server online, then `rename` to the display name.
 
 The first fresh-claim run exposed a check bug, fixed in revision 2: `register`
 looked for `signed out` in the whole script output, matched the `== before ==`

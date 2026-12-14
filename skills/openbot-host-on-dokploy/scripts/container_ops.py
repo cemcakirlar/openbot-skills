@@ -1,16 +1,25 @@
 """Operations inside a running host container, over the panel API.
 
 There is no exec endpoint in the docker router: a command runs through a
-compose schedule, which Dokploy executes as
-``docker exec <container> <shell> -c <command>``. Output cannot be read from the
-deployment log without panel file access, so the command redirects its own
-output into a file on the container's /data volume and it is read back with
-``docker.readContainerFile``.
+compose schedule, which Dokploy executes inside the container. Output cannot be
+read from the deployment log without panel file access, so the command writes
+its own output into the configured work folder on the container volume and the
+caller reads it back with ``docker.readContainerFile``.
 """
 import base64
+import posixpath
+import shlex
 import time
 
-OUT_PATH = "/data/hostctl-out.txt"
+
+def helper_paths(work_dir):
+    """Names of the three helper files inside the host container work folder."""
+    root = str(work_dir).rstrip("/") or "/"
+    return {
+        "run": posixpath.join(root, "hostctl-run.sh"),
+        "out": posixpath.join(root, "hostctl-out.txt"),
+        "claim": posixpath.join(root, "hostctl-claim.txt"),
+    }
 
 
 def find_container(api, app_name):
@@ -70,7 +79,7 @@ def _create_schedule(api, compose_id, service_name, command, name):
     })["scheduleId"]
 
 
-def exec_sync(api, container_id, compose_id, service_name, command,
+def exec_sync(api, container_id, compose_id, service_name, command, out_path,
               timeout=180, poll=3):
     """Run one command in the container and return what it printed.
 
@@ -78,15 +87,15 @@ def exec_sync(api, container_id, compose_id, service_name, command,
     """
     name = f"hostctl-{int(time.time())}"
     # A stale output file may be root owned from an earlier run, and then the
-    # command cannot redirect into it. Remove it before the run starts.
-    delete_file(api, container_id, OUT_PATH)
+    # command cannot overwrite it. Remove it before the run starts.
+    delete_file(api, container_id, out_path)
     schedule_id = _create_schedule(api, compose_id, service_name, command, name)
     try:
         api.post("schedule.runManually", {"scheduleId": schedule_id})
         deadline = time.time() + timeout
         while time.time() < deadline:
-            if file_exists(api, container_id, OUT_PATH):
-                text = read_file(api, container_id, OUT_PATH)
+            if file_exists(api, container_id, out_path):
+                text = read_file(api, container_id, out_path)
                 if "== done ==" in text:
                     return text
             time.sleep(poll)
@@ -95,11 +104,12 @@ def exec_sync(api, container_id, compose_id, service_name, command,
         api.post("schedule.delete", {"scheduleId": schedule_id})
 
 
-def run_script(api, container_id, compose_id, service_name, script, args="",
-               timeout=180):
-    """Write a script into /tmp of the container, run it, return its output."""
-    write_file(api, container_id, "/tmp/hostctl-run.sh", script)
-    command = (f"bash /tmp/hostctl-run.sh {args} > {OUT_PATH} 2>&1; "
-               f"echo '== done ==' >> {OUT_PATH}")
+def run_script(api, container_id, compose_id, service_name, script, work_dir,
+               args="", timeout=180):
+    """Write a script into the container work folder, run it, return its output."""
+    paths = helper_paths(work_dir)
+    write_file(api, container_id, paths["run"], script)
+    command = (f"bash {shlex.quote(paths['run'])} {args} > {shlex.quote(paths['out'])} 2>&1; "
+               f"echo '== done ==' >> {shlex.quote(paths['out'])}")
     return exec_sync(api, container_id, compose_id, service_name, command,
-                     timeout=timeout)
+                     out_path=paths["out"], timeout=timeout)

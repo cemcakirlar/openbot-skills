@@ -3,19 +3,19 @@
 
 Four subcommands, each one step of the flow, all over the panel API:
 
-    hostctl.py create   --name test02 --project "Open Bot"
+    hostctl.py create   --name test02
     hostctl.py register --name test02 --claim-stdin   # claim arrives on stdin, never via a saved file
     hostctl.py status   --name test02
     hostctl.py rename   --name "Test 02" --slug test02
+
+The panel address, project, template repository, compose path, service name and
+container work folder come from the skill config. Run scripts/setup.py once on a
+new machine. Flags override config values for one call.
 
 `register` reads the claim from standard input only: never from an argument,
 never from the environment, never from a file in the repository. A claim works
 once, for about 15 minutes, and is deleted inside the container as soon as it
 has been used.
-
-The template lives in github.com/cemcakirlar/openbot-hosts (docker/), and every
-host app points at the same compose path, so nothing here names a host except
-the app name.
 """
 import argparse
 import json
@@ -25,19 +25,10 @@ import shlex
 import sys
 import time
 
+import config
 import container_ops as ops
 from dokploy_api import (Api, ApiError, compose_names, find_compose,
                          resolve_environment, resolve_project, resolve_provider)
-
-TEMPLATE = {
-    "sourceType": "github",
-    "owner": "cemcakirlar",
-    "repository": "openbot-hosts",
-    "branch": "main",
-    "composePath": "./docker/docker-compose.yml",
-    "composeType": "docker-compose",
-    "enableSubmodules": False,
-}
 
 # compose.create accepts the git fields and drops them, so they are written
 # again on the created record, and read back to prove it stuck.
@@ -48,6 +39,27 @@ RECONCILE = ("sourceType", "githubId", "owner", "repository", "branch",
 
 TR_FOLD = str.maketrans("\u00e7\u011f\u0131\u00f6\u015f\u00fc\u00c7\u011e\u0130\u00d6\u015e\u00dc",
                     "cgiosuCGIOSU")
+
+
+def load_cfg():
+    try:
+        return config.load()
+    except config.ConfigMissing as exc:
+        die(f"config is missing or incomplete ({exc}); run: python3 scripts/setup.py")
+
+
+def template_fields(cfg):
+    """Git and compose fields every new host app receives from the config."""
+    template = cfg["template"]
+    return {
+        "sourceType": "github",
+        "owner": template["owner"],
+        "repository": template["repository"],
+        "branch": template["branch"],
+        "composePath": template["compose_path"],
+        "composeType": template.get("compose_type") or "docker-compose",
+        "enableSubmodules": False,
+    }
 
 
 def slugify(text):
@@ -129,13 +141,13 @@ def wait_for_deploy(api, compose_id, minutes):
     return "timeout", api.get("compose.one", composeId=compose_id)
 
 
-def resolve_target(api, app_name=None, compose_id=None):
+def resolve_target(api, cfg, app_name=None, compose_id=None):
     """Find the compose app by name or id, and the container it runs."""
     if compose_id:
         compose = api.get("compose.one", composeId=compose_id)
         app_name = compose.get("name", compose_id)
     else:
-        project = resolve_project(api, os.environ.get("HOSTCTL_PROJECT", "Open Bot"))
+        project = resolve_project(api, cfg["project"])
         compose = find_compose(project, app_name)
         if not compose:
             die(f"no compose app named '{app_name}' in '{project['name']}'")
@@ -147,31 +159,41 @@ def resolve_target(api, app_name=None, compose_id=None):
 
 
 def cmd_create(args):
-    api = Api()
-    project = resolve_project(api, args.project)
-    environment = resolve_environment(project, args.environment)
-    provider = resolve_provider(api, args.provider)
+    cfg = load_cfg()
+    api = Api(panel=cfg["panel_url"])
+    project = resolve_project(api, args.project or cfg["project"])
+    environment_name = args.environment if args.environment is not None else (cfg.get("environment") or None)
+    environment = resolve_environment(project, environment_name)
+    provider_name = args.provider if args.provider is not None else (cfg.get("provider") or None)
+    provider = resolve_provider(api, provider_name)
 
     display, name, server_name = names_for(args)
     if name in compose_names(project):
         die(f"'{name}' already exists in project '{project['name']}'")
 
-    payload = dict(TEMPLATE)
+    template = template_fields(cfg)
+    owner = args.owner if args.owner is not None else template["owner"]
+    repository = args.repository if args.repository is not None else template["repository"]
+    branch = args.branch if args.branch is not None else template["branch"]
+    compose_path = args.compose_path if args.compose_path is not None else template["composePath"]
+    service_name = cfg["service_name"]
+
+    payload = dict(template)
     payload.update({
         "name": name,
         "environmentId": environment["environmentId"],
         "githubId": provider["githubId"],
-        "owner": args.owner,
-        "repository": args.repository,
-        "branch": args.branch,
-        "composePath": args.compose_path,
+        "owner": owner,
+        "repository": repository,
+        "branch": branch,
+        "composePath": compose_path,
         "env": "",
         "autoDeploy": False,
         "watchPaths": [],
         "triggerType": "push",
     })
 
-    print(f"creating '{name}' in '{project['name']}' from {args.owner}/{args.repository}")
+    print(f"creating '{name}' in '{project['name']}' from {owner}/{repository}")
     print(f"  display name  {display}")
     print(f"  account name  {server_name}")
     created = api.post("compose.create", payload)
@@ -182,7 +204,7 @@ def cmd_create(args):
     app_name = record.get("appName")
     print(f"  composeId {compose_id}")
     print(f"  appName   {app_name}")
-    print(f"  container {app_name}-openbot-1")
+    print(f"  container {app_name}-{service_name}-1")
     print(f"  volume    {app_name}_openbot_data")
 
     status = record.get("composeStatus")
@@ -194,7 +216,7 @@ def cmd_create(args):
 
     result = {"name": name, "composeId": compose_id, "appName": app_name,
               "composeStatus": status,
-              "container": f"{app_name}-openbot-1" if app_name else None,
+              "container": f"{app_name}-{service_name}-1" if app_name else None,
               "volume": f"{app_name}_openbot_data" if app_name else None}
     if args.deploy:
         container = ops.find_container(api, app_name) if app_name else None
@@ -228,6 +250,11 @@ def blank(api, container_id, paths):
             print(f"warning: could not clear {path}: {error}", file=sys.stderr)
 
 
+def blank_helpers(api, container_id, work_dir):
+    paths = ops.helper_paths(work_dir)
+    blank(api, container_id, (paths["claim"], paths["run"], paths["out"]))
+
+
 def read_claim(timeout_note=True):
     if sys.stdin.isatty():
         die("pipe the claim in: ... --claim-stdin "
@@ -238,8 +265,7 @@ def read_claim(timeout_note=True):
     return claim
 
 
-RENAME_SCRIPT = """#!/bin/bash
-openbot name "$1" 2>&1
+RENAME_SCRIPT = """openbot name "$1" 2>&1
 echo "--- status ---"
 openbot status 2>&1
 """
@@ -250,16 +276,16 @@ def shows_name(output, name):
 
 
 def apply_display_name(api, container_id, compose_id, service_name, display,
-                       timeout):
+                       timeout, work_dir):
     """Set the free-text name the account shows.
 
     The account name and the hostname are separate: `openbot name` accepts
     spaces, upper case and Turkish letters, and the host keeps its address.
     """
     output = ops.run_script(api, container_id, compose_id, service_name,
-                            RENAME_SCRIPT, args=shlex.quote(display),
-                            timeout=timeout)
-    blank(api, container_id, ("/tmp/hostctl-run.sh", ops.OUT_PATH))
+                            RENAME_SCRIPT, work_dir,
+                            args=shlex.quote(display), timeout=timeout)
+    blank_helpers(api, container_id, work_dir)
     return output
 
 
@@ -275,28 +301,31 @@ def registration_state(output, server_name):
 
 
 def cmd_register(args):
-    api = Api()
+    cfg = load_cfg()
+    api = Api(panel=cfg["panel_url"])
     display, slug, default_server = names_for(args)
-    compose, container = resolve_target(api, slug, args.compose_id)
+    compose, container = resolve_target(api, cfg, slug, args.compose_id)
     if container.get("state") != "running":
         die(f"container of '{compose['name']}' is {container.get('state')}; start it first")
 
+    service_name = args.service_name or cfg["service_name"]
+    work_dir = cfg["container_work_dir"]
+    paths = ops.helper_paths(work_dir)
     server_name = default_server
     claim = read_claim()
 
     script = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "register.sh")).read()
-    ops.write_file(api, container["containerId"], "/tmp/hostctl-claim.txt", claim)
+    ops.write_file(api, container["containerId"], paths["claim"], claim)
     print(f"registering '{server_name}' on {compose['appName']}")
     try:
         output = ops.run_script(api, container["containerId"], compose["composeId"],
-                                args.service_name, script, args=server_name,
+                                service_name, script, work_dir,
+                                args=f"{shlex.quote(server_name)} {shlex.quote(paths['claim'])}",
                                 timeout=args.timeout)
     finally:
-        # The file is root owned, so the openbot user inside cannot delete it in
-        # a sticky /tmp. The API can, and this is the only write that matters.
-        blank(api, container["containerId"], ("/tmp/hostctl-claim.txt",
-                                              "/tmp/hostctl-run.sh",
-                                              ops.OUT_PATH))
+        # The file is root owned, so the container user cannot unlink it. The
+        # API can, and this is the only write that matters.
+        blank_helpers(api, container["containerId"], work_dir)
     print(output.rstrip())
 
     if not registration_state(output, server_name):
@@ -307,8 +336,8 @@ def cmd_register(args):
     if display != server_name:
         print(f"setting the display name '{display}'")
         renamed = apply_display_name(api, container["containerId"],
-                                     compose["composeId"], args.service_name,
-                                     display, args.timeout)
+                                     compose["composeId"], service_name,
+                                     display, args.timeout, work_dir)
         print(renamed.replace("== done ==", "").rstrip())
         if not shows_name(renamed, display):
             print(f"result: signed in, but the display name is still '{server_name}'",
@@ -319,28 +348,34 @@ def cmd_register(args):
 
 
 def cmd_status(args):
-    api = Api()
+    cfg = load_cfg()
+    api = Api(panel=cfg["panel_url"])
     slug = args.slug or (slugify(args.name) if args.name else None)
-    compose, container = resolve_target(api, slug, args.compose_id)
-    script = "#!/bin/bash\nopenbot status 2>&1\n"
+    compose, container = resolve_target(api, cfg, slug, args.compose_id)
+    service_name = args.service_name or cfg["service_name"]
+    work_dir = cfg["container_work_dir"]
+    script = "openbot status 2>&1\n"
     output = ops.run_script(api, container["containerId"], compose["composeId"],
-                            args.service_name, script, timeout=args.timeout)
-    blank(api, container["containerId"], ("/tmp/hostctl-run.sh", ops.OUT_PATH))
+                            service_name, script, work_dir, timeout=args.timeout)
+    blank_helpers(api, container["containerId"], work_dir)
     print(output.replace("== done ==", "").rstrip())
     return True
 
 
 def cmd_rename(args):
     """Change only the name the account shows; the hostname stays as it is."""
-    api = Api()
+    cfg = load_cfg()
+    api = Api(panel=cfg["panel_url"])
     display, slug, _ = names_for(args)
-    compose, container = resolve_target(api, slug, args.compose_id)
+    compose, container = resolve_target(api, cfg, slug, args.compose_id)
     if container.get("state") != "running":
         die(f"container of '{compose['name']}' is {container.get('state')}; start it first")
+    service_name = args.service_name or cfg["service_name"]
+    work_dir = cfg["container_work_dir"]
     print(f"setting display name '{display}' on '{compose['appName']}'")
     output = apply_display_name(api, container["containerId"],
-                                compose["composeId"], args.service_name,
-                                display, args.timeout)
+                                compose["composeId"], service_name,
+                                display, args.timeout, work_dir)
     print(output.replace("== done ==", "").rstrip())
     if not shows_name(output, display):
         print("result: the host did not take the new name", file=sys.stderr)
@@ -357,13 +392,13 @@ def main():
     create.add_argument("--name", required=True, help="display name, free text")
     create.add_argument("--slug", help="app slug, default from the display name")
     create.add_argument("--server-name", help="account name, default the display name padded to 6")
-    create.add_argument("--project", default="Open Bot")
-    create.add_argument("--environment")
-    create.add_argument("--provider")
-    create.add_argument("--owner", default=TEMPLATE["owner"])
-    create.add_argument("--repository", default=TEMPLATE["repository"])
-    create.add_argument("--branch", default=TEMPLATE["branch"])
-    create.add_argument("--compose-path", default=TEMPLATE["composePath"])
+    create.add_argument("--project", help="Dokploy project, default from config")
+    create.add_argument("--environment", help="environment inside the project, default from config")
+    create.add_argument("--provider", help="Git provider, default from config or the only provider")
+    create.add_argument("--owner", help="template repository owner, default from config")
+    create.add_argument("--repository", help="template repository name, default from config")
+    create.add_argument("--branch", help="template branch, default from config")
+    create.add_argument("--compose-path", help="compose path in the template, default from config")
     create.add_argument("--deploy", action=argparse.BooleanOptionalAction, default=True)
     create.add_argument("--wait", type=int, default=20, help="minutes for the build")
     create.add_argument("--json", action="store_true")
@@ -374,7 +409,7 @@ def main():
     register.add_argument("--slug", help="app slug, default from the display name")
     register.add_argument("--compose-id")
     register.add_argument("--server-name", help="account name, default the display name padded to 6")
-    register.add_argument("--service-name", default="openbot")
+    register.add_argument("--service-name", help="compose service name, default from config")
     register.add_argument("--timeout", type=int, default=180)
     register.add_argument("--claim-stdin", action="store_true", required=True)
     register.set_defaults(func=cmd_register)
@@ -384,7 +419,7 @@ def main():
     status.add_argument("--slug")
     status.add_argument("--server-name")
     status.add_argument("--compose-id")
-    status.add_argument("--service-name", default="openbot")
+    status.add_argument("--service-name", help="compose service name, default from config")
     status.add_argument("--timeout", type=int, default=120)
     status.set_defaults(func=cmd_status)
 
@@ -393,7 +428,7 @@ def main():
     rename.add_argument("--slug", help="app slug, default from the display name")
     rename.add_argument("--server-name")
     rename.add_argument("--compose-id")
-    rename.add_argument("--service-name", default="openbot")
+    rename.add_argument("--service-name", help="compose service name, default from config")
     rename.add_argument("--timeout", type=int, default=120)
     rename.set_defaults(func=cmd_rename)
 
