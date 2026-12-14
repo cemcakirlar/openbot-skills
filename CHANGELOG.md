@@ -15,6 +15,40 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+### Changed
+
+- Host-wide work moved from `agent-manager` to `host-manager` so each skill owns
+  one layer. `host-manager` now owns the owner's standing directives file:
+  `scripts/setup.py --scaffold` writes an empty skeleton, `scripts/directives.py`
+  compares every workspace `AGENTS.md` with the file, `hm verify` reports
+  `directives.workspaces` (host lane for one identical older block or a fresh
+  workspace with a clear role section; owner lane for a split fleet or a broken
+  boundary), and `hm apply` carries the block, with `hm apply --only directives`
+  closing that group alone. `references/directives-schema.md` and the
+  `host-manager-directives-sync` routine moved with it; the old
+  `agent-manager-directives-sync` routine name is retired.
+- `host-manager` also owns the machine-side OpenBot facts: `openbot.chat_store`
+  verifies the local chat store path and its three expected tables read-only,
+  and setup probes the store location. The layout standard (agent prefix, both
+  skill roots, OpenBot config folder) is written down in `references/state.md`.
+  The declared state version goes to 5; existing configs need `hm apply` once so
+  the accepted version catches up.
+- `agent-manager` prepares only each teammate's files: `scripts/workspace.py`
+  writes the `# Role Specifics` section and `_my_agent_notes.md`, checks for
+  character sheets and never touches the standing directives block.
+  `scripts/refresh_directives.py` and `scripts/directives_gate.py` were removed
+  with the host layer. Its `audit.py` now reports only agent-file findings (role
+  section, notes shape) instead of installed skill counts and directive block
+  hashes, and the weekly fleet audit checks four things instead of five.
+- `host-manager` now ships routine specs for both host routines (`directives-sync`
+  and `verify`) with `scripts/routine_spec.py`, `scripts/directives_gate.py`,
+  `scripts/verify_gate.py` and `scripts/selftest.py`; `config.example.json` grows
+  `directives_path`, `header_note`, `role_heading`, `agent_prefix` and
+  `chat_db_path`. The default directives file path is the shared
+  `openbot-skills/directives.md` in the config root, outside any skill folder.
+- The repository gate accepts a directives schema in whichever skill carries the
+  directives scripts, instead of tying it to `apply_directives.py`.
+
 ### Removed
 
 - `local-skill-publishing` and `marketplace-skill-forking` are removed from the

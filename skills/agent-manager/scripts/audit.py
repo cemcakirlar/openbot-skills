@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""One table for the whole fleet: what exists and where the shape drifted.
+"""One table for the fleet's agent files: who exists and where their shape drifted.
 
-Filesystem only, so it costs nothing and works while agents sleep. What it
-cannot see (status, model, routines) is read from the live fleet with
-`list_agents`, `read_agent` and `list_routines`.
+Filesystem only, so it costs nothing and works while agents sleep. It reads each
+agent's `AGENTS.md` role section and `_my_agent_notes.md`; machine-wide inventory
+such as installed skill copies, workspace folders and standing-directive blocks
+belongs to the host's own checks and is not repeated here. What this script
+cannot see (profiles, models, routines, skills in the app) is read from the live
+fleet with `list_agents`, `read_agent` and `list_routines`.
 
     python3 scripts/audit.py [agents-root] [--json] [--check]
 
@@ -21,13 +24,6 @@ import config  # noqa: E402
 import fleet  # noqa: E402
 
 
-def skill_count(workspace):
-    folder = workspace / ".agents" / "skills"
-    if not folder.is_dir():
-        return 0
-    return sum(1 for p in folder.iterdir() if p.is_dir())
-
-
 def role_bullets(text, role_heading):
     if role_heading not in text:
         return 0
@@ -40,8 +36,6 @@ def inspect(workspace, cfg, sections):
     notes = workspace / fleet.NOTES_NAME
     name = fleet.workspace_name(workspace) or workspace.name
     row = {"workspace": workspace.name, "name": name,
-           "agents_md": agents.stat().st_size if agents.is_file() else 0,
-           "block": None, "skills": skill_count(workspace),
            "role_bullets": 0, "note_bullets": 0, "problems": []}
 
     if not agents.is_file():
@@ -49,13 +43,13 @@ def inspect(workspace, cfg, sections):
         return row
 
     text = agents.read_text(encoding="utf-8")
-    block, block_path = fleet.block_text(cfg)
-    marker_text = fleet.marker(block) if block else None
-    if marker_text:
-        row["block"] = fleet.block_digest(text, marker_text, cfg["role_heading"])
-        if row["block"] is None:
-            row["problems"].append("block or role boundary missing or doubled")
-    row["role_bullets"] = role_bullets(text, cfg["role_heading"])
+    role_heading = cfg["role_heading"]
+    count = text.count(role_heading)
+    if count > 1:
+        row["problems"].append(f"role heading appears {count} times")
+    elif count == 0:
+        row["problems"].append(f"no {role_heading} section")
+    row["role_bullets"] = role_bullets(text, role_heading)
 
     if not notes.is_file():
         row["problems"].append(f"no {fleet.NOTES_NAME}")
@@ -92,30 +86,19 @@ def main(argv):
         return 1
 
     rows = [inspect(workspace, cfg, sections) for workspace in workspaces]
-    blocks = sorted({row["block"] for row in rows if row["block"]})
     findings = sum(1 for row in rows if row["problems"])
-    if len(blocks) > 1:
-        findings += 1
 
     if args.json:
         print(json.dumps({"root": str(root), "agents": rows,
-                          "blocks": blocks, "findings": findings}, indent=2))
+                          "findings": findings}, indent=2))
     else:
-        print(f"{'name':14} {'skills':>6} {'agents.md':>9} {'block':>8} "
-              f"{'role':>4} {'notes':>5}  findings")
+        print(f"{'name':14} {'role':>4} {'notes':>5}  findings")
         for row in rows:
-            print(f"{row['name'][:14]:14} {row['skills']:>6} {row['agents_md']:>9} "
-                  f"{row['block'] or '-':>8} {row['role_bullets']:>4} "
+            print(f"{row['name'][:14]:14} {row['role_bullets']:>4} "
                   f"{row['note_bullets']:>5}  {len(row['problems'])}")
         for row in rows:
             for problem in row["problems"]:
                 print(f"finding: {row['name']}: {problem}")
-        if len(blocks) > 1:
-            print(f"finding: {len(blocks)} different directive blocks across the "
-                  f"fleet: {', '.join(blocks)}")
-        elif blocks:
-            print(f"check: one directive block across {len(rows)} workspace(s), "
-                  f"hash {blocks[0]}")
         print(f"fleet: {len(rows)} workspace(s), {findings} finding(s)")
 
     if findings and args.check:

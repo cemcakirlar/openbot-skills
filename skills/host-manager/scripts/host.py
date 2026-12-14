@@ -56,6 +56,8 @@ def main(argv):
     parser.add_argument("--remote", metavar="URL", help="register: open the clone from this URL")
     parser.add_argument("--push", action="store_true", help="register: send the commit to origin")
     parser.add_argument("--force", action="store_true", help="register: overwrite a differing file")
+    parser.add_argument("--only", choices=["directives"],
+                        help="apply: close only this declared group")
     args = parser.parse_args(argv)
 
     if args.version:
@@ -69,7 +71,7 @@ def main(argv):
 
     opts = {"json": args.json, "dry_run": args.dry_run, "no_record": args.no_record,
             "name": args.name, "repo": args.repo, "remote": args.remote,
-            "push": args.push, "force": args.force}
+            "push": args.push, "force": args.force, "only": args.only}
     return COMMANDS[args.command].run(opts)
 
 

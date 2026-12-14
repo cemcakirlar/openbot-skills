@@ -11,16 +11,32 @@ The config holds intent: what this host must have, which repositories it
 follows, which accounts it expects, which checks it has parked, and the declared
 version it has accepted. Facts about the machine are probed, never stored here.
 
+A few host files sit beside it as config keys: `directives_path` (the owner's
+standing directives, carried into every workspace), `chat_db_path` (the OpenBot
+chat store, empty means the store inside the OpenBot config folder),
+`header_note` and `role_heading` (how a workspace `AGENTS.md` is framed) and
+`agent_prefix` (which folders under the agents root are agent workspaces).
+
 Three bootstrap keys do sit here: `host_name`, `hosts_repo` and `hosts_remote`
 remember which slug and which clone this host registers into, so a second
 `hm register` needs no flags. They are machine-local and never enter a host file.
 """
 
+import argparse
 import json
 import os
 import pathlib
+import sys
 
 SLUG = "host-manager"
+
+
+class Parser(argparse.ArgumentParser):
+    """Bad usage is a general error (exit 1); exit 2 means setup is required."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
 
 DEFAULTS = {
     "paths": {
@@ -31,6 +47,11 @@ DEFAULTS = {
     "accounts": [],
     "checks_disabled": [],
     "state_version": 0,
+    "directives_path": "~/.config/openbot-skills/directives.md",
+    "header_note": "Read this file alongside `_my_agent_notes.md`.",
+    "role_heading": "# Role Specifics",
+    "agent_prefix": "agent-",
+    "chat_db_path": "",
     "host_name": "",
     "hosts_repo": "",
     "hosts_remote": "",
@@ -38,6 +59,7 @@ DEFAULTS = {
 
 KEYS = set(DEFAULTS)
 TOKENS = ("agents_root", "shared_root", "me_folder")
+PATH_KEYS = ("directives_path", "chat_db_path")
 
 unresolved = {}
 
@@ -81,6 +103,9 @@ def _read_local(path):
             merged["paths"].update(value)
         else:
             merged[key] = value
+    for key in PATH_KEYS:
+        if merged.get(key):
+            merged[key] = os.path.expanduser(str(merged[key]))
     return merged
 
 
@@ -93,7 +118,7 @@ def expand(value):
     return os.path.normpath(os.path.expanduser(str(value)))
 
 
-def me_folder(agents_root):
+def me_folder(agents_root, prefix="agent-"):
     """The agent folder name of the copy that runs, read from where it sits.
 
     The config is one file per host, so a path may need to mean "here, in the
@@ -105,7 +130,7 @@ def me_folder(agents_root):
     root_parts = root.parts
     if len(parts) <= len(root_parts) or parts[:len(root_parts)] != root_parts:
         return None, f"this copy of the skill runs outside {root}, so it cannot name its agent folder"
-    if not parts[len(root_parts)].startswith("agent-"):
+    if not parts[len(root_parts)].startswith(prefix):
         return None, f"this copy of the skill runs under {root} but not inside an agent folder"
     return parts[len(root_parts)], ""
 
@@ -115,7 +140,7 @@ def resolve_paths(data):
     paths = {key: expand(value) for key, value in data["paths"].items()}
     unresolved.clear()
     if paths.get("agents_root"):
-        folder, why = me_folder(paths["agents_root"])
+        folder, why = me_folder(paths["agents_root"], data.get("agent_prefix") or "agent-")
         if folder:
             paths["me_folder"] = folder
         else:
@@ -155,6 +180,15 @@ def sibling_targets(entry, paths, target):
             continue
         out.append(child.joinpath(*rel[1:]))
     return out
+
+
+def require():
+    """Load the config or return None, with the one message a reader can act on."""
+    try:
+        return load()
+    except ConfigMissing as exc:
+        print(f"not configured ({exc}); run scripts/setup.py once")
+        return None
 
 
 def save(values):

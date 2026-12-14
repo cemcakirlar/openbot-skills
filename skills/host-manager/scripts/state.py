@@ -9,7 +9,12 @@ import json
 import pathlib
 
 LANES = {"host", "owner"}
-KINDS = {"tool", "path", "disk", "info", "dashboard", "history"}
+KINDS = {"tool", "path", "disk", "info", "directives", "openbot", "dashboard", "history"}
+GROUPS = (
+    ("tools", "tool"), ("paths", "path"), ("disk", "disk"), ("info", "info"),
+    ("directives", "directives"), ("openbot", "openbot"),
+    ("dashboard", "dashboard"), ("history", "history"),
+)
 DASHBOARD_KINDS = {"card", "page"}
 
 
@@ -31,8 +36,7 @@ def load(path=None):
         raise StateInvalid(f"{target} is not valid JSON: {exc}")
     if not isinstance(data.get("version"), int):
         raise StateInvalid(f"{target} has no integer version")
-    for group, kind in (("tools", "tool"), ("paths", "path"), ("disk", "disk"), ("info", "info"),
-                        ("dashboard", "dashboard"), ("history", "history")):
+    for group, kind in GROUPS:
         for item in data.get(group, []):
             if not item.get("id"):
                 raise StateInvalid(f"{group}: an item has no id")

@@ -26,8 +26,7 @@ class Parser(argparse.ArgumentParser):
 
 DEFAULTS = {
     "agents_root": "~/OpenBot/Agents",
-    "directives_path": "~/.config/openbot-skills/agent-manager/directives.md",
-    "header_note": "Read this file alongside `_my_agent_notes.md`.",
+    "directives_path": "~/.config/openbot-skills/directives.md",
     "role_heading": "# Role Specifics",
     "agent_prefix": "agent-",
     "notes_template": "",

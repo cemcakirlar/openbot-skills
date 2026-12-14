@@ -1,9 +1,22 @@
 # Directives schema
 
 A file format, not a rulebook. The installing agent and the host owner write the
-actual sentences together, once, into the file at `directives_path`. Nothing in
-this repository carries rule text: this page defines only what a complete block
-looks like.
+actual sentences together, once, into the file at `directives_path`
+(`~/.config/openbot-skills/directives.md` by default). Nothing in this
+repository carries rule text: this page defines only what a complete block looks
+like. `scripts/setup.py --scaffold` writes an empty skeleton from the section
+table below, and `bin/hm apply` carries the finished block into every workspace
+`AGENTS.md`.
+
+## Ownership
+
+- The directives file is the owner's text, lives outside the repository and
+  outside the skill folder, and is never committed.
+- `bin/hm verify` compares every workspace block with the file. `bin/hm apply`
+  only propagates one identical block or inserts the block above a single role
+  section; a split fleet or a broken boundary is owner work.
+- The weekly `host-manager-directives-sync` routine uses
+  `scripts/directives_gate.py` and follows `references/routines/directives-sync.md`.
 
 ## File shape
 
@@ -18,12 +31,14 @@ looks like.
 ```
 
 - The block starts directly with its first section heading. That heading is also
-  its start marker: the refresh step finds the block by that exact string.
+  its start marker: `hm verify` finds the block by that exact string. A file with
+  no `- ` rule line yet (such as a fresh scaffold) is reported as not written.
 - Every section is a `# ` heading. Order below is the recommended order.
 - Bullets are one line, imperative, in the owner's words.
 - Heading names may be translated. The marker must match whatever the first
   heading actually is.
-- `AGENTS.md` gets this header above the block, written by the script:
+- `AGENTS.md` gets this header above the block, written by `hm apply` when it
+  inserts the block:
 
   ```markdown
   # Standing Directives (<Name>)
@@ -32,7 +47,8 @@ looks like.
   ```
 
   The marker cannot start with "Standing Directives", because that text also
-  appears in the header. The script refuses it.
+  appears in the header. `hm verify` reports it as owner drift and no write
+  touches a workspace until it is renamed.
 
 ## Sections
 
@@ -60,8 +76,8 @@ Total target: under 5 KB. A block longer than that stops being read every turn.
 
 ## Header line
 
-The script writes a short header before the block, so the block itself carries
-no title:
+`hm apply` writes a short header before a block it inserts, so the block itself
+carries no title:
 
 ```markdown
 # Standing Directives (<Name>)
@@ -70,7 +86,9 @@ Read this file alongside `_my_agent_notes.md`.
 ```
 
 The second line is configurable (`header_note`); the first line carries the
-agent's name.
+agent's name. The role boundary is the `role_heading` config key, `# Role
+Specifics` by default; the skill that prepares a workspace writes the role
+section, and this skill adds the block above it.
 
 ## What must never be in this file
 

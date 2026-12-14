@@ -24,9 +24,10 @@ tie there is a wrong pick, not a coin toss.
 | Host | which folder, which rules, which header | the block lives inside the skill |
 | Agent | how does this one work | a second agent's name appears in its files |
 
-- The rules block is policy. It is written by the owner with the installing
-  agent, once, into the directives file. It is never committed, and never copied
-  from another machine unless the owner asks.
+- The rules block is host policy. It is written by the owner with the installing
+  agent, once, into the directives file, and carried into workspaces by the
+  host's own apply step. This skill prepares only the teammate's role section
+  and notes; it never commits the block or copies it from another machine.
 - A host value is found by a probe, asked once, and then read from the config on
   every run. Nothing guesses a path.
 - An agent value stays in that agent's workspace. The audit compares agents; it
@@ -37,25 +38,21 @@ tie there is a wrong pick, not a coin toss.
 | Script | Proves | Exit codes |
 | --- | --- | --- |
 | `setup.py` | the host values were probed or asked, and the config sits outside the skill | 0, 1 error or bad usage, 2 answer needed |
-| `apply_directives.py` | the block is current, the role stub exists, no character sheet survived | 0, 1 error or bad usage, 2 setup required (missing config or directives file, or a name answer needed), 3 character sheet, 5 stale with `--check` |
-| `refresh_directives.py` | every workspace carries the same block bytes | 0, 1 error or bad usage, 2 setup required (missing config or directives file), 3 drift with `--check` |
+| `workspace.py` | the role section exists, the notes file exists, no character sheet survived | 0, 1 error or bad usage, 2 setup required (missing config or an `ASK:` name answer needed), 3 character sheet, 5 stale with `--check` |
 | `notes.py check` | the note shape, plus no line shared with `AGENTS.md` or another agent | 0, 1 error or bad usage, 2 setup required, 3 findings |
 | `notes.py create` | a note exists from the template | 0, 1 error or bad usage, 2 setup or a name answer needed |
 | `notes.py promote` | the rule was written first, so the habit can leave the note | 0, 1 error or bad usage, 2 setup required, 3 blocked |
-| `audit.py` | one table for the fleet, and one block hash across it | 0, 1 error or bad usage, 2 setup required, 3 drift with `--check` |
+| `audit.py` | one table of each agent's role section and notes, and every shape finding | 0, 1 error or bad usage, 2 setup required, 3 drift with `--check` |
 | `fleet_window.py` | one read-only, time-boxed transcript window across every local agent | 0, 1 bad argument or unknown agent, 2 store missing or not configured, 3 no messages |
 | `notes_gate.py` | whether a notes pass has a file to read this week | 0 (decision only) |
 | `fleet_audit_gate.py` | the same, plus installed skill names and a 14-day age limit | 0 (decision only) |
-| `directives_gate.py` | which shape the fleet is in: `in-sync`, `all-follow-older`, `split`, `missing-block` | 0 (decision only) |
 | `transcript_gate.py` | whether the chat store has changed since the last transcript pass | 0 (decision only) |
 | `routine_spec.py` | the spec rendered, installed gate or live answer check | 0, 1 error or bad usage (including an unknown spec), 2 setup required, 3 drift or missing routine |
 
 The gates exist because a standing routine is only cheap when it can decide, with
-no model turn, that there is nothing to read. `--status` on the directives gate is
-the same information without the wake line, so a run can quote the verdict instead
-of guessing it from `refresh_directives.py --check` output.
-`gates_selftest.py` proves every branch on a temporary two-workspace fleet, so a
-gate that only worked on one machine fails before it is published.
+no model turn, that there is nothing to read. `gates_selftest.py` proves every
+branch on a temporary two-workspace fleet, so a gate that only worked on one
+machine fails before it is published.
 
 Shared exit code convention for these scripts: `0` success, `1` error or bad
 usage, `2` setup required (missing or incomplete config, an `ASK:` answer needed,
@@ -77,5 +74,4 @@ a non-error result such as drift or findings found by a check.
 ## Budgets that keep this readable
 
 - `SKILL.md` stays readable in one sitting; long tables belong in `references/`.
-- The directives block stays under 5 KB, or it stops being read every turn.
 - A profile stays under 2,000 characters. Over that, it is cut, not argued.

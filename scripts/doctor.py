@@ -410,9 +410,10 @@ def check_skill(report, skill, readme_text, run_setup=True):
             report.fail(name, f"{path.relative_to(skill)}: household rules live on "
                               "the host, never in this repository")
 
-    if (skill / "scripts" / "apply_directives.py").is_file():
+    directive_scripts = ("directives.py", "directives_gate.py", "apply_directives.py")
+    if any((skill / "scripts" / script).is_file() for script in directive_scripts):
         if not (skill / "references" / "directives-schema.md").is_file():
-            report.fail(name, "apply_directives.py without references/directives-schema.md")
+            report.fail(name, "directives script without references/directives-schema.md")
 
     allowances = host_allowances(report, skill)
     for path in text_files(skill):

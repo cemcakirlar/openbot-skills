@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import sqlite3
 import subprocess
 from datetime import datetime, timezone
 
@@ -91,23 +92,23 @@ def disk(item, paths):
     return report.line(item["id"], "ok", detail, item["lane"])
 
 
-def agents(paths):
+def agents(paths, prefix="agent-"):
     root = pathlib.Path(paths.get("agents_root") or "")
     if not root.is_dir():
         return [], 0
     folders = sorted(child for child in root.iterdir() if child.is_dir())
-    named = [child for child in folders if child.name.startswith("agent-")]
-    stray = [child.name for child in folders if not child.name.startswith("agent-")]
+    named = [child for child in folders if child.name.startswith(prefix)]
+    stray = [child.name for child in folders if not child.name.startswith(prefix)]
     return stray, len(named)
 
 
-def skills(paths):
+def skills(paths, prefix="agent-"):
     root = pathlib.Path(paths.get("agents_root") or "")
     if not root.is_dir():
         return 0
     total = 0
     for child in root.iterdir():
-        if not child.is_dir() or not child.name.startswith("agent-"):
+        if not child.is_dir() or not child.name.startswith(prefix):
             continue
         for base in (".agents", ".claude"):
             folder = child / base / "skills"
@@ -116,13 +117,77 @@ def skills(paths):
     return total
 
 
-def info(item, paths):
+def info(item, paths, prefix="agent-"):
     if item.get("kind") == "agents":
-        _, count = agents(paths)
+        _, count = agents(paths, prefix)
         return report.line(item["id"], "info", f"{count} agent workspaces", item["lane"])
     if item.get("kind") == "skills":
-        return report.line(item["id"], "info", f"{skills(paths)} installed skill copies", item["lane"])
+        return report.line(item["id"], "info", f"{skills(paths, prefix)} installed skill copies",
+                           item["lane"])
     return report.line(item["id"], "info", "unknown counter", item["lane"])
+
+
+CHAT_TABLES = ("projection_agents", "projection_threads", "projection_thread_messages")
+
+
+def chat_store_path(data):
+    if data.get("chat_db_path"):
+        return pathlib.Path(data["chat_db_path"])
+    return openbot_dir() / "openbot.db"
+
+
+def chat_store(item, data):
+    """The local OpenBot chat store exists and holds the tables a reader needs."""
+    lane = item.get("lane", "owner")
+    fix = item.get("fix", "")
+    target = chat_store_path(data)
+    if not target.is_file():
+        return report.line(item["id"], "missing", f"no chat store at {target}", lane, fix)
+    try:
+        db = sqlite3.connect(f"file:{target}?mode=ro", uri=True, timeout=5)
+    except sqlite3.Error as exc:
+        return report.line(item["id"], "unverified", f"cannot open {target} read-only: {exc}", lane)
+    try:
+        names = {row[0] for row in db.execute(
+            "select name from sqlite_master where type='table'")}
+        missing = [name for name in CHAT_TABLES if name not in names]
+        if missing:
+            return report.line(
+                item["id"], "drift", f"{target} is missing table(s): {', '.join(missing)}",
+                lane, fix,
+            )
+        count = db.execute(f"select count(*) from {CHAT_TABLES[-1]}").fetchone()[0]
+        return report.line(item["id"], "ok", f"{count} messages at {target}", lane)
+    except sqlite3.Error as exc:
+        return report.line(item["id"], "unverified", f"cannot read {target}: {exc}", lane)
+    finally:
+        db.close()
+
+
+def directives_check(item, data, paths):
+    """The owner's standing directives agree with every workspace AGENTS.md."""
+    import directives
+
+    result = directives.survey(data, paths)
+    shape = result["shape"]
+    lane = item.get("lane", "owner")
+    if shape in ("in-sync", "no-workspace"):
+        return report.line(item["id"], "ok", result["detail"], lane)
+    if shape in ("all-follow-older", "needs-block"):
+        return report.line(item["id"], "behind", result["detail"], "host",
+                           "hm apply carries the owner's block into the workspaces")
+    if shape == "no-source":
+        return report.line(
+            item["id"], "drift", result["detail"], lane,
+            "run python3 scripts/setup.py --scaffold, write the owner's rules, then run hm apply",
+        )
+    return report.line(item["id"], "drift", result["detail"], lane, item.get("fix", ""))
+
+
+def openbot(item, data):
+    if item.get("kind") == "chat_store":
+        return chat_store(item, data)
+    return report.line(item["id"], "info", "unknown OpenBot check", item.get("lane", "owner"))
 
 
 def _owners(paths, targets):
@@ -253,14 +318,14 @@ def history(item):
     return report.line(item["id"], "ok", detail, lane)
 
 
-def stray_folders(paths, declared):
+def stray_folders(paths, declared, prefix="agent-"):
     """Folders under the agents root that nobody declared.
 
     A folder OpenBot ships itself is declared in `system_folders` with its
     reason, so an exception is read by a person instead of guessed by a probe.
     """
     known = {entry.get("name") for entry in declared.get("system_folders", []) if entry.get("name")}
-    stray, _ = agents(paths)
+    stray, _ = agents(paths, prefix)
     return [f"folder {name} under the agents root is not an agent workspace"
             for name in stray if name not in known]
 
@@ -270,6 +335,7 @@ def run(declared, data, paths):
     import state
 
     parked = state.disabled(declared, data)
+    prefix = data.get("agent_prefix") or "agent-"
     lines = []
     for item in declared.get("tools", []):
         if item["id"] not in parked:
@@ -282,7 +348,13 @@ def run(declared, data, paths):
             lines.append(disk(item, paths))
     for item in declared.get("info", []):
         if item["id"] not in parked:
-            lines.append(info(item, paths))
+            lines.append(info(item, paths, prefix))
+    for item in declared.get("directives", []):
+        if item["id"] not in parked:
+            lines.append(directives_check(item, data, paths))
+    for item in declared.get("openbot", []):
+        if item["id"] not in parked:
+            lines.append(openbot(item, data))
     for item in declared.get("dashboard", []):
         if item["id"] not in parked:
             lines.append(dashboard(item))

@@ -30,8 +30,9 @@ Read-only: edit no file anywhere.
 paths. Read them from this host's skill config, the file
 `~/.config/openbot-skills/agent-manager.json` (or the path in
 `OPENBOT_SKILLS_CONFIG`): `agents_root` and `directives_path` are the two keys a
-run needs, and `{{skill_dir}}` is the folder the pointer's file came from. Never
-reuse a path from another machine.
+run reads (`directives_path` only to name the target of a Tier 1 proposal, never
+to edit it), and `{{skill_dir}}` is the folder the pointer's file came from.
+Never reuse a path from another machine.
 
 ## Scope
 

@@ -27,7 +27,7 @@ When not to use:
 Run once per machine, right after install.
 
 ```bash
-python3 scripts/setup.py --scaffold
+python3 scripts/setup.py
 ```
 
 The script probes the machine before it asks anything:
@@ -42,8 +42,6 @@ The script probes the machine before it asks anything:
 - Zero or several agents-root candidates print an `ASK:` line. Put that one
   question to the owner, then rerun with `--agents-root <path>`. Never invent a
   path.
-- `--scaffold` writes an empty directives file: the section headings and one
-  comment each, no rules. It refuses to overwrite an existing file.
 - Config lives in `~/.config/openbot-skills/agent-manager.json` on this host
   (`%APPDATA%` on Windows), outside the skill folder, so a new revision never
   erases it. `OPENBOT_SKILLS_CONFIG` points the config somewhere else.
@@ -55,10 +53,9 @@ The run ends by reading the install back, so "configured" is never the only
 evidence:
 
 ```
-state: workspaces: 6, with notes 6, with a rule block 6
-state: directives: 9791 bytes, 13 section(s) at <path>
+state: workspaces: 6, with notes 6, with a role section 6
 state: chat store: <path to openbot.db>
-state: routines: 4 spec(s) to install from references/routines/
+state: routines: 3 spec(s) to install from references/routines/
 ```
 
 ### A fresh host, in order
@@ -66,22 +63,23 @@ state: routines: 4 spec(s) to install from references/routines/
 An agent that installs this skill on a new machine finishes the whole job, and
 asks the owner at most one question.
 
-1. `python3 scripts/setup.py --scaffold`, or `--agents-root <path>` / `--db <path>`
-   when it prints `ASK:`. The `state:` lines say what is still missing.
-2. Directives text. When the `state:` line reads "not written yet", ask the owner
-   once for the sentences, or for the file from their other machine, and write it
-   to the path setup printed. Nothing else in the install needs the owner.
-3. `scripts/apply_directives.py "<workspace>" "<Name>"` for every workspace that
-   has no role section yet.
-4. `python3 scripts/routine_spec.py --plan`, then install each routine: call
+1. `python3 scripts/setup.py`, or `--agents-root <path>` / `--db <path>` when it
+   prints `ASK:`. The `state:` lines say what is still missing.
+2. `scripts/workspace.py "<workspace>" "<Name>"` for every workspace that has no
+   role section or notes file yet.
+3. `python3 scripts/routine_spec.py --plan`, then install each routine: call
    `list_routines` first, `create_routine` for a name that is absent,
    `update_routine` for one that is present, using the printed arguments as they
    are.
-5. `python3 scripts/routine_spec.py --gate <slug> "<workspace>"` for each spec, and
+4. `python3 scripts/routine_spec.py --gate <slug> "<workspace>"` for each spec, and
    run the written launcher once so it stores its first fingerprint.
-6. Save the `list_routines` answer and run
+5. Save the `list_routines` answer and run
    `python3 scripts/routine_spec.py --check-all <file>`. Exit 0 is the only
    finished state; exit 3 names the routine that is missing or drifted.
+
+The shared standing directives block is host policy: the machine's host checks
+write it into each workspace and verify it agrees across the fleet. This skill
+never edits that block or the directives file.
 
 
 ## What lives where
@@ -91,12 +89,14 @@ One rule, one home. This table decides where an edit belongs.
 | Layer | Location | Holds | Written by |
 | --- | --- | --- | --- |
 | Default | inside this skill | the procedure, the schemas, the checks | this repository |
-| Host | the config file plus the directives file | agent folder, directive text, header note | the owner, once per machine |
+| Host | the config file; the directives file and its block belong to the host's own checks | agent folder, chat store path | the owner, once per machine |
 | Agent | the agent's own workspace | `# Role Specifics` in `AGENTS.md`, `_my_agent_notes.md` | the agent, reviewed by this skill |
 
 Consequences:
 
 - Never put host text into the skill, and never commit the directives file.
+- The standing directives block is host policy, not a teammate fact; this skill
+  neither writes it nor refreshes it.
 - Never copy an agent's role section into another agent's workspace.
 - When a fact is true for every teammate, it belongs in the directives file once,
   not in six workspaces.
@@ -131,16 +131,18 @@ The name is short. The profile `description` carries all four and is capped at
    which, keep moving.
 5. **Read the live profile back** with `read_agent`. The create result is not
    evidence. Compare name, title and description to what you wrote.
-6. **Apply the rules block** to the new workspace:
+6. **Prepare the workspace files** for the new teammate:
 
    ```bash
-   python3 scripts/apply_directives.py "<workspace>" "<Name>"
+   python3 scripts/workspace.py "<workspace>" "<Name>"
    ```
 
-   It writes the header, the block from the directives file and a
-   `# Role Specifics: <Name>` stub, creates `_my_agent_notes.md` from the
-   template, and exits 3 when the workspace holds a character sheet. Idempotent:
-   the same directives file always produces the same bytes.
+   It writes the `# Role Specifics: <Name>` section in `AGENTS.md` (or appends
+   it to an existing file), creates `_my_agent_notes.md` from the template, and
+   exits 3 when the workspace holds a character sheet. Idempotent. It never
+   touches the standing directives block; the machine's host apply step adds
+   that block above the role section afterward and its verify proves the fleet
+   agrees.
 7. **Give the first task:** the new agent fills its own `_my_agent_notes.md` from
    what it learns, following the four sections and the limits in
    `references/profile-schema.md`.
@@ -159,17 +161,19 @@ python3 scripts/audit.py <agents-root>
 python3 scripts/audit.py <agents-root> --check   # exit 3 on drift
 ```
 
-The table lists each workspace: name, installed skill count, `AGENTS.md` size,
-directives block hash, role bullets, note bullets and note problems. What the
-script cannot see, ask the live fleet for:
+The table lists each workspace: name, role bullets, note bullets and note
+problems. Machine-wide facts such as installed skill copies, workspace folders
+and whether the standing directives block agrees are reported by the host's own
+verify, not repeated here. What the script cannot see, ask the live fleet for:
 
 - `list_agents` for status, queue and model.
 - `read_agent` for skills, routines, model, folders and browser profile.
 - `list_routines` when a routine's schedule matters.
 
-A healthy fleet has one block hash across every workspace, no note problem, and a
-job per agent that no second agent repeats. Report drift as findings, largest
-first, and propose the fix instead of rewriting six files quietly.
+A healthy fleet has a role section and notes in every workspace, no note
+problem, and a job per agent that no second agent repeats. Report drift as
+findings, largest first, and propose the fix instead of rewriting six files
+quietly.
 
 ## Transcript healthcheck
 
@@ -227,25 +231,6 @@ python3 scripts/notes.py promote "<workspace>" "<habit line>"
 - Never rewrite an agent's note on its behalf, and never delete a line you cannot
   trace. A note is the agent's memory, not a second profile.
 
-## Directives
-
-The block is household policy, so it is never committed. Format comes from
-`references/directives-schema.md`; the sentences are written by the owner with
-the installing agent, once, into the directives file from Setup.
-
-```bash
-python3 scripts/refresh_directives.py --check        # report drift, write nothing
-python3 scripts/refresh_directives.py                # update every workspace
-```
-
-- The block's first heading is its start marker. The refresh step splits on that
-  marker and on the role heading, so both must appear exactly once per file.
-- A refresh keeps the header and each agent's role section, replaces the block in
-  place, prints every file's size, and exits 1 when two agents end up with a
-  different block.
-- Removing a section that does not apply is normal. Leaving one empty is not.
-- Do not paste a block from another machine unless the owner asks for it.
-
 ## Routines
 
 A routine belongs to one agent, not to a machine, and no shell script can create
@@ -265,8 +250,7 @@ name which skill to open when a run goes wrong.
 | Spec | Routine | What it does | Gate wakes when |
 | --- | --- | --- | --- |
 | `notes-promotion` | `agent-manager-notes-promotion` | weekly read of every note, proposes what to promote | a note, an `AGENTS.md` or the directives file changed |
-| `fleet-audit` | `agent-manager-fleet-audit` | drift pass over files and the live fleet, five checks only | a file or the skill list changed, or the last pass is 14 days old |
-| `directives-sync` | `agent-manager-directives-sync` | carries the owner's block to the workspaces, one safe write | a workspace block differs from the directives file, or the file changed |
+| `fleet-audit` | `agent-manager-fleet-audit` | drift pass over agent files and the live fleet, four checks only | a file or the skill list changed, or the last pass is 14 days old |
 | `transcript-healthcheck` | `agent-manager-transcript-healthcheck` | weekdays read of recent agent chats, proposes skills, agents or routines from repeated friction | the chat store has new messages or a new newest timestamp |
 
 ```bash
@@ -288,7 +272,7 @@ python3 scripts/gates_selftest.py
 `agent-manager-*` routine that no spec describes both fail. `--selftest` reads
 both JSON shapes for every spec without needing a live routine.
 `gates_selftest.py` builds a throwaway two-workspace fleet and chat store and
-proves every gate branch, including the one write the directives routine may make.
+proves every gate branch, including a stale pass and a missing chat store.
 
 Install order, once per host, for the agent that runs fleet upkeep:
 
@@ -311,11 +295,12 @@ Install order, once per host, for the agent that runs fleet upkeep:
 
 The check script is what makes a standing routine cheap. OpenBot runs it before
 each scheduled run and skips the turn when its last line is `{"wakeAgent": false}`.
-Each gate reads the same fleet: the notes and directives gates fingerprint every
-note, every `AGENTS.md` and the directives file; the fleet gate adds the installed
-skill names and a 14-day age limit, because a profile or a routine changes in the
-app and leaves every file untouched; the transcript gate fingerprints the chat
-store's message count and newest timestamp, so an unchanged chat costs no turn.
+Each gate reads the same fleet: the notes gate fingerprints every note, every
+`AGENTS.md` and the owner's directives file (the promotion target); the fleet
+gate adds the installed skill names and a 14-day age limit, because a profile or
+a routine changes in the app and leaves every file untouched; the transcript gate
+fingerprints the chat store's message count and newest timestamp, so an unchanged
+chat costs no turn.
 
 Renaming an older routine is one `update_routine` call with `name`: the id,
 schedule and run history stay, only the label moves.
@@ -334,8 +319,8 @@ schedule and run history stay, only the label moves.
 Before saying done, every item must be true:
 
 - [ ] `read_agent` shows the intended name, title and profile, under 2,000 characters
-- [ ] `AGENTS.md` exists and carries the block in schema order
-- [ ] `apply_directives.py` exits 0, which also proves no character sheet is left
+- [ ] `AGENTS.md` exists and carries exactly one role section
+- [ ] `workspace.py` exits 0, which also proves no character sheet is left
 - [ ] `_my_agent_notes.md` has the title with the name and the four sections in order
 - [ ] `audit.py --check` is green, or every finding is named in the report
 - [ ] the agent is not duplicating an existing teammate's job
@@ -355,7 +340,6 @@ Before saying done, every item must be true:
 
 ## References
 
-- `references/directives-schema.md`: the thirteen sections, their order and budgets.
 - `references/notes-template.md`: the note skeleton this skill writes.
 - `references/profile-schema.md`: profile budget, role section shape, note rules.
 - `references/transcript-healthcheck.md`: window, collector, judgement and report for chat friction reviews.

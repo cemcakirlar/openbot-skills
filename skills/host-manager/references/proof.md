@@ -34,22 +34,30 @@ fixture as drift:
 ```text
 $ HOME=<empty dir> python3 scripts/setup.py
 configured <empty dir>/.config/openbot-skills/host-manager.json
+  agents root   <empty dir>/OpenBot/Agents
+  shared root   <empty dir>/OpenBot/Shared
+  chat store    not found; hm verify names the missing store
+  directives    not written yet at <empty dir>/.config/openbot-skills/directives.md (--scaffold writes an empty skeleton)
 next: bin/hm apply
 
 $ HOME=<empty dir> bin/hm verify
-host-manager verify: declared v4, this host accepted v0
+host-manager verify: declared v5, this host accepted v0
 DECLARED
   tool.python3      3.12.3
   ...
 DRIFT
-  path.agents_root  <empty dir>/OpenBot/Agents    -> host
-                    fix: hm apply creates the folder, or set it in the config
-  path.shared_root  <empty dir>/OpenBot/Shared    -> host
-                    fix: hm apply creates the folder, or set it in the config
+  path.agents_root         <empty dir>/OpenBot/Agents    -> host
+                           fix: hm apply creates the folder, or set it in the config
+  path.shared_root         <empty dir>/OpenBot/Shared    -> host
+                           fix: hm apply creates the folder, or set it in the config
+  directives.workspaces    no directives text at <empty dir>/.config/openbot-skills/directives.md  -> owner
+                           fix: run python3 scripts/setup.py --scaffold, write the owner's rules, then run hm apply
+  openbot.chat_store       no chat store at <empty dir>/.config/OpenBot/openbot.db  -> owner
+                           fix: start OpenBot once so it creates openbot.db, or set chat_db_path in the host config with scripts/setup.py
   dashboard.card.drift     no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
   dashboard.card.runs      no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
   dashboard.page.last_run  no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
-  history.verify    no verify run recorded  -> owner
+  history.verify           no verify run recorded  -> owner
 UNEXPECTED
   none
 
@@ -76,16 +84,16 @@ host-manager apply
   nothing to change
 ...
 no change
-4 item(s) need the owner, listed under DRIFT
+6 item(s) need the owner, listed under DRIFT
 exit 3
 ```
 
-`state_version` in the config went from 0 to 4 after the first run, which is the
+`state_version` in the config went from 0 to 5 after the first run, which is the
 declared version this host now carries. The second run closes nothing and still
-exits 3 on a bare fixture, because the dashboard cards and the first history
-record are owner work that no write verb can perform. On this machine, where
-those four exist, the same second run prints `no change` and exits 0; section 5
-is that run.
+exits 3 on a bare fixture, because the directives file, the chat store, the
+dashboard cards and the first history record are owner work that no write verb
+can perform. On this machine, where those exist, the same second run prints
+`no change` and exits 0; section 5 is that run.
 
 ## 3. A declared item disappears
 
@@ -193,13 +201,16 @@ exit 3
 `apply` leaves the sibling clone alone rather than filling every workspace:
 `repo.demo left alone, one clone is enough for this host`.
 
-## 7. The two gates
+## 7. The checks
 ```text
 $ python3 scripts/gate.py
 SHAPE OK
 
-$ python3 scripts/doctor.py
-clean: 12 skill(s), 74 fixture case(s)
+$ python3 scripts/selftest.py
+selftest: 27 case(s) ok, directives and OpenBot checks
+
+$ python3 scripts/routine_spec.py --selftest
+selftest: 6 case(s) ok, 2 spec(s), both shapes read
 ```
 
 ## 8. The history, one line per run
@@ -378,3 +389,67 @@ default path holds the file: True
 
 Nothing was written into the skill folder by any of these runs: the folder held
 no `__pycache__` afterwards.
+
+## 10. Standing directives on a fixture
+
+Two fresh workspaces with only a role section, a directives file with one rule,
+and `--only directives` closing the gap:
+
+```text
+$ bin/hm verify --no-record
+  directives.workspaces    2 workspace(s) carry no block: agent-a, agent-b  -> host
+                           fix: hm apply carries the owner's block into the workspaces
+
+$ bin/hm apply --only directives
+host-manager apply --only directives
+  inserted directives in <home>/OpenBot/Agents/agent-a/AGENTS.md
+  inserted directives in <home>/OpenBot/Agents/agent-b/AGENTS.md
+
+directives: one block 8b961eff across 2 workspace(s)
+
+exit 0
+
+$ bin/hm apply --only directives
+host-manager apply --only directives
+  nothing to change
+
+directives: one block 8b961eff across 2 workspace(s)
+
+exit 0
+```
+
+The written file starts with the header, then the owner's block, then the role
+section that was already there:
+
+```markdown
+# Standing Directives (A)
+
+Read this file alongside `_my_agent_notes.md`.
+
+# Test Directives
+
+- One shared rule.
+
+# Role Specifics: A
+```
+
+A hand edit in one workspace makes the fleet disagree; verify switches to the
+owner lane and `apply` refuses to guess:
+
+```text
+$ bin/hm verify --no-record
+  directives.workspaces    workspaces disagree: agent-a=8b961eff, agent-b=af00f0b6  -> owner
+                           fix: fix the flagged AGENTS.md by hand, or run hm apply when the block can be propagated safely
+
+$ bin/hm apply --only directives
+host-manager apply --only directives
+  nothing to change
+
+directives: workspaces disagree: agent-a=8b961eff, agent-b=af00f0b6
+
+exit 3
+```
+
+`scripts/selftest.py` repeats these shapes plus the older-block propagation,
+broken boundaries, gate wake/sleep and all three chat-store outcomes on every
+run.

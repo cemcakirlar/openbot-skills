@@ -5,6 +5,7 @@ import subprocess
 
 import check
 import config
+import directives
 import report
 
 
@@ -24,6 +25,23 @@ def _clone(remote, target, dry):
     return f"cloned {remote} into {target}"
 
 
+def _directives_only(context, dry):
+    import directives
+
+    changed = directives.apply_workspaces(context.data, context.paths, dry=dry)
+    result = directives.survey(context.data, context.paths)
+    print(f"host-manager apply --only directives{' (dry run)' if dry else ''}")
+    if changed:
+        for line in changed:
+            print(f"  {line}")
+    else:
+        print("  nothing to change")
+    print(f"\ndirectives: {result['detail']}")
+    code = 0 if result["shape"] in ("in-sync", "no-workspace") else 3
+    print(f"\nexit {code}")
+    return code
+
+
 def run(opts):
     dry = bool(opts.get("dry_run"))
     try:
@@ -32,10 +50,15 @@ def run(opts):
         print(f"host-manager apply\n  no config on this machine: {exc}\n"
               "  run python3 scripts/setup.py once, then apply again\n\nexit 2")
         return 2
+    if opts.get("only") == "directives":
+        return _directives_only(context, dry)
     changed = []
 
     for item in context.lines:
-        if item.status not in ("missing", "drift") or item.lane != "host":
+        if item.status not in ("missing", "drift", "behind") or item.lane != "host":
+            continue
+        if item.id.startswith("directives."):
+            changed.extend(directives.apply_workspaces(context.data, context.paths, dry=dry))
             continue
         if item.id.startswith("path."):
             target = pathlib.Path(item.detail)
