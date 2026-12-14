@@ -25,6 +25,11 @@
   ],
   "checks_disabled": [],
   "state_version": 0,
+  "directives_path": "~/.config/openbot-skills/directives.md",
+  "header_note": "Read this file alongside `_my_agent_notes.md`.",
+  "role_heading": "# Role Specifics",
+  "agent_prefix": "agent-",
+  "chat_db_path": "",
   "host_name": "",
   "hosts_repo": "{shared_root}/openbot-hosts",
   "hosts_remote": "https://example.com/openbot-hosts.git"

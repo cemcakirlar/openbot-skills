@@ -7,7 +7,7 @@ without parsing prose.
 |---|---|---|---|---|---|
 | `hm update` | the configured clones only | every clone fetched | a clone is missing or its fetch failed | no or incomplete config | not used |
 | `hm verify` | one history record, nothing on the host | nothing differs | error or bad usage | no or incomplete config | at least one line under `DRIFT` |
-| `hm apply` | folders and clones; `state_version` in an existing config | nothing differs after the run | failed action or bad usage | no or incomplete config | a line still differs |
+| `hm apply` | folders, clones, standing directives blocks; `state_version` in an existing config | nothing differs after the run | failed action or bad usage | no or incomplete config | a line still differs |
 | `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, the push failed, or bad usage | no or incomplete config | not used |
 
 ## `hm update`
@@ -46,6 +46,21 @@ sections:
 - **UNEXPECTED** what nobody declared: an unknown config key, a parked check that
   names nothing, a folder in the agents root that is not an agent workspace.
 
+Two declared checks deserve a word:
+
+- **`directives.workspaces`** compares each workspace `AGENTS.md` block with the
+  file at `directives_path`. It is ok when every block matches (`in-sync`) or no
+  workspace exists yet. `all-follow-older` (one identical older block everywhere)
+  and `needs-block` (a workspace carry no block and has one clear role section)
+  are `host` lane drift closed by `hm apply`. `split` (workspaces disagree) and
+  `broken` (missing `AGENTS.md`, lost or doubled boundary, unnamed role heading)
+  are `owner` lane drift: `hm apply` writes nothing until the owner settles which
+  text is right or fixes the file by hand.
+- **`openbot.chat_store`** opens the local chat store read-only and checks that
+  `projection_agents`, `projection_threads` and `projection_thread_messages`
+  exist. A missing store or table is `owner` lane drift; the path comes from
+  `chat_db_path`, else `<OpenBot config folder>/openbot.db`.
+
 The host is not touched, not even a `.pyc`. The answer is appended to one
 history file, so the last run can be read later without probing again:
 
@@ -76,6 +91,7 @@ One line per run, and one record is the `--json` payload plus two fields:
 ```bash
 bin/hm apply
 bin/hm apply --dry-run
+bin/hm apply --only directives
 ```
 
 Closes every `host` line and leaves every `owner` line alone.
@@ -83,6 +99,12 @@ Closes every `host` line and leaves every `owner` line alone.
 - A missing folder is created.
 - A missing repository is cloned from its configured remote. An existing folder
   that is not a clone is reported and left untouched.
+- A `directives.workspaces` `host` line is closed by carrying the owner's block:
+  an `all-follow-older` fleet gets the block replaced in place, a `needs-block`
+  workspace gets the header and block inserted above its single role section. A
+  `split` or `broken` shape is left untouched.
+- `--only directives` closes that group alone and exits 0 when the directives
+  now agree, so the weekly sync routine never touches folders or clones.
 - A missing config is setup work: `apply` exits 2 and names `scripts/setup.py`,
   which writes it from the probe. `apply` never writes the config itself.
 - When no `host` line is left, `state_version` is set to the declared version.
@@ -156,3 +178,7 @@ nothing is written, because a record nobody can check is not a record.
 | no hosts repository | not touched | not touched | not touched | names the path and `--remote` |
 | no schema in the clone | not touched | not touched | not touched | names the missing file, writes nothing |
 | a push rejected | not applicable | not applicable | not applicable | one rebase retry, then exit 1 |
+| directives missing | not touched | drift under `owner` with the scaffold command | left alone | not exported |
+| directives split or broken | not touched | drift under `owner`, names the workspace | left alone | not exported |
+| directives older or missing block | not touched | drift under `host`, fix `hm apply` | block carried or inserted | not exported |
+| chat store missing | not touched | drift under `owner`, names the path | left alone | not exported |

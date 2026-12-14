@@ -121,8 +121,10 @@ def check_state():
         return
     if not isinstance(data.get("version"), int):
         fail("declared state has no integer version")
+    import state as state_module
+
     seen = set()
-    for group in ("tools", "paths", "disk", "info", "dashboard", "history"):
+    for group, _kind in state_module.GROUPS:
         for item in data.get(group, []):
             name = item.get("id")
             if not name:
@@ -141,6 +143,8 @@ def check_state():
                 fail(f"{name}: a dashboard check needs the exact card or page title")
             if group == "history" and not isinstance(item.get("max_age_hours"), (int, float)):
                 fail(f"{name}: max_age_hours must be a number")
+            if group == "openbot" and item.get("kind") not in ("chat_store",):
+                fail(f"{name}: openbot kind {item.get('kind')!r} is not known")
     for entry in data.get("system_folders", []):
         if not entry.get("name"):
             fail("system_folders: an entry names no folder")

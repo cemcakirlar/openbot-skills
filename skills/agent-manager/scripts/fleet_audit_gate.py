@@ -5,7 +5,7 @@ OpenBot runs this before each scheduled run of the fleet audit and skips the tur
 when the last printed line is {"wakeAgent": false}. Two things wake it:
 
 - a file changed since the last pass: any `_my_agent_notes.md`, any `AGENTS.md`,
-  the directives file, or the list of skills installed in a workspace;
+  or the list of skills installed in a workspace;
 - the last pass is older than the age limit, because a profile, a model or a
   routine changes in the app and leaves every file on disk untouched.
 
@@ -68,10 +68,6 @@ def fingerprint(cfg):
             path = workspace / name
             if path.is_file():
                 files.append(path)
-    directives = pathlib.Path(cfg["directives_path"])
-    if directives.is_file():
-        files.append(directives)
-
     parts = {}
     for path in sorted(files):
         parts[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()

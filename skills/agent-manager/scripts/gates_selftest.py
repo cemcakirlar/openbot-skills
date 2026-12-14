@@ -2,11 +2,11 @@
 """Prove the routine gates decide correctly, on a throwaway fleet.
 
 A gate that only gets tested on the machine it was written on is a guess. This
-builds two workspaces and a chat store in a temporary folder, points the skill
-config at them, and checks every branch the four gates promise: first pass,
-unchanged pass, a changed file, a stale pass, a workspace that follows an older
-block, a workspace that disagrees with the others, a workspace that lost its
-block markers, and a chat store that changed or disappeared.
+builds two workspaces and a chat store in a temporary folder, prepares each
+workspace with its role section and notes, points the skill config at them, and
+checks every branch the three gates promise: first pass, unchanged pass, a
+changed file, a stale pass, an installed skill, and a chat store that changed or
+disappeared.
 
     python3 scripts/gates_selftest.py
 
@@ -24,16 +24,12 @@ import tempfile
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import apply_directives  # noqa: E402
 import config  # noqa: E402
-import directives_gate  # noqa: E402
 import fleet  # noqa: E402
 import fleet_audit_gate  # noqa: E402
 import notes_gate  # noqa: E402
-import refresh_directives  # noqa: E402
 import transcript_gate  # noqa: E402
-
-SOURCE = "# Test Directives\n\n- One rule every agent shares.\n"
+import workspace  # noqa: E402
 
 
 def run(module, argv):
@@ -54,19 +50,16 @@ def asleep(lines):
 
 
 def build(root):
-    directives = root / "directives.md"
-    directives.write_text(SOURCE, encoding="utf-8")
-    cfg = {"agents_root": str(root / "Agents"),
-           "directives_path": str(directives)}
+    cfg = {"agents_root": str(root / "Agents")}
     (root / "Agents").mkdir(parents=True, exist_ok=True)
     config.save(cfg)
     for name in ("A", "B"):
-        workspace = root / "Agents" / f"agent-{name.lower()}"
-        workspace.mkdir(parents=True)
-        code = apply_directives.main([str(workspace), name])
+        agent_dir = root / "Agents" / f"agent-{name.lower()}"
+        agent_dir.mkdir(parents=True)
+        code = workspace.main([str(agent_dir), name])
         if code != 0:
-            raise RuntimeError(f"apply_directives exited {code} for {name}")
-    return cfg, directives
+            raise RuntimeError(f"workspace.py exited {code} for {name}")
+    return config.load()
 
 
 def state(cfg, name):
@@ -77,7 +70,7 @@ def main():
     cases = []
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="agent-manager-gates-"))
     os.environ["OPENBOT_SKILLS_CONFIG"] = str(tmp / "agent-manager.json")
-    cfg, directives = build(tmp)
+    cfg = build(tmp)
 
     workspace_a = tmp / "Agents" / "agent-a"
     workspace_b = tmp / "Agents" / "agent-b"
@@ -142,46 +135,13 @@ def main():
     expect("transcript gate wakes when the chat store is missing", awake(lines) and
            "not found" in " ".join(lines), " ".join(lines[-2:]))
 
-    # Directives gate: four shapes, and one write that is not a guess.
-    _, _, lines = run(directives_gate, ["--status"])
-    expect("directives gate reports in-sync", any(l.startswith("verdict: in-sync")
-                                                  for l in lines), " ".join(lines))
-
-    directives.write_text(SOURCE.replace("One rule", "One sharper rule"),
-                          encoding="utf-8")
-    _, _, lines = run(directives_gate, ["--status"])
-    expect("directives gate sees the fleet behind the file",
-           any(l.startswith("verdict: all-follow-older") for l in lines),
-           " ".join(lines))
-    code, _, lines = run(directives_gate, [])
-    expect("directives gate wakes on pure propagation", awake(lines), " ".join(lines[-2:]))
-
-    code = refresh_directives.main([])
-    expect("refresh applies the owner's newer block", code == 0, f"exit {code}")
-    _, _, lines = run(directives_gate, ["--status"])
-    expect("directives gate returns to in-sync after the write",
-           any(l.startswith("verdict: in-sync") for l in lines), " ".join(lines))
-
-    text = (workspace_b / fleet.AGENTS_NAME).read_text(encoding="utf-8")
-    (workspace_b / fleet.AGENTS_NAME).write_text(
-        text.replace("One sharper rule", "One local rule"), encoding="utf-8")
-    _, _, lines = run(directives_gate, ["--status"])
-    expect("directives gate reports a split",
-           any(l.startswith("verdict: split") for l in lines), " ".join(lines))
-
-    (workspace_b / fleet.AGENTS_NAME).write_text("# Nothing here\n",
-                                                 encoding="utf-8")
-    _, _, lines = run(directives_gate, ["--status"])
-    expect("directives gate reports a missing block",
-           any(l.startswith("verdict: missing-block") for l in lines), " ".join(lines))
-
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
         print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {detail}"))
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, four gates on one temp fleet")
+    print(f"selftest: {len(cases)} case(s) ok, three gates on one temp fleet")
     return 0
 
 

@@ -9,7 +9,7 @@ schedule: {"kind": "weekly", "weekday": 5, "time": "08:10"}
 pointer: |
   Fleet audit, run from the agent-manager skill.
 
-  Read {{spec_path}} and follow it exactly: what to read, the five things worth
+  Read {{spec_path}} and follow it exactly: what to read, the four things worth
   reporting, the report shape and the quiet case are all written there.
 
   Read-only: change no profile, skill, routine or file. When nothing is wrong,
@@ -26,11 +26,10 @@ is a proposal for the owner, never an edit of your own.
 
 ## Where the values come from
 
-`{{agents_root}}`, `{{directives_path}}` and `{{skill_dir}}` are placeholders, not
-paths. Read them from this host's skill config, the file
-`~/.config/openbot-skills/agent-manager.json` (or the path in
-`OPENBOT_SKILLS_CONFIG`); `{{skill_dir}}` is the folder this file came from. Never
-reuse a path from another machine.
+`{{agents_root}}` and `{{skill_dir}}` are placeholders, not paths. Read them from
+this host's skill config, the file `~/.config/openbot-skills/agent-manager.json`
+(or the path in `OPENBOT_SKILLS_CONFIG`); `{{skill_dir}}` is the folder this file
+came from. Never reuse a path from another machine.
 
 ## Read the shape from the files
 
@@ -46,21 +45,21 @@ Call `list_agents` once. For each agent call `read_agent`, and call
 `list_routines` once for the whole fleet. The files cannot show a profile edited in
 the app, a disabled skill, or a paused routine, so this half is not optional.
 
-## The five things worth reporting
+## The four things worth reporting
 
 Judge only these. Anything else stays out, or the report becomes noise nobody
-reads.
+reads. Machine-wide inventory (installed skill copies, workspace folders, the
+standing directives block across the fleet) belongs to the host's own verify
+and stays out of this list.
 
-1. Two or more directive block hashes across the workspaces, or one hash that
-   differs from the block in `{{directives_path}}`.
-2. A note problem that `audit.py` printed: a missing section, more than ten
+1. A note problem that `audit.py` printed: a missing section, more than ten
    bullets, a line copied into two agents, a title that names the wrong agent.
-3. A profile over 2,000 characters, or two agents whose one-job line is the same
+2. A profile over 2,000 characters, or two agents whose one-job line is the same
    job said twice.
-4. A routine whose name does not start with the skill that owns it. The name is
+3. A routine whose name does not start with the skill that owns it. The name is
    how the next install finds it again; `agent-manager-notes-promotion` is the
    shape to copy.
-5. A deprecated skill still installed in a workspace. Look in
+4. A deprecated skill still installed in a workspace. Look in
    `<workspace>/.agents/skills/*/SKILL.md` and the same path under `.claude/`: a
    line near the top that starts with `>` and reads `Deprecated:` marks the sheet,
    and the same line names the successor. A page that merely talks about
@@ -69,15 +68,14 @@ reads.
 
 ## Report
 
-Turkish, plain words. At most five findings, largest first. One line each:
+Turkish, plain words. At most four findings, largest first. One line each:
 
 - <agent or "filo geneli">: <what is wrong, in one sentence a non-technical person follows>
 - Düzeltme: <the one command or one edit that fixes it>
 
 Then one closing line: how many agents and workspaces you read. If nothing on the
-five-point list is true, call `openbot.routine_no_update` and send no message. A
+four-point list is true, call `openbot.routine_no_update` and send no message. A
 clean fleet is not news.
 
-Never run `refresh_directives.py` without `--check`, never edit a note, and never
-change a routine from this pass. The directives routine owns the write, and the
-owner owns the policy.
+Never edit a note, `AGENTS.md` or the directives file, and never change a routine
+from this pass. The owner owns every fix it proposes.

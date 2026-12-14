@@ -39,7 +39,8 @@ def collect():
     data = config.load()
     paths = config.resolve_paths(data)
     lines = probe.run(declared, data, paths)
-    unexpected = list(probe.stray_folders(paths, declared))
+    unexpected = list(probe.stray_folders(
+        paths, declared, data.get("agent_prefix") or "agent-"))
     for key in config.unknown_keys(data):
         unexpected.append(f"config key {key} is not known to this skill and was ignored")
     for park in state.dead_parks(declared, data):

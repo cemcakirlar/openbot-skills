@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "tools": [
     {
       "id": "tool.python3",
@@ -74,6 +74,21 @@
     {
       "name": "openbot-workflow-builder",
       "why": "OpenBot creates it for the workflow canvas assistant, so it is not an agent workspace"
+    }
+  ],
+  "directives": [
+    {
+      "id": "directives.workspaces",
+      "lane": "owner",
+      "fix": "fix the flagged AGENTS.md by hand, or run hm apply when the block can be propagated safely"
+    }
+  ],
+  "openbot": [
+    {
+      "id": "openbot.chat_store",
+      "kind": "chat_store",
+      "lane": "owner",
+      "fix": "start OpenBot once so it creates openbot.db, or set chat_db_path in the host config with scripts/setup.py"
     }
   ],
   "dashboard": [

@@ -8,10 +8,10 @@ has to know is asked once by the skill's own setup step and stored on that host.
 
 | Skill | What it does | Setup |
 | --- | --- | --- |
-| [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, audits, updates, promotes notes, reviews recent agent chats for friction, keeps its own routines installed and retires | needs the agents folder, local chat store and a local directives file |
+| [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, audits agent files and profiles, updates, promotes notes, reviews recent agent chats for friction, keeps its own routines installed and retires | needs the agents folder and local chat store |
 | [cloudflare-worker-site-releases](skills/cloudflare-worker-site-releases/SKILL.md) | Ships a Worker-hosted site with version, changelog and tag in agreement, verifies it live, rolls it back | needs a Cloudflare account; the token comes from the OpenBot vault or environment |
 | [dokploy-resource-setup](skills/dokploy-resource-setup/SKILL.md) | Creates a remote Postgres and the app beside it on a Dokploy panel, over the safest connection path | needs the panel address; the panel key comes from the OpenBot vault or environment |
-| [host-manager](skills/host-manager/SKILL.md) | Takes a bare machine to a fleet-ready host and keeps it there: update the declared state, verify the machine against it, apply the diff, then register the host into a hosts repository as one file. Use on a new host, after a machine drifts, or when a working host has to enter the fleet's record. | needs one host value |
+| [host-manager](skills/host-manager/SKILL.md) | Takes a bare machine to a fleet-ready host and keeps it there: update the declared state, verify the machine against it, apply the diff, carry the owner's standing directives into every workspace and check the OpenBot chat store, then register the host into a hosts repository as one file. Use on a new host, after drift, or when a working host enters the fleet's record. | needs the host folders; probes the OpenBot chat store |
 | [openbot-host-on-dokploy](skills/openbot-host-on-dokploy/SKILL.md) | Creates an OpenBot host as a Dokploy compose app, deploys it, registers it with a one-time claim and sets its display name | needs one-time setup (panel, project, template repo) and the panel key from the OpenBot vault or environment |
 | [portable-skill-repo-porting](skills/portable-skill-repo-porting/SKILL.md) | Turns local skills into one public repository with a probe-first setup and a portability gate | none |
 | [product-brief](skills/product-brief/SKILL.md) | Shapes a fuzzy request into a one-page brief with a goal, scope, done checks and pieces | none |
@@ -81,11 +81,13 @@ request step when it is missing.
 ### Who writes a skill's own values
 
 Machine values are probed. Policy is not: the host owner and the installing
-agent write it together, once. `agent-manager` is the case that matters: its
-rules block is the household's policy, so the repository ships only the format
-(`references/directives-schema.md`) and a scaffold with headings and empty
-sections. The sentences are written into the local directives file and are never
-committed here.
+agent write it together, once. `host-manager` is the case that matters: the
+standing-directives block is the household's policy, so the repository ships
+only the format (`skills/host-manager/references/directives-schema.md`) and
+`scripts/setup.py --scaffold`, which writes headings and empty sections. The
+sentences are written into the local directives file and are never committed
+here. `agent-manager` only reads that file as the target named in a promotion
+proposal and never edits it.
 
 ## Add a skill
 

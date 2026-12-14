@@ -1,8 +1,9 @@
-"""Shared reading and checking for the fleet, so the scripts agree by construction.
+"""Shared reading and checking for the fleet's own files, so the scripts agree.
 
-Nothing here writes a file. `apply_directives.py`, `refresh_directives.py`,
-`notes.py` and `audit.py` all ask this module the same questions, so a file that
-one script calls current cannot be stale for another.
+Nothing here writes a file. `workspace.py`, `notes.py` and `audit.py` all ask
+this module the same questions, so a file that one script calls current cannot
+be stale for another. Host-wide files such as the standing directives belong to
+the machine's host checks, not this module.
 """
 
 import hashlib
@@ -45,43 +46,6 @@ def workspace_name(workspace):
             if match:
                 return match.group(1)
     return None
-
-
-def block_text(cfg):
-    """The owner's directives text, or (None, path) when it is not written yet."""
-    path = pathlib.Path(cfg["directives_path"])
-    if not path.is_file():
-        return None, path
-    text = path.read_text(encoding="utf-8").strip("\n")
-    if not text.startswith("# "):
-        return None, path
-    return text, path
-
-
-def marker(block):
-    return block.splitlines()[0].strip()
-
-
-def split_agents_md(text, marker_text, role_text):
-    """Split AGENTS.md into head, block body and role section.
-
-    Returns None when either boundary is missing or appears twice, because a
-    guess there rewrites the wrong part of the file.
-    """
-    if text.count(marker_text) != 1 or text.count(role_text) != 1:
-        return None
-    head = text.split(marker_text, 1)[0]
-    body = marker_text + text.split(marker_text, 1)[1].split(role_text, 1)[0]
-    role = role_text + text.split(role_text, 1)[1]
-    return head, body.strip("\n"), role
-
-
-def block_digest(agents_text, marker_text, role_text):
-    """A short hash of the block only, so one fleet can be compared in a table."""
-    parts = split_agents_md(agents_text, marker_text, role_text)
-    if parts is None:
-        return None
-    return hashlib.sha256(parts[1].encode("utf-8")).hexdigest()[:8]
 
 
 def sections_of(template_text):
