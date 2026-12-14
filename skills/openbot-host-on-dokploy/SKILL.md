@@ -145,6 +145,31 @@ The app slug, the hostname and the volume stay as they are; only the name the
 account shows changes. A host name that the owner wants corrected later is this
 one command, not a redeploy.
 
+## Removing a host
+
+Removal has two separate steps. **Logout** signs the host out of the OpenBot
+account and drops it from the server list; the Dokploy app, its container and
+its data stay where they are:
+
+```bash
+python3 scripts/hostctl.py logout --slug <slug>
+```
+
+**Delete** removes the compose app from Dokploy. Add `--logout` to sign out in
+the same call, and `--delete-volumes` to also remove the compose volumes and the
+data they hold. Without `--delete-volumes` the volume stays on disk:
+
+```bash
+python3 scripts/hostctl.py delete --slug <slug> --logout --delete-volumes
+```
+
+`logout` reads `openbot status` before and after `openbot logout` and succeeds
+only when the host reports `Account: signed out`. `delete` verifies the panel
+answers 404 for the compose app and no container remains; a stopped container
+skips `--logout` with a note. Deleting an app or its volumes is irreversible:
+the volume holds the host's data. The app name, slug and compose id all identify
+the same app; pass `--name`, `--slug` or `--compose-id`.
+
 ## Limits and traps
 
 - A fresh host has no model provider: it appears in the account and cannot answer
@@ -168,7 +193,7 @@ one command, not a redeploy.
 | `config.example.json` | shape of the machine-local config and its defaults |
 | `scripts/setup.py` | probes, asks the three setup questions and writes the config outside the skill |
 | `scripts/config.py` | reads the config from `OPENBOT_SKILLS_CONFIG`, `%APPDATA%`, `$XDG_CONFIG_HOME` or `~/.config` |
-| `scripts/hostctl.py` | CLI: `create`, `register`, `status`, `rename` |
+| `scripts/hostctl.py` | CLI: `create`, `register`, `status`, `rename`, `logout`, `delete` |
 | `scripts/dokploy_api.py` | panel client, project/environment/provider resolution |
 | `scripts/container_ops.py` | run a command inside a host container, read its output |
 | `scripts/register.sh` | runs inside the container: spends the claim, prints status |

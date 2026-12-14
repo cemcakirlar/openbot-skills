@@ -26,6 +26,10 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `openbot-host-on-dokploy` now removes hosts too: `logout` signs the host out
+  of the OpenBot account and verifies `Account: signed out`, while `delete`
+  removes the compose app from Dokploy and can sign out first (`--logout`) and
+  drop the compose volumes and data (`--delete-volumes`).
 - `openbot-host-on-dokploy` creates an OpenBot host as a Dokploy compose app
   over the panel API, deploys it, registers it with a one-time claim fed on
   standard input and sets the display name. Revision 2 fixes `register` to
