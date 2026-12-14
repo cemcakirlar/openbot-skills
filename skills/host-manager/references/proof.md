@@ -142,12 +142,12 @@ DECLARED
   info.agents              6 agent workspaces
   info.skills              210 installed skill copies
   directives.workspaces    one block b95a94cd across 6 workspace(s)
-  openbot.chat_store       10284 messages at <openbot config folder>/openbot.db
+  openbot.chat_store       10371 messages at <openbot config folder>/openbot.db
   dashboard.card.drift     card 6392e72e present
   dashboard.card.runs      card 5c86166f present
   dashboard.page.last_run  page 62569a95 present
-  dashboard.content        2 cards follow the v1 template; page result 0b55fc3792ccc012 is current
-  history.verify           36 records, last 0.0h ago (exit 0)
+  dashboard.content        2 cards follow the v1 template; page result 2a1b2ed3a620e371 is current
+  history.verify           37 records, last 0.0h ago (exit 0)
   repo.openbot-skills      main
 DRIFT
   none
@@ -213,7 +213,7 @@ $ python3 scripts/gate.py
 SHAPE OK
 
 $ python3 scripts/selftest.py
-selftest: 52 case(s) ok, directives, OpenBot and dashboard checks
+selftest: 57 case(s) ok, directives, OpenBot and dashboard checks
 
 $ python3 scripts/routine_spec.py --selftest
 selftest: 8 case(s) ok, 3 spec(s), both shapes read
@@ -462,61 +462,71 @@ run.
 
 ## 11. Dashboard template and page-refresh gate
 
-The live host after the v6 update, with both cards refreshed from the same
-history record and the page written with the generated markdown:
+The live host after the fingerprint fix, with both cards refreshed from the
+latest history record and the page written with the generated markdown:
 
 ```text
 $ python3 scripts/dashboard.py all
 ['titles', 'drift', 'runs', 'page', 'fingerprint']
 {'drift': 'Host verify · drift', 'runs': 'Host verify · koşular', 'page': 'Host verify · son koşu'}
-0b55fc3792ccc012
+2a1b2ed3a620e371
 
 $ python3 scripts/dashboard.py drift
-{"number": "0", "caption": "Son doğrulama 14 Ara 2026 23:24 (Europe/Istanbul) · 18 temiz · 0 beklenmeyen", "trend": [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]}
+{"number": "0", "caption": "Son doğrulama 14 Ara 2026 23:41 (Europe/Istanbul) · 18 temiz · 0 beklenmeyen", "trend": [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]}
 
 $ python3 scripts/dashboard.py runs | head -4
 type: bar
 title: Host verify · son 12 koşu farkı
 run,drift
-14.12 15:09:04,1
+14.12 15:09:19,1
 
 $ python3 scripts/dashboard.py page | tail -4
 
-Kaynak: `history.jsonl` (36 kayıt). Kartlar kendi kendine tazelenir; bu sayfa sonuç değiştiğinde yenilenir.
+Kaynak: `history.jsonl` (38 kayıt). Kartlar kendi kendine tazelenir; bu sayfa sonuç değiştiğinde yenilenir.
 
-<!-- host-manager-dashboard v1 result=0b55fc3792ccc012 -->
+<!-- host-manager-dashboard v1 result=2a1b2ed3a620e371 -->
+```
+
+Two consecutive clean `hm verify` runs on this host kept the same fingerprint
+`2a1b2ed3a620e371` while their volatile details changed:
+
+```text
+2026-12-14T20:40:55Z exit 0  10370 messages · 36 records  -> result 2a1b2ed3a620e371
+2026-12-14T20:41:01Z exit 0  10371 messages · 37 records  -> result 2a1b2ed3a620e371
 ```
 
 The cards carry the exact titles from `state/declared.json` and the model-free
 refresh commands `python3 .agents/skills/host-manager/scripts/dashboard.py drift`
 and `... runs` with `everySeconds: 600`; OpenBot runs those commands in the
-skill owner's workspace. `hm verify --no-record` reports the new separate line:
+skill owner's workspace. `hm verify` reports the new separate line:
 
 ```text
-  dashboard.content        2 cards follow the v1 template; page result 0b55fc3792ccc012 is current
+  dashboard.content        2 cards follow the v1 template; page result 2a1b2ed3a620e371 is current
 exit 0
 ```
 
 The page-refresh gate compares the page marker with the last verify result and
 stays asleep while they match; a changed result, a stale marker or a broken
-template wakes the routine instead:
+template wakes the routine instead. After both clean runs it still reports
+current:
 
 ```text
 $ python3 scripts/dashboard_gate.py --status
-fingerprint: 0b55fc3792ccc012
-page:         0b55fc3792ccc012
-updated:      2026-12-14T20:24:56.463Z
+fingerprint: 2a1b2ed3a620e371
+page:         2a1b2ed3a620e371
+updated:      2026-12-14T20:40:52.799Z
 verdict:      current
 
 $ python3 scripts/dashboard_gate.py
-dashboard gate: page result 0b55fc3792ccc012 current, updated 2026-12-14T20:24:56.463Z
+dashboard gate: page result 2a1b2ed3a620e371 current, updated 2026-12-14T20:40:52.799Z
 {"wakeAgent": false}
 ```
 
 `scripts/selftest.py` exercises the new path on a throwaway OpenBot store:
 empty history output, Istanbul and UTC captions, all-in-one equality, page
 template and stale-marker cases, missing and renamed surfaces, refresh-command
-and card-body drift, the refresh-window grace, and the gate's sleep/wake and
-stored fingerprint. The `host-manager-dashboard-refresh` routine is installed
-with its workspace launcher `host-manager-dashboard-gate.sh`; `routine_spec.py
+and card-body drift, volatile-detail fingerprint stability, status and fix
+sensitivity, the refresh-window grace, and the gate's sleep/wake and stored
+fingerprint. The `host-manager-dashboard-refresh` routine is installed with its
+workspace launcher `host-manager-dashboard-gate.sh`; `routine_spec.py
 --check-all` reports `3 routine spec(s) match the live fleet`.
