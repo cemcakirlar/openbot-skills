@@ -28,12 +28,8 @@ def run(opts):
     dry = bool(opts.get("dry_run"))
     context = check.collect()
     changed = []
-    try:
-        managed = config.pointer() is not None
-    except config.ConfigMissing:
-        managed = True
 
-    if context.config_error and not managed:
+    if context.config_error:
         if dry:
             changed.append(f"would write {config.config_path()} from the probe")
         else:

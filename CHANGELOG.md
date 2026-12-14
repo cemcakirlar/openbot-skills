@@ -15,19 +15,17 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+### Removed
+
+- `host-manager` no longer reads a tracked hosts repository. `hm provision`,
+  `hm hosts-check`, the `hosts/<name>/host.json` source and the
+  `~/.config/openbot-skills/host-manager.host` pointer are gone, so the skill
+  answers from this machine and its own config alone again. The hosts repository
+  is independent: its folders are created by its own scripts, and a host file
+  there is data, not something this skill opens.
+
 ### Added
 
-- `host-manager` can be driven by a tracked host file: `hm provision` reads
-  `hosts/<name>/host.json` from a hosts repo, creates the declared paths, clones
-  the declared repos and writes a two-line pointer, so `verify`, `apply` and
-  `update` then read the repository instead of a local copy. A machine with no
-  pointer behaves exactly as before.
-- `hm hosts-check --repo <path>` validates every host file without reading the
-  machine, naming the file and the field: an unknown key, a missing block, a repo
-  without a remote, a duplicate id, an unpaired `{me_folder}`, or a folder whose
-  name disagrees with its `host` value.
-- A failed `provision` leaves the pointer unwritten, so a half-built machine never
-  claims to be declared.
 - `host-manager` follows the repositories this host must carry: each declared
   repo names a path and a remote, `verify` reports a missing clone or one that is
   not a git clone, and `update` reports how far each stands from its upstream.
