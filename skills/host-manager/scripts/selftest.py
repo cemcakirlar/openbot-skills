@@ -16,9 +16,10 @@ import io
 import json
 import os
 import pathlib
+import shutil
 import sqlite3
 import sys
-import tempfile
+import uuid
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -55,9 +56,11 @@ def main():
     def expect(label, condition, detail=""):
         cases.append((label, bool(condition), detail))
 
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="host-manager-selftest-"))
-    os.environ["OPENBOT_SKILLS_CONFIG"] = str(tmp / "host-manager.json")
-    os.environ["OPENBOT_SKILLS_STATE"] = str(tmp / "state")
+    tmp = config.temp_root() / f"selftest-{uuid.uuid4().hex[:8]}"
+    tmp.mkdir(parents=True, exist_ok=True)
+    os.environ["OPENBOT_SKILLS_HOME"] = str(tmp)
+    os.environ.pop("OPENBOT_SKILLS_CONFIG", None)
+    os.environ.pop("OPENBOT_SKILLS_STATE", None)
     openbot_store = tmp / "OpenBot"
     openbot_store.mkdir(parents=True, exist_ok=True)
     os.environ["OPENBOT_CONFIG_DIR"] = str(openbot_store)
@@ -431,6 +434,7 @@ def main():
     expect("card behind its refresh window is drift",
            line.status == "drift" and "body does not match" in line.detail, str(line))
 
+    shutil.rmtree(tmp, ignore_errors=True)
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
         print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {detail}"))

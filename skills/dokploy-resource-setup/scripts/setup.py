@@ -9,8 +9,10 @@ written to the config file.
 
     python3 scripts/setup.py                      # read back, or ask
     python3 scripts/setup.py --url https://panel  # write a known address
+    python3 scripts/setup.py --shared-root PATH   # answer the ASK line for Shared
     python3 scripts/setup.py --json               # machine-readable result
 
+The config is written to <Shared>/openbot-config/config/dokploy-resource-setup.json.
 Exit 0 configured, 2 needs one answer from the owner, 1 error or bad usage.
 """
 
@@ -51,17 +53,27 @@ class Parser(argparse.ArgumentParser):
 
 def main(argv):
     ap = Parser()
+    ap.add_argument("--shared-root",
+                    help="the host's Shared folder, holding openbot-config")
     ap.add_argument("--url", help="panel address, for example https://panel.example.com")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--force", action="store_true", help="overwrite an existing config")
     args = ap.parse_args(argv)
 
+    if args.shared_root:
+        os.environ["OPENBOT_SHARED_DIR"] = os.path.expanduser(args.shared_root)
     explicit = normalise(args.url) if args.url else ""
     if args.url and not explicit:
         print(f"not a panel address: {args.url}")
         return 1
     from_env = normalise(os.environ.get("DOKPLOY_URL"))
-    path = config.config_path()
+    try:
+        path = config.config_path()
+    except config.ConfigMissing as exc:
+        ask = (f"ASK: where is this host's Shared folder? ({exc}). "
+               "Run `python3 scripts/setup.py --shared-root <Shared path>` with the answer.")
+        emit(args, {"status": "shared_root_needed", "ask": ask[5:]}, ask)
+        return 2
 
     if explicit:
         written = config.save({"panel_url": explicit})

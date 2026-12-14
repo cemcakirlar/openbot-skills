@@ -27,9 +27,11 @@ is a proposal for the owner, never an edit of your own.
 ## Where the values come from
 
 `{{agents_root}}` and `{{skill_dir}}` are placeholders, not paths. Read them from
-this host's skill config, the file `~/.config/openbot-skills/agent-manager.json`
-(or the path in `OPENBOT_SKILLS_CONFIG`); `{{skill_dir}}` is the folder this file
-came from. Never reuse a path from another machine.
+this host's skill config, `<Shared>/openbot-config/config/agent-manager.json`
+(the shared root resolves via `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
+`OPENBOT_HOME`, or `~/OpenBot/Shared/openbot-config`; `OPENBOT_SKILLS_CONFIG`
+overrides the file path); `{{skill_dir}}` is the folder this file came from.
+Never reuse a path from another machine.
 
 ## Read the shape from the files
 

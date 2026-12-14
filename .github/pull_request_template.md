@@ -26,8 +26,9 @@ $ cd skills/<slug> && python3 scripts/setup.py
 ## Setup contract (only when the skill stores a value)
 
 - [ ] probes first, asks at most three questions
-- [ ] writes `~/.config/openbot-skills/<slug>.json`, never inside the skill folder
-- [ ] reads `OPENBOT_SKILLS_CONFIG` when the location must change
+- [ ] writes `<Shared>/openbot-config/config/<slug>.json`, never inside the skill folder
+- [ ] resolves the shared root per the README contract and accepts `--shared-root`
+- [ ] reads `OPENBOT_SKILLS_CONFIG` when the file location must change
 - [ ] exit codes documented in the script docstring and in `SKILL.md`
 
 ## Notes

@@ -28,10 +28,14 @@ python3 scripts/setup.py
 ```
 
 Exit codes: 0 configured or done, 2 config or vault key needed (run setup or
-save the key), 1 error or bad usage. The config is written to the shared skill
-config standard, `~/.config/openbot-skills/dokploy-resource-setup.json` (or
-`%APPDATA%` on Windows), never inside this folder, and
-`OPENBOT_SKILLS_CONFIG` overrides the location. The `DOKPLOY_URL` environment
+save the key), 1 error or bad usage. The config is written to
+`<Shared>/openbot-config/config/dokploy-resource-setup.json`, never inside this
+folder. The root resolves from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
+`OPENBOT_HOME`, walking up to an OpenBot root with `Agents` and `Shared`, then
+`~/OpenBot/Shared/openbot-config` when it exists; an ambiguous or missing root
+asks with `ASK:` for `--shared-root <Shared path>`. `OPENBOT_SKILLS_CONFIG`
+overrides the config file path for tests and maintenance, and old per-user
+config folders are never read or written. The `DOKPLOY_URL` environment
 variable wins over the stored value, so a second panel needs no rewrite.
 
 The panel API key is never stored in this config or in chat. Resolve

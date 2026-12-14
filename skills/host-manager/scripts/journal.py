@@ -3,9 +3,10 @@
 verify never changes the host. It does record what it saw, so a dashboard, a
 routine or the owner can read the last answer without running the probe again.
 
-    ~/.local/state/openbot-skills/host-manager/history.jsonl
+    <Shared>/openbot-config/state/host-manager/history.jsonl
 
-Override the folder with OPENBOT_SKILLS_STATE. One record is the `--json`
+The folder comes from the skill's shared config resolver; OPENBOT_SKILLS_STATE
+overrides it explicit for tests and maintenance. One record is the `--json`
 payload plus `recorded_at` and `host`, so the file and the command answer with
 the same shape. The file is append-only and keeps the last MAX_RECORDS lines.
 
@@ -15,9 +16,10 @@ that folder, and a record of last week must survive an update.
 
 import json
 import os
-import pathlib
 import socket
 from datetime import datetime, timezone
+
+import config
 
 SLUG = "host-manager"
 FILE = "history.jsonl"
@@ -25,14 +27,7 @@ MAX_RECORDS = 200
 
 
 def state_dir():
-    override = os.environ.get("OPENBOT_SKILLS_STATE")
-    if override:
-        return pathlib.Path(override).expanduser()
-    if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-        return pathlib.Path(os.environ["LOCALAPPDATA"]) / "openbot-skills" / SLUG
-    xdg = os.environ.get("XDG_STATE_HOME")
-    base = pathlib.Path(xdg) if xdg else pathlib.Path("~/.local/state").expanduser()
-    return base / "openbot-skills" / SLUG
+    return config.state_dir()
 
 
 def path():

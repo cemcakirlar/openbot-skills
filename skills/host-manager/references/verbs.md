@@ -90,7 +90,7 @@ The host is not touched, not even a `.pyc`. The answer is appended to one
 history file, so the last run can be read later without probing again:
 
 ```text
-~/.local/state/openbot-skills/host-manager/history.jsonl
+<Shared>/openbot-config/state/host-manager/history.jsonl
 ```
 
 One line per run, and one record is the `--json` payload plus two fields:
@@ -101,8 +101,9 @@ One line per run, and one record is the `--json` payload plus two fields:
  "declared": [], "drift": [], "unexpected": []}
 ```
 
-- **Append-only**, last 200 records kept. The folder takes `XDG_STATE_HOME`, and
-  `OPENBOT_SKILLS_STATE` overrides it.
+- **Append-only**, last 200 records kept. The folder comes from the shared
+  `openbot-config` root, and `OPENBOT_SKILLS_STATE` overrides it explicit for
+  tests and maintenance.
 - **Outside the skill folder**, so a new revision never erases last week.
 - **`--dry-run` also records nothing**, and `--no-record` is the explicit form.
 - **A failure to write is a line, not a crash**: the exit code still says what

@@ -17,9 +17,10 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
-import tempfile
+import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
@@ -47,6 +48,23 @@ SHEBANG = re.compile(r"^\s*#!")
 SHEBANG_ENV = re.compile(r"^#!\s*/usr/bin/env\s+\S+")
 TMP_PATH = re.compile(r"/tmp\b|/var/tmp\b|/private/tmp\b")
 ENV_PREFIX = re.compile(r"^(\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%)")
+
+# The old per-user skill folders and temp env vars are gone for good. No skill
+# config, state, procedure or script may point at them, not even as a fallback.
+LEGACY_PATHS = [
+    (re.compile(r"[^\s`'\"()<>]*\.config[/\\]openbot-skills[^\s`'\")\]]*"),
+     "legacy skill config folder; use <Shared>/openbot-config"),
+    (re.compile(r"[^\s`'\"()<>]*\.local[/\\]state[/\\]openbot-skills[^\s`'\")\]]*"),
+     "legacy skill state folder; use <Shared>/openbot-config/state"),
+    (re.compile(r"%APPDATA%|%LOCALAPPDATA%|%TEMP%|%TMP%|\$XDG_CONFIG_HOME|"
+                r"\$XDG_STATE_HOME|\$TMPDIR|\bXDG_CONFIG_HOME\b|\bXDG_STATE_HOME\b|"
+                r"\bAPPDATA\b|\bLOCALAPPDATA\b"),
+     "user-folder env var outside the shared config contract"),
+]
+TEMP_CALLS = re.compile(
+    r"\btempfile\b|\bmkdtemp\b|\bTemporaryDirectory\b|\bgettempdir\b|"
+    r"\bTMPDIR\b|\bNamedTemporaryFile\b|\bTemporaryFile\b"
+)
 
 # The lookbehind may only skip what makes a token relative: a word character,
 # a dot (./x and ../x), a slash, a backslash, or an environment sigil. Written in
@@ -175,6 +193,10 @@ def path_findings(line, allowances=()):
 
     text = URL.sub("", line)
     out = []
+    for pattern, label in LEGACY_PATHS:
+        match = pattern.search(text)
+        if match:
+            out.append((match.group(0), label))
     if TMP_PATH.search(text):
         token = TMP_PATH.search(text).group(0)
         out.append((token, "a temp path is POSIX only, use tempfile inside scripts/"))
@@ -247,17 +269,38 @@ def host_allowances(report, skill):
 
 
 def check_config_location(report, skill):
-    """Every skill stores its config in the same host-standard location."""
+    """Every skill stores its config in the shared OpenBot config tree."""
     config = skill / "scripts" / "config.py"
     if not config.is_file():
         return
     text = config.read_text(encoding="utf-8", errors="replace")
-    if "APPDATA" not in text or "XDG_CONFIG_HOME" not in text:
-        report.fail(skill.name, "scripts/config.py must resolve its folder as %APPDATA% "
-                                "on Windows, then $XDG_CONFIG_HOME, then ~/.config")
-    if "openbot-skills" not in text or f'SLUG = "{skill.name}"' not in text:
-        report.fail(skill.name, "scripts/config.py must store its file as "
-                                f"openbot-skills/{skill.name}.json (SLUG = \"{skill.name}\")")
+    missing = [name for name in ("OPENBOT_SKILLS_HOME", "OPENBOT_SHARED_DIR",
+                                 "OPENBOT_HOME", "openbot-config")
+               if name not in text]
+    if missing:
+        report.fail(skill.name, "scripts/config.py must resolve the shared config root "
+                                "via " + ", ".join(missing))
+    folders = [name for name in ('"config"', '"state"', '"temp"')
+               if name not in text]
+    if folders:
+        report.fail(skill.name, "scripts/config.py must keep config, state and temp under "
+                                "the shared root (" + ", ".join(folders) + " missing)")
+    if f'SLUG = "{skill.name}"' not in text:
+        report.fail(skill.name, "scripts/config.py must set "
+                                f'SLUG = "{skill.name}"')
+
+
+def check_temp_usage(report, skill):
+    """Scratch work belongs under the shared config temp root, never system temp."""
+    for path in script_files(skill):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(text.splitlines(), 1):
+            match = TEMP_CALLS.search(line)
+            if match:
+                report.fail(skill.name, f"scripts/{path.name}:{lineno}: '{match.group(0)}' "
+                                        "- use the skill's temp_root() under the shared "
+                                        "openbot-config/temp folder")
+                break
 
 
 def check_syntax(report, skill):
@@ -280,11 +323,17 @@ def check_setup_contract(report, skill):
     if "OPENBOT_SKILLS_CONFIG" not in joined:
         report.fail(name, "scripts never read OPENBOT_SKILLS_CONFIG, so no host can "
                           "point the config elsewhere")
+    if "OPENBOT_SKILLS_HOME" not in joined:
+        report.fail(name, "scripts never resolve OPENBOT_SKILLS_HOME under the shared "
+                          "openbot-config root")
     if "ASK:" not in joined:
         report.fail(name, "no 'ASK:' line: a value that cannot be probed is guessed "
                           "or crashes instead of being asked")
-    doc = setup.read_text(encoding="utf-8", errors="replace")
-    doc = doc.split('"""')[1] if doc.count('"""') >= 2 else ""
+    setup_text = setup.read_text(encoding="utf-8", errors="replace")
+    if "--shared-root" not in setup_text:
+        report.fail(name, "setup.py never accepts --shared-root, so an ambiguous or "
+                          "missing OpenBot root cannot be answered")
+    doc = setup_text.split('"""')[1] if setup_text.count('"""') >= 2 else ""
     if not re.search(r"(?i)exit\s+(codes?\s+)?0", doc):
         report.fail(name, "setup.py docstring does not document its exit codes")
 
@@ -300,21 +349,54 @@ def tree_signature(folder):
     return out
 
 
-def check_setup_side_effects(report, skill):
-    """Run setup with an isolated config and prove it wrote nothing into the skill.
+def gate_temp_base():
+    """Where the gate's own isolated setup runs live.
 
-    A config inside the skill folder is erased by the next update, which turns one
-    broken install into a silent one. Running it is the only honest check.
+    Under the shared config tree on a real OpenBot host, so the repo never
+    touches system temp. CI sets OPENBOT_SKILLS_HOME; a checkout without an
+    OpenBot root falls back to a gitignored folder beside the repo.
+    """
+    env = os.environ.get("OPENBOT_SKILLS_HOME")
+    if env:
+        return pathlib.Path(env).expanduser() / "temp" / "doctor"
+    shared = os.environ.get("OPENBOT_SHARED_DIR")
+    if shared:
+        return pathlib.Path(shared).expanduser() / "openbot-config" / "temp" / "doctor"
+    for start in (pathlib.Path.cwd(), ROOT):
+        current = start.resolve()
+        for folder in (current, *current.parents):
+            if (folder / "Agents").is_dir() and (folder / "Shared").is_dir():
+                return folder / "Shared" / "openbot-config" / "temp" / "doctor"
+    return ROOT / ".doctor-tmp"
+
+
+def check_setup_side_effects(report, skill):
+    """Run setup with an isolated Shared tree and prove where it writes.
+
+    A config inside the skill folder is erased by the next update, and a config
+    in a per-user folder survives deleting the shared root. Running setup in an
+    isolated tree with a fake HOME proves neither can happen.
     """
     name = skill.name
     setup = skill / "scripts" / "setup.py"
     if not setup.is_file():
         return
     before = tree_signature(skill)
+    base = gate_temp_base()
+    run_root = base / f"setup-{name}-{uuid.uuid4().hex[:8]}"
+    shared_config = run_root / "openbot-config"
+    fake_home = run_root / "home"
+    shared_config.mkdir(parents=True, exist_ok=True)
+    fake_home.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
-    with tempfile.TemporaryDirectory() as tmp:
-        env["OPENBOT_SKILLS_CONFIG"] = str(pathlib.Path(tmp) / f"{name}.json")
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
+    for key in ("OPENBOT_SKILLS_CONFIG", "OPENBOT_SKILLS_STATE", "OPENBOT_SHARED_DIR",
+                "OPENBOT_HOME", "OPENBOT_SKILLS_HOME", "OPENBOT_CONFIG_DIR",
+                "OPENBOT_AGENTS_ROOT", "OPENBOT_DB"):
+        env.pop(key, None)
+    env["HOME"] = str(fake_home)
+    env["OPENBOT_SKILLS_HOME"] = str(shared_config)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    try:
         try:
             subprocess.run([sys.executable, str(setup)], cwd=str(skill), env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -325,6 +407,20 @@ def check_setup_side_effects(report, skill):
         except OSError as exc:
             report.fail(name, f"setup.py could not run: {exc}")
             return
+        stray = []
+        for path in sorted(run_root.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(run_root)
+            if rel.parts[0] != "openbot-config":
+                stray.append(str(rel))
+        if stray:
+            report.fail(name, "setup.py wrote outside the shared config root: "
+                              + ", ".join(stray[:3]))
+    finally:
+        shutil.rmtree(run_root, ignore_errors=True)
+        if base.name == ".doctor-tmp" and base.is_dir() and not any(base.iterdir()):
+            base.rmdir()
     after = tree_signature(skill)
     new = sorted(set(after) - set(before))
     changed = sorted(k for k in before if k in after and before[k] != after[k])
@@ -439,6 +535,7 @@ def check_skill(report, skill, readme_text, run_setup=True):
     check_syntax(report, skill)
     check_setup_contract(report, skill)
     check_config_location(report, skill)
+    check_temp_usage(report, skill)
     if run_setup:
         check_setup_side_effects(report, skill)
 

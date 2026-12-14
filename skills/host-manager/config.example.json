@@ -25,7 +25,7 @@
   ],
   "checks_disabled": [],
   "state_version": 0,
-  "directives_path": "~/.config/openbot-skills/directives.md",
+  "directives_path": "",
   "header_note": "Read this file alongside `_my_agent_notes.md`.",
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",

@@ -48,11 +48,26 @@ everywhere:
 4. Setup writes the config outside the skill folder, so an update never wipes it.
 5. A value is never guessed. If setup cannot find it, the skill stops and says so.
 
-Config location is one standard for every skill:
-`<config root>/openbot-skills/<slug>.json`, where the config root is `%APPDATA%`
-on Windows, then `$XDG_CONFIG_HOME`, then `~/.config` (for example
-`~/.config/openbot-skills/dokploy-resource-setup.json`). Override the full path
-with the `OPENBOT_SKILLS_CONFIG` environment variable.
+Config, state and scratch work live under one shared tree for every skill:
+`<Shared>/openbot-config/`, with `config/<slug>.json`, `state/<slug>/` and
+`temp/<slug>/`. The root resolves in this order:
+
+1. `OPENBOT_SKILLS_HOME`, naming the `openbot-config` root directly.
+2. `OPENBOT_SHARED_DIR`, naming the host's `Shared` folder.
+3. `OPENBOT_HOME`, naming the OpenBot root that holds `Shared/`.
+4. Walking up from the working directory and the installed script path to a
+   folder carrying both `Agents` and `Shared`.
+5. `~/OpenBot/Shared/openbot-config` when that folder exists.
+
+If the root is missing or ambiguous, setup prints one `ASK:` line and exits `2`
+waiting for `--shared-root <Shared path>`. `OPENBOT_SKILLS_CONFIG` overrides the
+config file path and `OPENBOT_SKILLS_STATE` overrides the state folder for tests
+and maintenance. There is no fallback to old per-user config or state folders:
+when `<Shared>/openbot-config/` is deleted, every config, state, cache and
+scratch file the skills own is gone, and the next run starts from setup again.
+Skill scratch work goes under `<Shared>/openbot-config/temp/<slug>/<run>/` and is
+removed in a `finally` step; scripts never use the operating system temp folder
+or a user-profile temp folder.
 
 Scripts share one exit-code convention: `0` success; `1` general error or bad
 usage; `2` setup required (missing or incomplete config, missing vault
@@ -122,8 +137,13 @@ The gate fails on:
 - a frontmatter name that does not match its folder, or a folder that is not kebab-case
 - a frontmatter key other than `name`, `description` or optional `example-prompt`,
   or a description over OpenBot's 500-character limit
-- a `scripts/config.py` that does not use the standard `openbot-skills/<slug>.json`
-  location with the `%APPDATA%`, `$XDG_CONFIG_HOME`, `~/.config` order and `OPENBOT_SKILLS_CONFIG`
+- a `scripts/config.py` that does not use the shared `openbot-config` root
+  (`OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`) or does not keep
+  config, state and temp under it
+- a legacy per-user config or state path, or a user-profile env var such as the
+  Windows app-data variable or XDG config/state homes, anywhere in a skill
+- a skill script that uses `tempfile`, `mkdtemp` or a system temp env var
+  instead of the shared `temp/<slug>/` folder
 - a host path that is not relative, does not start with `~`, and does not arrive
   through an environment variable or a declared config key
 - a command that only one operating system has: `TZ=`, `chmod`, `bash x.sh`,
@@ -133,11 +153,10 @@ The gate fails on:
 - a household rules file such as `directives.md`
 - a missing or oversized description (40 to 500 characters), an empty body, too many files
 - a script that does not compile
-- `setup.py` without `config.example.json`, a `Setup` section, an
-  `OPENBOT_SKILLS_CONFIG` override, an `ASK:` line, or documented exit codes
-- a `config.py` that does not resolve `%APPDATA%`, then `$XDG_CONFIG_HOME`,
-  then `~/.config`
-- a setup run that writes anything inside the skill folder
+- `setup.py` without `config.example.json`, a `Setup` section,
+  `OPENBOT_SKILLS_CONFIG`, `--shared-root`, an `ASK:` line, or documented exit codes
+- a setup run that writes anything inside the skill folder or outside the
+  isolated `openbot-config` root
 - a missing catalog row in this README
 
 ## Fixtures

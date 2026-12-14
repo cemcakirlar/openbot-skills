@@ -102,16 +102,23 @@ Every skill that needs a machine value ships `config.example.json` and
 5. Ask at most three questions, and only for what cannot be probed.
 
 Store the config outside the skill folder in the shared standard:
-`<config root>/openbot-skills/<slug>.json` with the `OPENBOT_SKILLS_CONFIG`
-override described in step 6. A config inside the folder is erased by the next
-update, which turns one broken install into a silent one.
+`<OpenBot>/Shared/openbot-config/config/<slug>.json` with the resolver and
+`OPENBOT_SKILLS_CONFIG` override described in step 6. A config inside the folder
+is erased by the next update, which turns one broken install into a silent one.
 
 ## 6. Scripts read the config every run
 
-- Every skill stores its config in the same standard place:
-  `<config root>/openbot-skills/<slug>.json`, where the config root is
-  `%APPDATA%` on Windows, then `$XDG_CONFIG_HOME`, then `~/.config`; override
-  the full path with `OPENBOT_SKILLS_CONFIG`. Never inside the skill folder.
+- Every skill stores its config, state and scratch work under one shared tree:
+  `<Shared>/openbot-config/` (`config/<slug>.json`, `state/<slug>/`,
+  `temp/<slug>/`). The root resolves from `OPENBOT_SKILLS_HOME`, then
+  `OPENBOT_SHARED_DIR`, then `OPENBOT_HOME`, then walking up from the working
+  directory and the running script to an OpenBot root with `Agents` and `Shared`,
+  then `~/OpenBot/Shared/openbot-config` when it exists. An ambiguous or missing
+  root prints `ASK:` and exits 2 waiting for `--shared-root <Shared path>`.
+  `OPENBOT_SKILLS_CONFIG` and `OPENBOT_SKILLS_STATE` override paths for tests and
+  maintenance. Never inside the skill folder and never under a per-user config or
+  state folder: deleting `<Shared>/openbot-config/` must remove every trace the
+  skill owns, and no legacy folder is read as a fallback.
 - Missing config prints the setup command and exits `2` (setup required), not
   the generic error code `1`; bad usage is also `1`. `3` and above are reserved
   for a script's documented non-error result such as drift or no messages.
@@ -146,15 +153,19 @@ When a skill carries household rules, preferences or private conventions:
 ## 9. Verify from a clean clone, never from the source folder
 
 ```bash
-git clone <repo> ../<name>-test
-cd ../<name>-test && python3 scripts/doctor.py
-cd skills/<slug> && python3 scripts/setup.py
-python3 scripts/<entry>.py <real arguments>
+git clone <repo> <run-dir>/<name>-test
+cd <run-dir>/<name>-test && python3 scripts/doctor.py
+cd skills/<slug> && OPENBOT_SKILLS_HOME=<run-dir>/config python3 scripts/setup.py
+OPENBOT_SKILLS_HOME=<run-dir>/config python3 scripts/<entry>.py <real arguments>
 ```
 
-Testing in the source folder hides a missing file and an absolute path that
-happens to resolve there. Point the config at an isolated path with the
-environment override so the test does not overwrite the real host config.
+`<run-dir>` is a per-run folder under
+`<Shared>/openbot-config/temp/portable-skill-repo-porting/<run>/` created by a
+script and removed in a `finally` step, never an operating system temp folder or
+a fixed path outside the shared root. Testing in the source folder hides a
+missing file and an absolute path that happens to resolve there. Point the
+config at the isolated `OPENBOT_SKILLS_HOME` inside the run folder so the test
+never overwrites the real host config and leaves nothing behind.
 
 ## 10. Test the failure paths
 

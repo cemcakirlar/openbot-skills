@@ -2,7 +2,8 @@
 
 A file format, not a rulebook. The installing agent and the host owner write the
 actual sentences together, once, into the file at `directives_path`
-(`~/.config/openbot-skills/directives.md` by default). Nothing in this
+(`<Shared>/openbot-config/directives.md` by default, or empty in the config to
+use that default). Nothing in this
 repository carries rule text: this page defines only what a complete block looks
 like. `scripts/setup.py --scaffold` writes an empty skeleton from the section
 table below, and `bin/hm apply` carries the finished block into every workspace

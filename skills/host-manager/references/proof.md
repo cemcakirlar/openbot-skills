@@ -4,25 +4,27 @@ Evidence that the three commands behave as the front page says. Output is
 trimmed to the lines that matter; nothing here is a summary of a run that did
 not happen.
 
-## 1. A bare folder, no config, isolated home
+## 1. A bare folder, no config, isolated shared root
 
-Every command stops at the setup gate before it probes or writes anything:
+`OPENBOT_SKILLS_HOME` points the resolver at an empty `openbot-config` folder and
+`HOME` at an empty home, so no real host config is read. Every command stops at
+the setup gate before it probes or writes anything:
 
 ```text
-$ HOME=<empty dir> bin/hm verify --no-record
+$ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm verify --no-record
 host-manager verify
-  no config on this machine: <empty dir>/.config/openbot-skills/host-manager.json
+  no config on this machine: <empty dir>/openbot-config/config/host-manager.json
   run python3 scripts/setup.py once, then verify again
 
 exit 2
 
-$ HOME=<empty dir> bin/hm update
-update: no config at <empty dir>/.config/openbot-skills/host-manager.json; run: python3 scripts/setup.py once
+$ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm update
+update: no config at <empty dir>/openbot-config/config/host-manager.json; run: python3 scripts/setup.py once
 exit 2
 
-$ HOME=<empty dir> bin/hm apply --dry-run
+$ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm apply --dry-run
 host-manager apply
-  no config on this machine: <empty dir>/.config/openbot-skills/host-manager.json
+  no config on this machine: <empty dir>/openbot-config/config/host-manager.json
   run python3 scripts/setup.py once, then apply again
 
 exit 2
@@ -32,15 +34,15 @@ exit 2
 fixture as drift:
 
 ```text
-$ HOME=<empty dir> python3 scripts/setup.py
-configured <empty dir>/.config/openbot-skills/host-manager.json
+$ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config python3 scripts/setup.py
+configured <empty dir>/openbot-config/config/host-manager.json
   agents root   <empty dir>/OpenBot/Agents
   shared root   <empty dir>/OpenBot/Shared
   chat store    not found; hm verify names the missing store
-  directives    not written yet at <empty dir>/.config/openbot-skills/directives.md (--scaffold writes an empty skeleton)
+  directives    not written yet at <empty dir>/openbot-config/directives.md (--scaffold writes an empty skeleton)
 next: bin/hm apply
 
-$ HOME=<empty dir> bin/hm verify
+$ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm verify
 host-manager verify: declared v6, this host accepted v0
 DECLARED
   tool.python3      3.12.3
@@ -50,7 +52,7 @@ DRIFT
                            fix: hm apply creates the folder, or set it in the config
   path.shared_root         <empty dir>/OpenBot/Shared    -> host
                            fix: hm apply creates the folder, or set it in the config
-  directives.workspaces    no directives text at <empty dir>/.config/openbot-skills/directives.md  -> owner
+  directives.workspaces    no directives text at <empty dir>/openbot-config/directives.md  -> owner
                            fix: run python3 scripts/setup.py --scaffold, write the owner's rules, then run hm apply
   openbot.chat_store       no chat store at <empty dir>/.config/OpenBot/openbot.db  -> owner
                            fix: start OpenBot once so it creates openbot.db, or set chat_db_path in the host config with scripts/setup.py
@@ -63,13 +65,15 @@ DRIFT
 UNEXPECTED
   none
 
-recorded <empty dir>/.local/state/openbot-skills/host-manager/history.jsonl
+recorded <empty dir>/openbot-config/state/host-manager/history.jsonl
 exit 3
 ```
 
-The verify run wrote exactly one file into the isolated home, the history line.
-Nothing else appears, not even a `.pyc`. `bin/hm verify --no-record` on the same
-configured home wrote 0 files.
+The verify run wrote exactly one file, the history line under
+`<empty dir>/openbot-config/state/host-manager/`, and setup wrote only its
+config under `<empty dir>/openbot-config/config/`. Nothing else appears, not
+even a `.pyc`. `bin/hm verify --no-record` on the same configured root wrote 0
+files.
 
 ## 2. `apply` on a fixture, then `apply` again
 

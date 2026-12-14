@@ -17,11 +17,17 @@ browser.
 ## Setup
 
 Run setup once on a machine before the first host. The config lives outside the
-skill folder, so installing a new revision never erases it:
+skill folder in the shared OpenBot config tree, so installing a new revision
+never erases it and deleting that tree leaves no skill trace behind:
 
-- `~/.config/openbot-skills/openbot-host-on-dokploy.json` on POSIX machines,
-  `%APPDATA%` on Windows
-- override the location with `OPENBOT_SKILLS_CONFIG`
+- `<Shared>/openbot-config/config/openbot-host-on-dokploy.json`
+- the root resolves from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
+  `OPENBOT_HOME`, walking up to an OpenBot root with `Agents` and `Shared`, then
+  `~/OpenBot/Shared/openbot-config` when it exists
+- an ambiguous or missing root prints `ASK:` and waits for
+  `--shared-root <Shared path>`; `OPENBOT_SKILLS_CONFIG` overrides the config
+  file path for tests and maintenance; old per-user config folders are never
+  read or written
 
 ```bash
 python3 scripts/setup.py
@@ -209,7 +215,7 @@ the same app; pass `--name`, `--slug` or `--compose-id`.
 | --- | --- |
 | `config.example.json` | shape of the machine-local config and its defaults |
 | `scripts/setup.py` | probes, asks the three setup questions and writes the config outside the skill |
-| `scripts/config.py` | reads the config from `OPENBOT_SKILLS_CONFIG`, `%APPDATA%`, `$XDG_CONFIG_HOME` or `~/.config` |
+| `scripts/config.py` | resolves the shared `openbot-config` root and reads `config/openbot-host-on-dokploy.json` |
 | `scripts/hostctl.py` | CLI: `create`, `register`, `status`, `rename`, `logout`, `delete` |
 | `scripts/dokploy_api.py` | panel client, project/environment/provider resolution |
 | `scripts/container_ops.py` | run a command inside a host container, read its output |

@@ -18,10 +18,11 @@ import io
 import json
 import os
 import pathlib
+import shutil
 import sqlite3
 import sys
-import tempfile
 import time
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import config  # noqa: E402
@@ -68,8 +69,11 @@ def state(cfg, name):
 
 def main():
     cases = []
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="agent-manager-gates-"))
-    os.environ["OPENBOT_SKILLS_CONFIG"] = str(tmp / "agent-manager.json")
+    tmp = config.temp_root() / f"gates-{uuid.uuid4().hex[:8]}"
+    tmp.mkdir(parents=True, exist_ok=True)
+    os.environ["OPENBOT_SKILLS_HOME"] = str(tmp)
+    os.environ.pop("OPENBOT_SKILLS_CONFIG", None)
+    os.environ.pop("OPENBOT_SKILLS_STATE", None)
     cfg = build(tmp)
 
     workspace_a = tmp / "Agents" / "agent-a"
@@ -135,6 +139,7 @@ def main():
     expect("transcript gate wakes when the chat store is missing", awake(lines) and
            "not found" in " ".join(lines), " ".join(lines[-2:]))
 
+    shutil.rmtree(tmp, ignore_errors=True)
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
         print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {detail}"))

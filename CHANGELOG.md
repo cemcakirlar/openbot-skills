@@ -17,6 +17,32 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- **Breaking:** skill config, state and scratch work moved from per-user folders
+  into the shared OpenBot config tree `<Shared>/openbot-config/` with
+  `config/<slug>.json`, `state/<slug>/` and `temp/<slug>/<run>/`. The root
+  resolves from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`,
+  walking up from the working directory and installed script to an OpenBot root
+  with `Agents` and `Shared`, then `~/OpenBot/Shared/openbot-config` when it
+  exists; an ambiguous or missing root prints `ASK:` and waits for
+  `--shared-root <Shared path>`. `OPENBOT_SKILLS_CONFIG` and
+  `OPENBOT_SKILLS_STATE` stay as explicit test/maintenance overrides only. Old
+  per-user config and state paths are no longer read, migrated or written, so a
+  host with only the old config is treated as not configured and runs setup
+  again. Deleting `<Shared>/openbot-config/` removes every config, state, cache
+  and scratch file the skills own. `directives_path` empty now means
+  `<Shared>/openbot-config/directives.md`. Procedures that need scratch space
+  (`cloudflare-worker-site-releases`, `skill-deprecation-handoff`,
+  `portable-skill-repo-porting`) use `temp/<slug>/<run>/` and remove it in a
+  `finally` step; skill scripts never use the operating system temp folder.
+  `scripts/doctor.py` now rejects legacy per-user paths and temp calls, requires
+  the shared resolver and `--shared-root`, and runs each setup against an
+  isolated `OPENBOT_SKILLS_HOME` with a fake home to prove it writes only under
+  the shared config root. `scripts/new_skill.py` emits the same resolver and
+  temp contract for new skills. `host-manager` and `agent-manager` store state
+  and gate fingerprints under `<Shared>/openbot-config/state/<slug>/`, and
+  OpenBot's own store is located with `OPENBOT_CONFIG_DIR` or `~/.config/OpenBot`
+  only.
+
 - Host-wide work moved from `agent-manager` to `host-manager` so each skill owns
   one layer. `host-manager` now owns the owner's standing directives file:
   `scripts/setup.py --scaffold` writes an empty skeleton, `scripts/directives.py`
