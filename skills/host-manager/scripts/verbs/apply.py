@@ -28,8 +28,12 @@ def run(opts):
     dry = bool(opts.get("dry_run"))
     context = check.collect()
     changed = []
+    try:
+        managed = config.pointer() is not None
+    except config.ConfigMissing:
+        managed = True
 
-    if context.config_error:
+    if context.config_error and not managed:
         if dry:
             changed.append(f"would write {config.config_path()} from the probe")
         else:
@@ -65,7 +69,7 @@ def run(opts):
                 target.parent.mkdir(parents=True, exist_ok=True)
             changed.append(_clone(entry["remote"], target, dry))
 
-    if changed and not dry and context.config_error:
+    if changed and not dry and context.config_error and not managed:
         config.save(context.data)
 
     after = check.collect()
