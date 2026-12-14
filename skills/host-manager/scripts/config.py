@@ -52,6 +52,8 @@ DEFAULTS = {
     "role_heading": "# Role Specifics",
     "agent_prefix": "agent-",
     "chat_db_path": "",
+    "dashboard_timezone": "Europe/Istanbul",
+    "dashboard_runs": 12,
     "host_name": "",
     "hosts_repo": "",
     "hosts_remote": "",

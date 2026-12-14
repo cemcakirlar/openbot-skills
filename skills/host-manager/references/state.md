@@ -23,7 +23,10 @@ Ships with the skill, so every host reads the same standard.
   "system_folders": [{"name": "openbot-workflow-builder", "why": "OpenBot creates it for the workflow canvas assistant"}],
   "directives": [{"id": "directives.workspaces", "lane": "owner", "fix": "fix the flagged AGENTS.md by hand, or run hm apply when safe"}],
   "openbot": [{"id": "openbot.chat_store", "kind": "chat_store", "lane": "owner", "fix": "..."}],
-  "dashboard": [{"id": "dashboard.card.drift", "kind": "card", "title": "Host verify · drift", "lane": "owner", "fix": "..."}],
+  "dashboard": [
+    {"id": "dashboard.card.drift", "kind": "card", "title": "Host verify · drift", "lane": "owner", "fix": "..."},
+    {"id": "dashboard.content", "kind": "content", "lane": "owner", "fix": "run python3 scripts/dashboard.py all and publish the surfaces"}
+  ],
   "history": [{"id": "history.verify", "max_age_hours": 192, "lane": "owner", "fix": "run hm verify"}]
 }
 ```
@@ -39,8 +42,14 @@ Ships with the skill, so every host reads the same standard.
   itself, with the reason. Anything else that is not an agent workspace stays
   under `UNEXPECTED`, so a real stray folder still shows up.
 - **`dashboard`** names a card or a report page by its **exact title**, read from
-  the OpenBot dashboard store. `kind` is `card` or `page`. A title that no longer
-  exists is drift, so a rename shows up instead of passing quietly.
+  the OpenBot dashboard store. `kind` is `card`, `page` or `content`. A title
+  that no longer exists is drift, so a rename shows up instead of passing
+  quietly. `content` is the separate `dashboard.content` line: both cards must
+  match the generator template and carry a refresh command for `dashboard.py`,
+  and the report page must carry the current result fingerprint and v1 layout
+  described in `references/dashboard.md`. Cards may lag one refresh interval
+  behind the newest record; the page fingerprint ignores `recorded_at` so a
+  repeated clean verify does not stale it.
 - **`history`** names the last verify run and its `max_age_hours`. Set it a day
   above the routine interval: a weekly check that stops firing should surface
   before the second week.
@@ -72,7 +81,9 @@ Ships with the skill, so every host reads the same standard.
   "header_note": "Read this file alongside `_my_agent_notes.md`.",
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",
-  "chat_db_path": ""
+  "chat_db_path": "",
+  "dashboard_timezone": "Europe/Istanbul",
+  "dashboard_runs": 12
 }
 ```
 
@@ -109,6 +120,10 @@ Ships with the skill, so every host reads the same standard.
   `<OpenBot config folder>/openbot.db`, where the OpenBot config folder honours
   `OPENBOT_CONFIG_DIR`, then `$XDG_CONFIG_HOME/OpenBot`, then
   `~/.config/OpenBot`.
+- **`dashboard_timezone`** is the IANA timezone used by the dashboard card
+  captions, chart labels and page summary; default `Europe/Istanbul`.
+- **`dashboard_runs`** is how many recent runs feed the runs card, the drift
+  trend and the page's recent-runs table; default `12`, allowed range 1 to 60.
 
 ## Fleet layout standard
 
@@ -120,7 +135,8 @@ from the config or probes the machine, never from hard-coded text in a procedure
 | agent workspaces | `paths.agents_root`, folders starting with `agent_prefix` | `path.agents_root`, `info.agents`, `UNEXPECTED` strays |
 | shared folder | `paths.shared_root` | `path.shared_root`, `disk.shared_root` |
 | skills per workspace | `<workspace>/.agents/skills` and `<workspace>/.claude/skills` | `info.skills` |
-| OpenBot config folder | `OPENBOT_CONFIG_DIR`, `$XDG_CONFIG_HOME/OpenBot`, `~/.config/OpenBot` | dashboard checks, `openbot.chat_store` |
+| OpenBot config folder | `OPENBOT_CONFIG_DIR`, `$XDG_CONFIG_HOME/OpenBot`, `~/.config/OpenBot` | dashboard checks, `dashboard.content`, `openbot.chat_store` |
+| dashboard template | `references/dashboard.md`, rendered by `scripts/dashboard.py` | `dashboard.content`; gate `scripts/dashboard_gate.py` |
 | standing directives | `directives_path` | `directives.workspaces` |
 | host verify history | `$XDG_STATE_HOME/openbot-skills/host-manager/history.jsonl` (or `OPENBOT_SKILLS_STATE`) | `history.verify` |
 | routine gate fingerprints | the same state folder | routine gate scripts |

@@ -60,6 +60,28 @@ Two declared checks deserve a word:
   `projection_agents`, `projection_threads` and `projection_thread_messages`
   exist. A missing store or table is `owner` lane drift; the path comes from
   `chat_db_path`, else `<OpenBot config folder>/openbot.db`.
+- **`dashboard.content`** checks the two cards and the report page against the
+  generator template in `references/dashboard.md`. It is separate from the
+  exact-title checks above: a card must have the right body and a refresh
+  command for `dashboard.py <mode>`, and the page must carry the v1 layout and
+  the result fingerprint of the last verify record. A card may still show the
+  previous result while the newest record is younger than its refresh interval
+  plus one minute. The check only reads OpenBot's store; it never rewrites a
+  card or page.
+
+The dashboard surfaces have their own generator:
+
+```bash
+python3 scripts/dashboard.py all      # title, drift, runs and page as JSON
+python3 scripts/dashboard.py page     # markdown for dashboard_page write
+```
+
+`scripts/dashboard_gate.py` runs before the page-refresh routine, compares the
+page marker with the last result fingerprint, and prints `{"wakeAgent": false}`
+while the page is current. It stores the last checked fingerprint in
+`dashboard-gate.json` in the skill state folder. The routine procedure is
+`references/routines/dashboard-refresh.md`; cards refresh through OpenBot's
+`refresh` plan without a routine model turn.
 
 The host is not touched, not even a `.pyc`. The answer is appended to one
 history file, so the last run can be read later without probing again:
@@ -182,3 +204,4 @@ nothing is written, because a record nobody can check is not a record.
 | directives split or broken | not touched | drift under `owner`, names the workspace | left alone | not exported |
 | directives older or missing block | not touched | drift under `host`, fix `hm apply` | block carried or inserted | not exported |
 | chat store missing | not touched | drift under `owner`, names the path | left alone | not exported |
+| dashboard template or page stale | not touched | `dashboard.content` drift, lists the problem | left alone | not exported |

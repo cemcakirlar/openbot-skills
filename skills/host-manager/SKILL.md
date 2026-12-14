@@ -11,8 +11,7 @@ a hosts repository, one file, when someone asks for it.
 
 ## When to use
 
-- A host is new and has to become ready for a fleet of agents; a working host
-  has to enter the fleet's record.
+- A host is new and has to become fleet-ready; a working host has to enter the fleet's record.
 - A machine drifted (a folder, tool, clone, directives file or OpenBot chat
   store), a requirement changed, or someone asks what this machine has.
 
@@ -46,54 +45,54 @@ bin/hm register   # export this host into the hosts repository, one file
 
 ## Setup
 
-Run `python3 scripts/setup.py` once; it probes the two folders and the local
-OpenBot chat store, and writes `~/.config/openbot-skills/host-manager.json`
-(`%APPDATA%` on Windows), overridable with `OPENBOT_SKILLS_CONFIG`. Every command
-stops with exit 2 and the setup command when that file is missing. `--set
-key=<path>` answers a probe, `--scaffold` writes an empty directives skeleton
-from `references/directives-schema.md`, and `hm register` remembers three
-bootstrap keys. `config.example.json` shows every key, `references/state.md`
-what belongs, `references/verbs.md` every command and `references/proof.md` the
-runs. Exit codes: 0 success, 1 error or bad usage, 2 setup required, 3 drift.
+Run `python3 scripts/setup.py` once; it probes the two folders and local OpenBot
+chat store and writes `~/.config/openbot-skills/host-manager.json` (`%APPDATA%`
+on Windows), overridable with `OPENBOT_SKILLS_CONFIG`. Every command exits 2 with
+the setup command when it is missing. `--set key=<value>` sets a probe or
+dashboard key, `--scaffold` writes the directives skeleton from
+`references/directives-schema.md`, and `hm register` remembers bootstrap keys.
+`config.example.json` lists keys; `references/state.md`, `verbs.md`,
+`dashboard.md` and `proof.md` hold the rest. Exit codes: 0 success, 1 error or
+bad usage, 2 setup required, 3 drift.
 
 ## Independence
 
-This skill stands alone: no import, no read, no call into another skill's folder
-or config; a helper it needs, it copies, and only words are shared. `register`
-writes this host's own file into a hosts repository and reads only that clone's
-schema, never another host's file. Every other command answers from the machine
-and this skill's config alone. A feature that moves here is a copy, then a delete.
+This skill stands alone: no import, read or call into another skill's folder or
+config; a helper it needs, it copies. `register` writes this host's own file
+into a hosts repository and reads only that clone's schema, never another host's
+file. Every other command answers from the machine and this config alone.
 
 ## Standing directives
 
-The owner's rules for every teammate live in one file at `directives_path`
+The owner's rules live in one file at `directives_path`
 (`~/.config/openbot-skills/directives.md` by default), never in this repository.
-`hm verify` compares each workspace `AGENTS.md` block with that file: `in-sync`
-is clean; one identical older block, or a fresh workspace with a clear role
-section, is `host` lane and `hm apply` carries the block; a split fleet or a
-broken boundary is `owner` lane and no command rewrites it. The format is in
-`references/directives-schema.md`; the config keys are in `references/state.md`.
+`hm verify` compares each workspace `AGENTS.md` block: `in-sync` is clean; one
+older block or a fresh workspace with a clear role section is `host` lane and
+`hm apply` carries the block; a split or broken boundary is `owner` lane and no
+command rewrites it. Format in `references/directives-schema.md`.
 
 ## Routines
 
-Definitions ship in `references/routines/` (`directives-sync`, `verify`).
-`scripts/routine_spec.py` renders their tool arguments, writes a workspace check
-launcher, and checks a saved `list_routines` answer against the specs. The
-launchers run `scripts/directives_gate.py` and `scripts/verify_gate.py`, which
-print the `wakeAgent` decision so an unchanged host costs no model turn. Run
+Definitions ship in `references/routines/` (`directives-sync`, `verify`,
+`dashboard-refresh`). `scripts/routine_spec.py` renders their tool arguments,
+writes a workspace check launcher, and checks a saved `list_routines` answer
+against the specs. The launchers run `scripts/directives_gate.py`,
+`scripts/verify_gate.py` and `scripts/dashboard_gate.py`, which print the
+`wakeAgent` decision so an unchanged host costs no model turn. Run
 `scripts/routine_spec.py --plan`, `--gate <slug> <workspace>`, `--check-all
 <live.json>` or `--selftest`.
 
 ## What is declared
 
-Tools, folders, free disk, the two counters, the standing directives, the local
-OpenBot chat store and its expected tables, the dashboard surfaces, and verify
-freshness: all data in `state/declared.json`, so adding a requirement changes no
-code. A card or page counts as a host fact, so `verify` names the missing one and
-its exact title. A folder OpenBot creates under the agents root is declared with
-its reason. `references/state.md` holds the layout standard: the configured
-prefix (`agent-` by default), skills under `.agents/skills` and `.claude/skills`,
-and OpenBot's own store under its config folder.
+Tools, folders, free disk, counters, standing directives, local OpenBot chat
+store and its tables, dashboard surfaces, and verify freshness: all data in
+`state/declared.json`. Cards and report page are rendered from verify history by
+`scripts/dashboard.py` with the template in `references/dashboard.md`; `verify`
+names a missing surface by exact title and reports template and page freshness
+as `dashboard.content`. A folder OpenBot creates under the agents root is
+declared with its reason. `references/state.md` holds the layout standard:
+configured prefix (`agent-`), skills under `.agents/skills` and `.claude/skills`,
+and OpenBot's store under its config folder.
 
 ## Failure paths and done
 
@@ -106,5 +105,4 @@ rest. What must be true before saying done:
   boundary stays `owner` lane and `apply` writes nothing there.
 - `bin/hm register` writes one file, repeats `already registered, no change`, and
   `--dry-run` writes nothing.
-- `python3 scripts/gate.py` prints `SHAPE OK`, `scripts/selftest.py` passes and
-  `scripts/routine_spec.py --selftest` reads both shapes.
+- `python3 scripts/gate.py` prints `SHAPE OK`, `scripts/selftest.py` passes and `scripts/routine_spec.py --selftest` reads both shapes.

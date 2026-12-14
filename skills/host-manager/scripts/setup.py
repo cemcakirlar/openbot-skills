@@ -9,6 +9,8 @@ and writes nothing inside the skill folder: the config belongs at
     python3 scripts/setup.py
     python3 scripts/setup.py --set shared_root=~/OpenBot/Shared
     python3 scripts/setup.py --set chat_db_path=~/OpenBot/openbot.db
+    python3 scripts/setup.py --set dashboard_timezone=Europe/Warsaw
+    python3 scripts/setup.py --set dashboard_runs=12
     python3 scripts/setup.py --scaffold
     python3 scripts/setup.py --json
 
@@ -25,6 +27,7 @@ import os
 import pathlib
 import sqlite3
 import sys
+from zoneinfo import ZoneInfo
 
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL_DIR = HERE.parent
@@ -34,7 +37,7 @@ sys.path.insert(0, str(HERE))
 import config  # noqa: E402
 
 FOLDERS = {"agents_root": "Agents", "shared_root": "Shared"}
-SETTABLE = ("chat_db_path", "directives_path")
+SETTABLE = ("chat_db_path", "directives_path", "dashboard_timezone", "dashboard_runs")
 CHAT_TABLES = ("projection_agents", "projection_threads", "projection_thread_messages")
 
 
@@ -183,10 +186,30 @@ def main(argv):
             found[key] = os.path.expanduser(value)
             ambiguous.pop(key, None)
         elif key in SETTABLE:
-            explicit[key] = os.path.expanduser(value)
+            if key == "dashboard_timezone":
+                explicit[key] = value.strip()
+            elif key == "dashboard_runs":
+                try:
+                    runs = int(value)
+                except ValueError:
+                    runs = 0
+                if runs < 1 or runs > 60:
+                    print("error: dashboard_runs must be a number from 1 to 60")
+                    return 1
+                explicit[key] = runs
+            else:
+                explicit[key] = os.path.expanduser(value)
         else:
             print(f"error: --set expects one of {sorted(list(FOLDERS) + list(SETTABLE))}, "
                   f"got {key!r}")
+            return 1
+
+    if "dashboard_timezone" in explicit:
+        try:
+            ZoneInfo(explicit["dashboard_timezone"])
+        except Exception as exc:
+            print(f"error: unknown dashboard_timezone "
+                  f"{explicit['dashboard_timezone']!r}: {exc}")
             return 1
 
     if ambiguous:
