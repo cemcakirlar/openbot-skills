@@ -8,7 +8,7 @@ without parsing prose.
 | `hm update` | the configured clones only | every clone fetched | a clone is missing or its fetch failed |
 | `hm verify` | one history record, nothing on the host | nothing differs | at least one line under `DRIFT` |
 | `hm apply` | folders, clones, the config | nothing differs after the run | a line still differs |
-| `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, or the push failed |
+| `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, the push failed, or bad usage (exit 1); no config yet exits 2 after `hm apply` |
 
 ## `hm update`
 
@@ -146,7 +146,7 @@ nothing is written, because a record nobody can check is not a record.
 
 | Situation | `update` | `verify` | `apply` | `register` |
 |---|---|---|---|---|
-| no config | one line, exit 0 | a drift line naming the file, exit 1 | writes it from the probe | stops and names `hm apply` |
+| no config | one line, exit 0 | a drift line naming the file, exit 1 | writes it from the probe | exits 2 and names `hm apply` |
 | a tool missing | reported when its clone needs it | under `owner` with the fix | left alone | not touched |
 | a clone unfetchable | exit 1, names the clone | that repo line is drift | left alone | not touched |
 | an unknown config key | ignored | under `UNEXPECTED` | ignored | not exported |

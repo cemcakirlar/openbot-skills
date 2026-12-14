@@ -90,7 +90,7 @@ def read_state(path):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("--force", action="store_true",
                     help="wake now and replace the stored state")
     ap.add_argument("--max-age", type=int, default=DEFAULT_MAX_AGE,

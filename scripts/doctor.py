@@ -30,6 +30,8 @@ MAX_FILES = 200
 MAX_BYTES = 10 * 1024 * 1024
 MAX_SETUP_SECONDS = 20
 MAX_PER_FILE = 6
+MAX_DESCRIPTION = 500
+ALLOWED_META = {"name", "description", "example-prompt"}
 TEXT_SUFFIXES = {".md", ".py", ".json", ".yml", ".yaml", ".sh", ".txt", ".toml"}
 SKIP_NAMES = {"LICENSE", "LICENSE.txt"}
 
@@ -245,7 +247,7 @@ def host_allowances(report, skill):
 
 
 def check_config_location(report, skill):
-    """A config folder that only knows `~/.config` breaks on Windows."""
+    """Every skill stores its config in the same host-standard location."""
     config = skill / "scripts" / "config.py"
     if not config.is_file():
         return
@@ -253,6 +255,9 @@ def check_config_location(report, skill):
     if "APPDATA" not in text or "XDG_CONFIG_HOME" not in text:
         report.fail(skill.name, "scripts/config.py must resolve its folder as %APPDATA% "
                                 "on Windows, then $XDG_CONFIG_HOME, then ~/.config")
+    if "openbot-skills" not in text or f'SLUG = "{skill.name}"' not in text:
+        report.fail(skill.name, "scripts/config.py must store its file as "
+                                f"openbot-skills/{skill.name}.json (SLUG = \"{skill.name}\")")
 
 
 def check_syntax(report, skill):
@@ -371,6 +376,11 @@ def check_skill(report, skill, readme_text, run_setup=True):
         report.fail(name, "SKILL.md has no closed --- frontmatter block")
         return
 
+    unknown = sorted(set(meta) - ALLOWED_META)
+    if unknown:
+        report.fail(name, "frontmatter key(s) not supported by OpenBot: "
+                          + ", ".join(unknown))
+
     declared = meta.get("name", "")
     if not declared:
         report.fail(name, "frontmatter has no name")
@@ -380,8 +390,8 @@ def check_skill(report, skill, readme_text, run_setup=True):
     description = meta.get("description", "")
     if len(description) < 40:
         report.fail(name, "description is missing or shorter than 40 characters")
-    elif len(description) > 600:
-        report.fail(name, "description is longer than 600 characters")
+    elif len(description) > MAX_DESCRIPTION:
+        report.fail(name, f"description is longer than {MAX_DESCRIPTION} characters")
 
     body = skill_md.read_text(encoding="utf-8")
     if not body.split("---", 2)[-1].strip():

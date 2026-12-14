@@ -17,6 +17,12 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Removed
 
+- `agent-chat-healthcheck` is no longer a separate skill. Its transcript
+  healthcheck procedure, read-only collector and chat-store setup now live in
+  `agent-manager`, and its configuration moved into the standard single
+  `agent-manager` config file. The old `transcript-healthcheck` routine name is
+  replaced by `agent-manager-transcript-healthcheck`, matching the rule that a
+  routine name starts with its owning skill.
 - `host-manager` no longer reads a tracked hosts repository. `hm provision`,
   `hm hosts-check`, the `hosts/<name>/host.json` source and the
   `~/.config/openbot-skills/host-manager.host` pointer are gone, so the skill
@@ -26,6 +32,12 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `agent-manager` now owns the transcript healthcheck: `references/transcript-healthcheck.md`,
+  `scripts/fleet_window.py`, the `transcript_gate.py` check and the
+  `agent-manager-transcript-healthcheck` weekday routine spec. Setup probes
+  the local `openbot.db` and asks `--db <path>` only when no store works. New
+  config keys: `chat_db_path`, `chat_agents_table`, `chat_threads_table`,
+  `chat_messages_table`.
 - `openbot-host-on-dokploy` now removes hosts too: `logout` signs the host out
   of the OpenBot account and verifies `Account: signed out`, while `delete`
   removes the compose app from Dokploy and can sign out first (`--logout`) and
@@ -65,6 +77,24 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- Both Dokploy skills read `DOKPLOY_API_KEY` from the OpenBot vault through
+  `openbot.list_api_keys`, call `openbot.request_api_key` when it is missing so
+  the owner enters it in the secure form, and save a pasted key immediately with
+  `openbot.save_api_key`; no key is requested or repeated in chat. Each skill
+  keeps its own config file in the shared `openbot-skills/<slug>.json` standard.
+- Exit codes share one convention across skills: `0` success, `1` general error
+  or bad usage, `2` setup required (missing or incomplete config, missing vault
+  key, or an `ASK:` answer needed), and `3` and above only for a script's own
+  documented result. `fleet_window.py` now uses `1` for bad arguments and `2`
+  for a missing or unconfigured chat store; missing config in `agent-manager`
+  scripts returns `2`, and `hm register` without a config returns `2`.
+- `openbot-host-on-dokploy` documents logout accurately: `openbot logout` signs
+  the host out and does not delete the account's server record; the owner removes
+  that entry in the app with **Remove server**.
+- The gate enforces OpenBot-compatible frontmatter: only `name`, `description`
+  and optional `example-prompt` are allowed, and descriptions follow OpenBot's
+  500-character limit. `skill-deprecation-handoff` states the same rule and
+  explains that the deprecation marker belongs in the body.
 - `hm verify` no longer says it writes nothing. It writes nothing on the host and
   records its own answer outside the skill folder, so the promise a new revision
   would otherwise erase is now "the host is not touched".

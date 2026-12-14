@@ -36,16 +36,18 @@ tie there is a wrong pick, not a coin toss.
 
 | Script | Proves | Exit codes |
 | --- | --- | --- |
-| `setup.py` | the host value was probed or asked, and the config sits outside the skill | 0, 2 answer needed, 1 error |
-| `apply_directives.py` | the block is current, the role stub exists, no character sheet survived | 0, 1, 3 sheet, 4 no directives, 5 stale |
-| `refresh_directives.py` | every workspace carries the same block bytes | 0, 1 drift, 4 no directives |
-| `notes.py check` | the note shape, plus no line shared with `AGENTS.md` or another agent | 0, 1 |
-| `notes.py promote` | the rule was written first, so the habit can leave the note | 0, 3 blocked |
-| `audit.py` | one table for the fleet, and one block hash across it | 0, 3 drift with `--check` |
+| `setup.py` | the host values were probed or asked, and the config sits outside the skill | 0, 2 answer needed, 1 error or bad usage |
+| `apply_directives.py` | the block is current, the role stub exists, no character sheet survived | 0, 2 missing config, 1 error, 3 sheet, 4 no directives, 5 stale |
+| `refresh_directives.py` | every workspace carries the same block bytes | 0, 2 missing config, 1 drift, 4 no directives |
+| `notes.py check` | the note shape, plus no line shared with `AGENTS.md` or another agent | 0, 2 missing config, 1 |
+| `notes.py promote` | the rule was written first, so the habit can leave the note | 0, 2 missing config, 3 blocked |
+| `audit.py` | one table for the fleet, and one block hash across it | 0, 2 missing config, 1 error, 3 drift with `--check` |
+| `fleet_window.py` | one read-only, time-boxed transcript window across every local agent | 0, 1 bad argument, 2 store missing or not configured, 3 no messages |
 | `notes_gate.py` | whether a notes pass has a file to read this week | 0 (decision only) |
 | `fleet_audit_gate.py` | the same, plus installed skill names and a 14-day age limit | 0 (decision only) |
 | `directives_gate.py` | which shape the fleet is in: `in-sync`, `all-follow-older`, `split`, `missing-block` | 0 (decision only) |
-| `routine_spec.py --check-all` | every spec against one saved live answer, and a live `agent-manager-*` routine with no spec | 0, 3 drift or missing |
+| `transcript_gate.py` | whether the chat store has changed since the last transcript pass | 0 (decision only) |
+| `routine_spec.py --check-all` | every spec against one saved live answer, and a live `agent-manager-*` routine with no spec | 0, 2 missing config, 3 drift or missing |
 
 The gates exist because a standing routine is only cheap when it can decide, with
 no model turn, that there is nothing to read. `--status` on the directives gate is
@@ -53,6 +55,10 @@ the same information without the wake line, so a run can quote the verdict inste
 of guessing it from `refresh_directives.py --check` output.
 `gates_selftest.py` proves every branch on a temporary two-workspace fleet, so a
 gate that only worked on one machine fails before it is published.
+
+Shared exit code convention for these scripts: `0` success, `1` error or drift,
+`2` setup required (missing config, answer needed, or chat store not
+configured), `3` and above only where the table above documents a result.
 
 ## Verification habits
 

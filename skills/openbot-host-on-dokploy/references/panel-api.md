@@ -82,7 +82,9 @@ reads `compose.one` back until it answers 404 and checks
 
 Signing out first uses the same schedule mechanism to run `openbot logout`
 inside the running container. `openbot status` must report `Account: signed out`
-afterwards; an already signed-out host is left untouched.
+afterwards; an already signed-out host is left untouched. Logout only closes the
+host's session: it does not remove the account's server record. The owner
+removes that record in the app with **Remove server** under Server settings.
 
 ## Failure paths
 

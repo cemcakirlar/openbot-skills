@@ -7,9 +7,9 @@ workspace always produce the same bytes, so a second run changes nothing.
 
     python3 scripts/apply_directives.py <workspace> [Name] [--check]
 
-Exit codes: 0 applied or already current, 1 error, 3 a character sheet is
-present, 4 the directives file is missing, 5 out of date (with --check, writes
-nothing).
+Exit codes: 0 applied or already current, 1 error or bad usage, 2 missing config
+(run scripts/setup.py), 3 a character sheet is present, 4 the directives file is
+missing, 5 out of date (with --check, writes nothing).
 """
 
 import argparse
@@ -53,7 +53,7 @@ def ensure_notes(workspace, name, cfg):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("workspace")
     ap.add_argument("name", nargs="?")
     ap.add_argument("--check", action="store_true",
@@ -62,7 +62,7 @@ def main(argv):
 
     cfg = config.require()
     if cfg is None:
-        return 1
+        return 2
 
     block, block_path = fleet.block_text(cfg)
     if block is None:

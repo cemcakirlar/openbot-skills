@@ -9,7 +9,7 @@ folder: the config belongs at ~/.config/openbot-skills/host-manager.json.
     python3 scripts/setup.py --set shared_root=~/OpenBot/Shared
     python3 scripts/setup.py --json
 
-Exit 0 configured, exit 2 one answer needed, exit 1 error.
+Exit 0 configured, exit 2 one answer needed, exit 1 error or bad usage.
 """
 
 import argparse
@@ -55,8 +55,16 @@ def probe():
     return found, ambiguous
 
 
+class Parser(argparse.ArgumentParser):
+    """Bad usage is a general error (exit 1); exit 2 means an answer is needed."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def main(argv):
-    parser = argparse.ArgumentParser()
+    parser = Parser()
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)

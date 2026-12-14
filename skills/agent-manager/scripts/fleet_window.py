@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Read a time window of every local agent's chats, read-only.
 
-The healthcheck must not ask each agent for a report. That request lands in the
-agent's main chat, so the request, the result block and the agent's closing line
-all show up in the person's chat. This script reads the same chats from the
-local store instead: no agent turn runs and no chat is touched.
+The transcript healthcheck must not ask each agent for a report. That request
+lands in the agent's main chat, so the request, the result block and the agent's
+closing line all show up in the person's chat. This script reads the same chats
+from the local store instead: no agent turn runs and no chat is touched.
 
     fleet_window.py --since 2026-12-09T04:44 [--until 2026-12-10T04:44]
                     [--agent <id>] [--chars 400] [--format text|json] [--db PATH]
@@ -17,9 +17,9 @@ whose thread row is gone is reported as unattributable instead of being counted
 as silence. The agents table has no creation time, so an agent created after the
 window reads as silent for it.
 
-Exit codes: 0 ok; 2 a bad argument, an unknown `--agent` id, or a store missing
-or not configured; 3 no messages at all in the window (the silent line still
-prints).
+Exit codes: 0 ok; 1 a bad argument or an unknown `--agent` id; 2 the chat store
+is missing or not configured (run setup); 3 no messages at all in the window
+(the silent line still prints).
 """
 
 import argparse
@@ -36,7 +36,8 @@ import config  # noqa: E402
 
 def connect(path):
     if not os.path.exists(path):
-        print(f"store not found: {path}", file=sys.stderr)
+        print(f"chat store not found: {path}; run python3 scripts/setup.py --db <path> once",
+              file=sys.stderr)
         sys.exit(2)
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
     db.row_factory = sqlite3.Row
@@ -46,7 +47,7 @@ def connect(path):
 def iso_time(value):
     """An ISO time, normalised so the string compare in SQL stays right.
 
-    A typo becomes an argparse error (exit 2) instead of an empty window that
+    A typo becomes an argument error (exit 1) instead of an empty window that
     reads as "nobody wrote".
     """
     text = value.strip()
@@ -87,8 +88,8 @@ def messages(db, cfg, since, until):
     sql = f"""
     select t.agent_id, t.thread_id, t.title, m.author, m.item_type,
            m.created_at, m.message_json
-    from {cfg['messages_table']} m
-    join {cfg['threads_table']} t on t.thread_id = m.thread_id
+    from {cfg['chat_messages_table']} m
+    join {cfg['chat_threads_table']} t on t.thread_id = m.thread_id
     where m.created_at >= ? and m.created_at <= ?
     order by m.created_at
     """
@@ -103,8 +104,8 @@ def messages(db, cfg, since, until):
 def orphans(db, cfg, since, until):
     """Messages in the window whose thread row is gone: readable, unattributable."""
     sql = f"""
-    select count(*) from {cfg['messages_table']} m
-    left join {cfg['threads_table']} t on t.thread_id = m.thread_id
+    select count(*) from {cfg['chat_messages_table']} m
+    left join {cfg['chat_threads_table']} t on t.thread_id = m.thread_id
     where t.thread_id is null and m.created_at >= ? and m.created_at <= ?
     """
     return db.execute(sql, (since, until)).fetchone()[0]
@@ -187,7 +188,7 @@ def render_text(data, since, until, orphaned=0):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("--since", required=True, type=iso_time,
                     help="ISO time, UTC, e.g. 2026-12-09T04:44")
     ap.add_argument("--until", default=None, type=iso_time,
@@ -209,13 +210,16 @@ def main(argv=None):
         print(f"not configured ({exc}); run scripts/setup.py once")
         sys.exit(2)
     if args.db:
-        cfg["db_path"] = os.path.expanduser(args.db)
+        cfg["chat_db_path"] = os.path.expanduser(args.db)
+    if not cfg.get("chat_db_path"):
+        print("chat store not configured; run python3 scripts/setup.py --db <path> once")
+        sys.exit(2)
 
-    db = connect(cfg["db_path"])
-    names = dict(agents(db, cfg["agents_table"]))
+    db = connect(cfg["chat_db_path"])
+    names = dict(agents(db, cfg["chat_agents_table"]))
     if args.agent and args.agent not in names:
         print(f"unknown agent id: {args.agent}", file=sys.stderr)
-        return 2
+        return 1
 
     until = args.until or now_text()
     data = collect(db, cfg, names, args.since, until, args.agent, args.chars)

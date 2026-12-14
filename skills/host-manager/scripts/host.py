@@ -6,7 +6,8 @@
     hm apply      close the diff; a second run changes nothing
     hm register   write this host into a hosts repository clone, one file
 
-Exit codes: 0 the host matches, 1 drift or a failed action, 2 bad usage.
+Exit codes: 0 the host matches, 1 drift, a failed action or bad usage, 2 setup
+required (for example `register` before `hm apply` wrote the config).
 
 Nothing here reads another skill's folder or config, and no other skill reads
 this one's. A fact detected twice is acceptable; a shared module is not.
@@ -34,8 +35,16 @@ COMMANDS = {
 }
 
 
+class Parser(argparse.ArgumentParser):
+    """Bad usage is a general error (exit 1); exit 2 means setup is required."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def main(argv):
-    parser = argparse.ArgumentParser(prog="hm", description="host-manager")
+    parser = Parser(prog="hm", description="host-manager")
     parser.add_argument("command", choices=sorted(COMMANDS) + ["help"], nargs="?")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--dry-run", action="store_true", help="plan, change nothing")

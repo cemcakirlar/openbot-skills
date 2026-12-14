@@ -2,15 +2,16 @@
 """Store the panel address of one Dokploy instance.
 
 The panel address cannot be probed from this machine, so it is the one value
-this skill asks for. Nothing else is stored: the API key is read from
-DOKPLOY_API_KEY inside the call that needs it. DOKPLOY_URL overrides the stored
-value at read time and is never written to the config file.
+this skill asks for. Nothing else is stored: the API key lives in the OpenBot
+vault as DOKPLOY_API_KEY and is passed in the environment of the command that
+needs it. DOKPLOY_URL overrides the stored value at read time and is never
+written to the config file.
 
     python3 scripts/setup.py                      # read back, or ask
     python3 scripts/setup.py --url https://panel  # write a known address
     python3 scripts/setup.py --json               # machine-readable result
 
-Exit 0 configured, 2 needs one answer from the owner, 1 error.
+Exit 0 configured, 2 needs one answer from the owner, 1 error or bad usage.
 """
 
 import argparse
@@ -40,8 +41,16 @@ def emit(args, result, line):
     print(json.dumps(result) if args.json else line)
 
 
+class Parser(argparse.ArgumentParser):
+    """Bad usage is a general error (exit 1); exit 2 means an answer is needed."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = Parser()
     ap.add_argument("--url", help="panel address, for example https://panel.example.com")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--force", action="store_true", help="overwrite an existing config")

@@ -6,6 +6,7 @@ proxies refuse Python's default one.
 """
 import json
 import os
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,11 +25,16 @@ class ApiError(RuntimeError):
 class Api:
     def __init__(self, key=None, panel=None):
         if not panel:
-            raise SystemExit("panel_url is missing; run python3 scripts/setup.py")
+            print("error: panel_url is missing; run python3 scripts/setup.py",
+                  file=sys.stderr)
+            raise SystemExit(2)
         self.panel = str(panel).rstrip("/")
         self.key = key or os.environ.get("DOKPLOY_API_KEY", "").strip()
         if not self.key:
-            raise SystemExit("DOKPLOY_API_KEY is empty; take a key from the panel")
+            print("error: DOKPLOY_API_KEY is empty; save it in the OpenBot vault "
+                  "with openbot.request_api_key and pass the key file path in the "
+                  "environment of this command", file=sys.stderr)
+            raise SystemExit(2)
 
     def _open(self, endpoint, data=None, params=None):
         url = f"{self.panel}/api/{endpoint}"

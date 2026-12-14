@@ -8,8 +8,7 @@ has to know is asked once by the skill's own setup step and stored on that host.
 
 | Skill | What it does | Setup |
 | --- | --- | --- |
-| [agent-chat-healthcheck](skills/agent-chat-healthcheck/SKILL.md) | Finds user friction in local agent chats and proposes skills, agents or routines from it | needs the local chat store |
-| [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, then audits, updates, promotes notes, keeps its own routines installed and retires | needs the agents folder and a local directives file |
+| [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, audits, updates, promotes notes, reviews recent agent chats for friction, keeps its own routines installed and retires | needs the agents folder, local chat store and a local directives file |
 | [cloudflare-worker-site-releases](skills/cloudflare-worker-site-releases/SKILL.md) | Ships a Worker-hosted site with version, changelog and tag in agreement, verifies it live, rolls it back | needs a Cloudflare account; the token comes from the environment |
 | [dokploy-resource-setup](skills/dokploy-resource-setup/SKILL.md) | Creates a remote Postgres and the app beside it on a Dokploy panel, over the safest connection path | needs the panel address |
 | [host-manager](skills/host-manager/SKILL.md) | Takes a bare machine to a fleet-ready host and keeps it there: update the declared state, verify the machine against it, apply the diff, then register the host into a hosts repository as one file. Use on a new host, after a machine drifts, or when a working host has to enter the fleet's record. | needs one host value |
@@ -52,8 +51,17 @@ everywhere:
 4. Setup writes the config outside the skill folder, so an update never wipes it.
 5. A value is never guessed. If setup cannot find it, the skill stops and says so.
 
-Config location: `~/.config/openbot-skills/<slug>.json`, override with the
-`OPENBOT_SKILLS_CONFIG` environment variable.
+Config location is one standard for every skill:
+`<config root>/openbot-skills/<slug>.json`, where the config root is `%APPDATA%`
+on Windows, then `$XDG_CONFIG_HOME`, then `~/.config` (for example
+`~/.config/openbot-skills/dokploy-resource-setup.json`). Override the full path
+with the `OPENBOT_SKILLS_CONFIG` environment variable.
+
+Scripts share one exit-code convention: `0` success; `1` general error or bad
+usage; `2` setup required (missing or incomplete config, missing vault
+credential, or an `ASK:` answer needed) with the setup command printed; `3` and
+above only for a script-specific non-error result documented in its docstring
+and `SKILL.md`. Routine gates exit `0` with their `wakeAgent` decision.
 
 ### Who writes a skill's own values
 
@@ -95,6 +103,10 @@ python3 scripts/doctor.py --fast   # skips that run, for a quick edit loop
 The gate fails on:
 
 - a frontmatter name that does not match its folder, or a folder that is not kebab-case
+- a frontmatter key other than `name`, `description` or optional `example-prompt`,
+  or a description over OpenBot's 500-character limit
+- a `scripts/config.py` that does not use the standard `openbot-skills/<slug>.json`
+  location with the `%APPDATA%`, `$XDG_CONFIG_HOME`, `~/.config` order and `OPENBOT_SKILLS_CONFIG`
 - a host path that is not relative, does not start with `~`, and does not arrive
   through an environment variable or a declared config key
 - a command that only one operating system has: `TZ=`, `chmod`, `bash x.sh`,
@@ -102,7 +114,7 @@ The gate fails on:
 - an allowance in `references/host-paths.md` whose key is not in `config.example.json`
 - a private network address, a secret, or a committed `.env`
 - a household rules file such as `directives.md`
-- a missing or oversized description, an empty body, too many files
+- a missing or oversized description (40 to 500 characters), an empty body, too many files
 - a script that does not compile
 - `setup.py` without `config.example.json`, a `Setup` section, an
   `OPENBOT_SKILLS_CONFIG` override, an `ASK:` line, or documented exit codes

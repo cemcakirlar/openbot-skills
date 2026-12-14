@@ -4,5 +4,9 @@
   "header_note": "Read this file alongside `_my_agent_notes.md`.",
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",
-  "notes_template": ""
+  "notes_template": "",
+  "chat_db_path": "~/.config/OpenBot/openbot.db",
+  "chat_agents_table": "projection_agents",
+  "chat_threads_table": "projection_threads",
+  "chat_messages_table": "projection_thread_messages"
 }

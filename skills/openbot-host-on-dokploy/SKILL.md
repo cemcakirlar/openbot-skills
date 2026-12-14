@@ -38,8 +38,12 @@ values it cannot know:
 Optional flags fill the rest when the defaults do not fit: `--environment`,
 `--provider`, `--service-name`, `--template-owner`, `--template-repository`,
 `--branch`, `--compose-path`, `--container-work-dir`. The panel API key is never
-stored in the config: pass `DOKPLOY_API_KEY` in the environment of the command
-that runs `hostctl.py`.
+stored in the config or in chat: it lives in the OpenBot vault as
+`DOKPLOY_API_KEY` and is passed only in the environment of the command that runs
+`hostctl.py`.
+
+Exit codes: 0 done, 1 error or bad usage, 2 setup or vault key needed (run
+`scripts/setup.py` or save `DOKPLOY_API_KEY` in the vault).
 
 ## Inputs
 
@@ -59,9 +63,14 @@ if the host is meant to be used, a model provider on the host afterwards.
 
 ## Before anything
 
-1. Read the panel key from the vault path given by `openbot.list_api_keys`
-   (`DOKPLOY_API_KEY`). Pass it in the environment of the command that needs it.
-   Never print it, never paste it into a file or a message.
+1. Call `openbot.list_api_keys` for `DOKPLOY_API_KEY`. When a saved key fits,
+   read it from the returned path and quote that path in the environment of the
+   single command that needs it. When it does not exist, call
+   `openbot.request_api_key` with name `DOKPLOY_API_KEY` and a short title such
+   as "Dokploy panel API key": the owner enters it in the secure form and
+   OpenBot saves it in the vault. If a key is pasted into chat, call
+   `openbot.save_api_key` at once and never repeat it. Never print the key,
+   copy it into a file, or ask for it in plain chat prose.
 2. The panel address comes from the config key `panel_url`, or `DOKPLOY_PANEL`
    in the environment when that is set. When the config is missing or
    incomplete, stop and run `python3 scripts/setup.py`.
@@ -148,8 +157,9 @@ one command, not a redeploy.
 ## Removing a host
 
 Removal has two separate steps. **Logout** signs the host out of the OpenBot
-account and drops it from the server list; the Dokploy app, its container and
-its data stay where they are:
+account; `openbot logout` does not delete the account's server record, so the
+owner removes the remaining entry in the app with **Remove server** under Server
+settings. The Dokploy app, its container and its data stay where they are:
 
 ```bash
 python3 scripts/hostctl.py logout --slug <slug>

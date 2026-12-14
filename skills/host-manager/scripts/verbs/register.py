@@ -5,7 +5,8 @@ One direction, one file. The machine exports what it declares into
 host that never registers stays invisible to this command. It never writes into
 the skill folder and never keeps a second copy of the answer.
 
-Exit 0 registered or already current, 1 refused or failed, 2 usage.
+Exit 0 registered or already current, 1 refused, failed or bad usage, 2 setup
+required (run bin/hm apply first to write the config).
 """
 
 import json
@@ -153,8 +154,10 @@ def run(opts):
     try:
         data = config.load()
     except config.ConfigMissing as exc:
-        return fail(f"  no config on this machine: {exc}\n"
-                    "  run bin/hm apply first: it writes the config this command exports")
+        print(f"{title}\n  no config on this machine: {exc}\n"
+              "  run bin/hm apply first: it writes the config this command exports")
+        print("\nexit 2")
+        return 2
 
     paths = config.resolve_paths(data)
     name, why = _name(opts, data)
