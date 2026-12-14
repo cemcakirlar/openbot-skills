@@ -40,6 +40,10 @@ def collect():
     declared = state.load()
     error = ""
     try:
+        tracked = config.pointer() is not None
+    except config.ConfigMissing:
+        tracked = True
+    try:
         data = config.load()
     except config.ConfigMissing as exc:
         error = str(exc)
@@ -48,11 +52,10 @@ def collect():
     paths = config.resolve_paths(data)
     lines = probe.run(declared, data, paths)
     if error:
-        lines.append(report.line(
-            "config", "missing",
-            f"no config at {config.config_path()}",
-            "host", "hm apply writes one from the probe",
-        ))
+        detail = error if tracked else f"no config at {config.config_path()}"
+        fix = ("fix the tracked host file, then run hm provision" if tracked
+               else "hm apply writes one from the probe")
+        lines.append(report.line("config", "missing", detail, "host", fix))
     unexpected = list(probe.stray_folders(paths, declared))
     for key in config.unknown_keys(data):
         unexpected.append(f"config key {key} is not known to this skill and was ignored")
