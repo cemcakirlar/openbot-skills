@@ -53,14 +53,10 @@ bin/hm register   # export this host into the hosts repository, one file
 One source: `~/.config/openbot-skills/host-manager.json` (`%APPDATA%` on
 Windows), overridable with `OPENBOT_SKILLS_CONFIG`. `hm apply` writes it on a
 first run from the probe and never overwrites an existing file; `hm register`
-remembers three bootstrap keys there (host slug, hosts clone, its remote), so a
-second run needs no flags. `config.example.json` shows every key,
-`references/state.md` says what belongs in it, `references/verbs.md` has one page
-per command, and `references/proof.md` carries the runs behind this page.
-
-Exit codes: 0 success, 1 drift, failed action or bad usage, 2 setup required
-(an `ASK:` answer from `scripts/setup.py`, or `hm register` before `hm apply`
-wrote the config).
+remembers three bootstrap keys there (host slug, hosts clone, its remote).
+`config.example.json` shows every key, `references/state.md` says what belongs,
+`references/verbs.md` covers every command and `references/proof.md` the runs.
+Exit codes: 0 success, 1 drift, failed action or bad usage, 2 setup required.
 
 ## Independence
 
