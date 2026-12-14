@@ -26,6 +26,7 @@ line says otherwise.
 | `compose.update` | POST | write the git fields again; create drops them |
 | `compose.one` | GET | read `composeStatus`, `appName` |
 | `compose.deploy` | POST | build and start |
+| `compose.delete` | POST | remove the app; `deleteVolumes` also drops its compose volumes |
 | `docker.getContainersByAppNameMatch` | GET | container id and state |
 | `docker.writeContainerFile` | POST | put a file in (docker cp, works stopped) |
 | `docker.readContainerFile` | GET | read a file back (docker exec, needs running) |
@@ -70,6 +71,19 @@ mismatch comes back as "Container not found".
 keeps its command in the panel database in plain text, which is why a claim is
 read from a file instead of appearing in the command.
 
+## Removing an app
+
+`compose.delete` takes `{"composeId": "<id>", "deleteVolumes": true}` or
+`false`. With `deleteVolumes: true` the panel runs compose down with `--volumes`,
+so containers and the compose volume are removed; with `false` the volume stays.
+The panel returns the deleted record and swallows cleanup errors, so the client
+reads `compose.one` back until it answers 404 and checks
+`docker.getContainersByAppNameMatch` is empty before reporting success.
+
+Signing out first uses the same schedule mechanism to run `openbot logout`
+inside the running container. `openbot status` must report `Account: signed out`
+afterwards; an already signed-out host is left untouched.
+
 ## Failure paths
 
 | Symptom | Cause | Fix |
@@ -86,8 +100,12 @@ read from a file instead of appearing in the command.
 Proven on 2026-12-14: `compose.create`, `compose.update`, `compose.one`,
 `compose.deploy`, `docker.getContainersByAppNameMatch`, `docker.writeContainerFile`,
 `docker.readContainerFile`, `docker.deleteContainerFile`, `schedule.create`,
-`schedule.runManually`, `schedule.delete`, and the display-name change through
-`openbot name` with a spaced, Turkish-lettered name.
+`schedule.runManually`, `schedule.delete`, `compose.delete` with
+`deleteVolumes: true`, and the display-name change through `openbot name` with a
+spaced, Turkish-lettered name. Removing five unregistered hosts through
+`compose.delete` left `compose.one` answering 404 and no containers behind, and
+`openbot logout` inside each container was followed by `openbot status` reporting
+`Account: signed out`.
 
 Proven end to end on a fresh host: `create` and deploy, one-time claim minted
 and spent with `openbot login --claim` (`login exit=0`), `openbot status`
