@@ -17,6 +17,10 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Removed
 
+- `local-skill-publishing` and `marketplace-skill-forking` are removed from the
+  catalog and from every installed agent copy. Publishing to OpenBot's library
+  is done directly, and a skill that needs editing is copied into the worker's
+  own repository rather than forked in place.
 - `shared-branch-pr-flow` is removed now that each worker keeps its own
   developer folder and clone. `CONTRIBUTING.md` keeps the short merge rule
   without pointing at a second skill to read.
