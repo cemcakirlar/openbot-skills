@@ -36,7 +36,8 @@ agent notes, machine configs) stay separate.
 `scripts/doctor.py`, standard library only, checking each skill folder:
 
 - folder name equals frontmatter `name`, kebab-case
-- description present, 40 to 600 characters
+- frontmatter carries only `name`, `description` and optional `example-prompt`
+- description present, 40 to 500 characters (OpenBot's limit)
 - path safety as an allowlist, never a list of machines: a path passes when it
   is relative, starts with `~`, or arrives through an environment variable or a
   declared config key. A blocklist of known hosts can never finish, because each
@@ -100,10 +101,10 @@ Every skill that needs a machine value ships `config.example.json` and
    the setup, and looks like a different bug.
 5. Ask at most three questions, and only for what cannot be probed.
 
-Store the config outside the skill folder, for example
-`~/.config/<namespace>/<slug>.json`, with an environment override. A config
-inside the folder is erased by the next update, which turns one broken install
-into a silent one.
+Store the config outside the skill folder in the shared standard:
+`<config root>/openbot-skills/<slug>.json` with the `OPENBOT_SKILLS_CONFIG`
+override described in step 6. A config inside the folder is erased by the next
+update, which turns one broken install into a silent one.
 
 ## 6. Scripts read the config every run
 
