@@ -41,7 +41,7 @@
 - **Maintain `_my_agent_notes.md`:** Read `_my_agent_notes.md` alongside `agents.md`. Keep it in clear English with concise bullet points, free of duplicates or credentials, and separate from user memory items.
 
 # Git Identity
-- **Per-agent signature:** commits inside this workspace are signed automatically. Anywhere else pass `-c user.name=... -c user.email=...`.
+- **Per-agent signature:** commit with your own identity; outside the workspace pass `-c user.name=... -c user.email=...`.
 - **Never global:** one Linux account signs for every agent, so a global `user.name` or `user.email` would mislabel everyone's commits. A new agent gets its signature from the owner's setup.
 
 # Rule Layering
