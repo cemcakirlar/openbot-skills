@@ -39,7 +39,14 @@ configured <empty dir>/openbot-config/config/host-manager.json
   agents root   <empty dir>/OpenBot/Agents
   shared root   <empty dir>/OpenBot/Shared
   chat store    not found; hm verify names the missing store
-  directives    not written yet at <empty dir>/openbot-config/directives.md (--scaffold writes an empty skeleton)
+  directives    not written yet at <empty dir>/openbot-config/directives.md
+ASK: standing directives are not written. Start with an empty scaffold or copy a sample (household)? Run `python3 scripts/setup.py --directives empty` or `python3 scripts/setup.py --directives sample:<name>`.
+exit 2
+
+$ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config python3 scripts/setup.py --directives empty
+configured <empty dir>/openbot-config/config/host-manager.json
+  ...
+  directives    created <empty dir>/openbot-config/directives.md (empty scaffold)
 next: bin/hm apply
 
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm verify
@@ -52,8 +59,8 @@ DRIFT
                            fix: hm apply creates the folder, or set it in the config
   path.shared_root         <empty dir>/OpenBot/Shared    -> host
                            fix: hm apply creates the folder, or set it in the config
-  directives.workspaces    no directives text at <empty dir>/openbot-config/directives.md  -> owner
-                           fix: run python3 scripts/setup.py --scaffold, write the owner's rules, then run hm apply
+  directives.workspaces    empty directives scaffold at <empty dir>/openbot-config/directives.md (no rules written)  -> owner
+                           fix: write the owner's rules or choose a sample with scripts/setup.py --directives sample:<name>, then run hm apply
   openbot.chat_store       no chat store at <empty dir>/.config/OpenBot/openbot.db  -> owner
                            fix: start OpenBot once so it creates openbot.db, or set chat_db_path in the host config with scripts/setup.py
   dashboard.card.drift     no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
@@ -98,9 +105,9 @@ exit 3
 declared version this host now carries. The second run closes nothing and still
 exits 3 on a bare fixture, because the directives file, the chat store, the
 dashboard cards and page, the dashboard content check and the first history
-record are owner work that no write verb can perform. On this machine, where
-those exist, the same second run prints `no change` and exits 0; section 5 is
-that run.
+record need an owner choice or an agent-side fix outside `hm apply`. On this
+machine, where those exist, the same second run prints `no change` and exits 0;
+section 5 is that run.
 
 ## 3. A declared item disappears
 
@@ -217,7 +224,7 @@ $ python3 scripts/gate.py
 SHAPE OK
 
 $ python3 scripts/selftest.py
-selftest: 57 case(s) ok, directives, OpenBot and dashboard checks
+selftest: 61 case(s) ok, directives, OpenBot and dashboard checks
 
 $ python3 scripts/routine_spec.py --selftest
 selftest: 8 case(s) ok, 3 spec(s), both shapes read

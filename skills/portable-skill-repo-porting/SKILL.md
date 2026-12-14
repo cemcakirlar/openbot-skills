@@ -141,14 +141,15 @@ is erased by the next update, which turns one broken install into a silent one.
 
 When a skill carries household rules, preferences or private conventions:
 
-- Publish the format only: section names, order, what each section carries, a
-  bullet budget.
-- `--scaffold` writes empty headings plus a comment per section and refuses to
-  overwrite an existing file.
-- The owner and the installing agent write the sentences together, into the
-  local file.
-- Publishing the sentences makes the repo a second source and exposes policy
-  that was never meant to leave the machine.
+- Publish the format: section names, order, what each section carries, a bullet
+  budget.
+- Setup offers an empty scaffold or named starting-point samples, asks the owner
+  which to use, and refuses to overwrite an existing file.
+- Optional samples are clearly marked starting points, never the active policy;
+  setup copies one only when the owner chooses it.
+- The owner and the installing agent own the active sentences on the host.
+  Publishing an active policy file makes the repo a second source and exposes
+  policy that was never meant to leave the machine.
 
 ## 9. Verify from a clean clone, never from the source folder
 

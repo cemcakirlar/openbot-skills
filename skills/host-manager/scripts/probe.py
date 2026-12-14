@@ -177,10 +177,13 @@ def directives_check(item, data, paths):
         return report.line(item["id"], "behind", result["detail"], "host",
                            "hm apply carries the owner's block into the workspaces")
     if shape == "no-source":
-        return report.line(
-            item["id"], "drift", result["detail"], lane,
-            "run python3 scripts/setup.py --scaffold, write the owner's rules, then run hm apply",
-        )
+        if pathlib.Path(result["path"]).is_file():
+            fix = ("write the owner's rules or choose a sample with "
+                   "scripts/setup.py --directives sample:<name>, then run hm apply")
+        else:
+            fix = ("choose empty or a sample with scripts/setup.py --directives empty "
+                   "or --directives sample:<name>, then run hm apply")
+        return report.line(item["id"], "drift", result["detail"], lane, fix)
     return report.line(item["id"], "drift", result["detail"], lane, item.get("fix", ""))
 
 

@@ -26,13 +26,13 @@
       "id": "tool.pnpm",
       "cmd": "pnpm",
       "lane": "owner",
-      "fix": "install pnpm with corepack enable"
+      "fix": "install pnpm with npm into a user prefix; Node 26 has no corepack"
     },
     {
       "id": "tool.gh",
       "cmd": "gh",
       "lane": "owner",
-      "fix": "install the GitHub CLI and run gh auth login"
+      "fix": "install gh without sudo into ~/.local/bin (references/owner-fixes.md), then check gh auth status"
     }
   ],
   "paths": [
@@ -80,7 +80,7 @@
     {
       "id": "directives.workspaces",
       "lane": "owner",
-      "fix": "fix the flagged AGENTS.md by hand, or run hm apply when the block can be propagated safely"
+      "fix": "write the owner's rules or choose a sample with scripts/setup.py --directives, then run hm apply"
     }
   ],
   "openbot": [

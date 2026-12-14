@@ -135,8 +135,12 @@ Closes every `host` line and leaves every `owner` line alone.
   which writes it from the probe. `apply` never writes the config itself.
 - When no `host` line is left, `state_version` is set to the declared version.
 
-`owner` lines are never closed here, because installing a system package or
-signing in to an account is a person's act. The line says what to run.
+`owner` lines are never closed here by `hm apply`, because installing a tool,
+choosing policy or signing in is not automatic application. The lane is not a
+stop sign: after `hm apply`, the agent tries every owner-lane fix that needs no
+`sudo`, no secret and no owner decision, following `references/owner-fixes.md`,
+then runs `hm verify` again. Only genuine blockers go to the owner, with the
+exact failing command and error.
 
 A second run finds nothing to change, prints `no change`, and exits with the same
 code `verify` would give (3 while an owner line remains, 0 when clean), so a
@@ -198,13 +202,13 @@ nothing is written, because a record nobody can check is not a record.
 | Situation | `update` | `verify` | `apply` | `register` |
 |---|---|---|---|---|
 | no config | setup command, exit 2 | setup command, exit 2 | setup command, exit 2 | setup command, exit 2 |
-| a tool missing | reported when its clone needs it | under `owner` with the fix | left alone | not touched |
+| a tool missing | reported when its clone needs it | under `owner` with the fix; agent tries the user-level install from `references/owner-fixes.md` and re-verifies | left alone | not touched |
 | a clone unfetchable | exit 1, names the clone | that repo line is drift | left alone | not touched |
 | an unknown config key | ignored | under `UNEXPECTED` | ignored | not exported |
 | no hosts repository | not touched | not touched | not touched | names the path and `--remote` |
 | no schema in the clone | not touched | not touched | not touched | names the missing file, writes nothing |
 | a push rejected | not applicable | not applicable | not applicable | one rebase retry, then exit 1 |
-| directives missing | not touched | drift under `owner` with the scaffold command | left alone | not exported |
+| directives missing or empty scaffold | not touched | drift under `owner` with the `--directives empty` or `--directives sample:<name>` command | left alone | not exported |
 | directives split or broken | not touched | drift under `owner`, names the workspace | left alone | not exported |
 | directives older or missing block | not touched | drift under `host`, fix `hm apply` | block carried or inserted | not exported |
 | chat store missing | not touched | drift under `owner`, names the path | left alone | not exported |
