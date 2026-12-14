@@ -30,6 +30,7 @@ import directives  # noqa: E402
 import directives_gate  # noqa: E402
 import journal  # noqa: E402
 import probe  # noqa: E402
+import setup as setup_script  # noqa: E402
 
 SOURCE = "# Test Directives\n\n- One rule every agent shares.\n"
 
@@ -81,6 +82,33 @@ def main():
         (workspace / "AGENTS.md").write_text(f"# Role Specifics: {name}\n", encoding="utf-8")
 
     item = {"id": "directives.workspaces", "lane": "owner", "fix": "fix by hand"}
+
+    sample_names = setup_script.samples()
+    expect("shipped directives sample is listed", "household" in sample_names,
+           str(sample_names))
+    if "household" in sample_names:
+        sample_target = tmp / "sample-directives.md"
+        copied, created = setup_script.copy_sample(sample_target, "household")
+        sample_block, _ = directives.block_text({"directives_path": str(copied)})
+        expect("copying a sample writes a valid directives block",
+               created and sample_block is not None, str(copied))
+
+    missing_cfg = dict(cfg, directives_path=str(tmp / "missing-directives.md"))
+    missing_result = directives.survey(missing_cfg, paths)
+    missing_line = probe.directives_check(item, missing_cfg, paths)
+    expect("missing directives asks for empty or a sample",
+           missing_result["shape"] == "no-source"
+           and "--directives empty" in missing_line.fix
+           and "--directives sample:" in missing_line.fix,
+           str(missing_line))
+    empty_file = tmp / "empty-directives.md"
+    empty_file.write_text("# First section\n\n<!-- no rules yet -->\n", encoding="utf-8")
+    empty_cfg = dict(cfg, directives_path=str(empty_file))
+    empty_result = directives.survey(empty_cfg, paths)
+    empty_line = probe.directives_check(item, empty_cfg, paths)
+    expect("empty scaffold is distinguished from a missing file",
+           "empty directives scaffold" in empty_result["detail"]
+           and "--directives sample:" in empty_line.fix, str(empty_line))
 
     result = directives.survey(cfg, paths)
     expect("fresh workspaces need the block", result["shape"] == "needs-block",

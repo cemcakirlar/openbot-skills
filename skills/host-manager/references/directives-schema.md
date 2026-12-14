@@ -1,21 +1,25 @@
 # Directives schema
 
-A file format, not a rulebook. The installing agent and the host owner write the
-actual sentences together, once, into the file at `directives_path`
-(`<Shared>/openbot-config/directives.md` by default, or empty in the config to
-use that default). Nothing in this
-repository carries rule text: this page defines only what a complete block looks
-like. `scripts/setup.py --scaffold` writes an empty skeleton from the section
-table below, and `bin/hm apply` carries the finished block into every workspace
-`AGENTS.md`.
+A file format, not a fixed rulebook. The installing agent and the host owner
+write the active file at `directives_path` (`<Shared>/openbot-config/directives.md`
+by default, or empty in the config to use that default). This page defines what
+a complete block looks like. The repository also ships optional sample rulebooks
+under `samples/directives/`; when the file is missing, `scripts/setup.py` prints
+an `ASK:` line and exits 2 so the owner can choose `--directives empty` (the
+skeleton from the section table below) or `--directives sample:<name>` (a
+starting point copied from `samples/directives/`). `bin/hm apply` carries the
+finished block into every workspace `AGENTS.md`.
 
 ## Ownership
 
-- The directives file is the owner's text, lives outside the repository and
-  outside the skill folder, and is never committed.
+- The active directives file is the owner's text, lives outside the repository
+  and outside the skill folder, and is never committed.
+- Samples under `samples/directives/` are starting points, not the active file:
+  setup copies one only when the owner chooses it.
 - `bin/hm verify` compares every workspace block with the file. `bin/hm apply`
   only propagates one identical block or inserts the block above a single role
-  section; a split fleet or a broken boundary is owner work.
+  section; a split fleet or a broken boundary is owner work. Closing a missing
+  or empty directives file is in `references/owner-fixes.md`.
 - The weekly `host-manager-directives-sync` routine uses
   `scripts/directives_gate.py` and follows `references/routines/directives-sync.md`.
 
@@ -98,4 +102,5 @@ section, and this skill adds the block above it.
 - Secrets, tokens, machine paths, or another household's private rules.
 
 The repository gate rejects a committed file called `directives.md` or
-`standing-directives.md` for exactly that reason.
+`standing-directives.md`; optional samples live under `samples/directives/`
+with their own names and are copied to the host only when chosen.

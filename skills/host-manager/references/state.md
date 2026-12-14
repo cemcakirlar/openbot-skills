@@ -6,7 +6,7 @@ Two places, and no fact lives in both of them.
 |---|---|---|---|
 | `state/declared.json` | inside the skill | the standard: kinds, thresholds, lanes, a version | the skill's revision |
 | `<Shared>/openbot-config/config/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
-| `<Shared>/openbot-config/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --scaffold` writes an empty skeleton |
+| `<Shared>/openbot-config/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --directives empty` writes an empty skeleton, `--directives sample:<name>` copies a sample from `samples/directives/` |
 | `<Shared>/openbot-config/state/host-manager/` | the host | verify history and routine gate fingerprints | `hm verify` and the gate scripts |
 | `~/.config/OpenBot/` | the host | OpenBot's own store: `openbot.db` and the dashboard JSON files, read-only for this skill | OpenBot itself, never this skill |
 

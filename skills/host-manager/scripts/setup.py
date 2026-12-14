@@ -14,12 +14,17 @@ and writes nothing inside the skill folder: the config belongs at
     python3 scripts/setup.py --set chat_db_path=~/OpenBot/openbot.db
     python3 scripts/setup.py --set dashboard_timezone=Europe/Warsaw
     python3 scripts/setup.py --set dashboard_runs=12
-    python3 scripts/setup.py --scaffold
+    python3 scripts/setup.py --list-samples
+    python3 scripts/setup.py --directives empty
+    python3 scripts/setup.py --directives sample:<name>
     python3 scripts/setup.py --json
 
-`--scaffold` writes an empty standing-directives file: the section headings and
-one comment each, no rules. It refuses to overwrite an existing file unless
-`--force` is passed.
+When the standing-directives file is missing, setup prints an `ASK:` line and
+exits 2 so the owner can choose an empty scaffold or one of the samples under
+`samples/directives/`. Answer with `--directives empty` or
+`--directives sample:<name>`; `--scaffold` is kept as an alias for
+`--directives empty`. It refuses to overwrite an existing directives file
+unless `--force` is passed.
 
 Exit 0 configured, exit 2 one answer needed, exit 1 error or bad usage.
 """
@@ -35,6 +40,7 @@ from zoneinfo import ZoneInfo
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL_DIR = HERE.parent
 SCHEMA = SKILL_DIR / "references" / "directives-schema.md"
+SAMPLES = SKILL_DIR / "samples" / "directives"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import config  # noqa: E402
@@ -134,6 +140,13 @@ def sections():
     return names
 
 
+def samples():
+    """Names of the standing-directives samples shipped with this skill."""
+    if not SAMPLES.is_dir():
+        return []
+    return sorted(path.stem for path in SAMPLES.glob("*.md") if path.is_file())
+
+
 def scaffold(directives_path, force=False):
     path = pathlib.Path(os.path.expanduser(directives_path))
     if path.exists() and not force:
@@ -145,6 +158,23 @@ def scaffold(directives_path, force=False):
                   f"({budget} bullets) -->", ""]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    return path, True
+
+
+def copy_sample(directives_path, name, force=False):
+    """Copy one shipped sample to the host's directives path."""
+    source = SAMPLES / f"{name}.md"
+    if not source.is_file():
+        raise ValueError(f"unknown directives sample {name!r}; choose one of {samples()}")
+    text = source.read_text(encoding="utf-8").strip("\n")
+    if not text.startswith("# ") or not any(line.lstrip().startswith("- ")
+                                              for line in text.splitlines()):
+        raise ValueError(f"sample {name!r} is not a usable directives block")
+    path = pathlib.Path(os.path.expanduser(directives_path))
+    if path.exists() and not force:
+        return path, False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text + "\n", encoding="utf-8")
     return path, True
 
 
@@ -161,12 +191,43 @@ def main(argv):
     parser.add_argument("--shared-root",
                         help="the host's Shared folder, holding openbot-config")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    parser.add_argument("--directives", metavar="CHOICE",
+                        help="empty, or sample:<name> from samples/directives/")
     parser.add_argument("--scaffold", action="store_true",
-                        help="write an empty standing-directives file")
+                        help="alias for --directives empty")
+    parser.add_argument("--list-samples", action="store_true",
+                        help="list the shipped standing-directives samples and exit")
     parser.add_argument("--force", action="store_true",
-                        help="with --scaffold, overwrite an existing directives file")
+                        help="with --directives, overwrite an existing directives file")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.list_samples:
+        names = samples()
+        if args.json:
+            print(json.dumps({"samples": names}, indent=2))
+        elif names:
+            for name in names:
+                print(name)
+        else:
+            print("no directives samples shipped")
+        return 0
+
+    if args.scaffold and args.directives:
+        print("error: use either --scaffold or --directives, not both")
+        return 1
+    directive_choice = "empty" if args.scaffold else args.directives
+    if directive_choice:
+        if directive_choice != "empty":
+            if not directive_choice.startswith("sample:"):
+                print(f"error: --directives expects 'empty' or 'sample:<name>', "
+                      f"got {directive_choice!r}; samples: {', '.join(samples()) or 'none'}")
+                return 1
+            sample_name = directive_choice.split(":", 1)[1]
+            if sample_name not in samples():
+                print(f"error: unknown directives sample {sample_name!r}; "
+                      f"choose one of: {', '.join(samples()) or 'none'}")
+                return 1
 
     if args.shared_root:
         os.environ["OPENBOT_SHARED_DIR"] = os.path.expanduser(args.shared_root)
@@ -258,21 +319,45 @@ def main(argv):
                 break
     path = config.save(data)
 
+    directive_file = pathlib.Path(data["directives_path"])
     directives_note = None
-    if args.scaffold:
-        target, created = scaffold(data["directives_path"], force=args.force)
-        directives_note = f"{'created' if created else 'kept'} {target}"
+    directives_needed = False
+    if directive_choice:
+        if directive_choice == "empty":
+            target, created = scaffold(data["directives_path"], force=args.force)
+            directives_note = f"{'created' if created else 'kept'} {target} (empty scaffold)"
+        else:
+            sample_name = directive_choice.split(":", 1)[1]
+            target, created = copy_sample(data["directives_path"], sample_name,
+                                          force=args.force)
+            directives_note = (f"{'copied' if created else 'kept'} {target} "
+                               f"(sample: {sample_name})")
+    elif not directive_file.is_file():
+        directives_needed = True
+
+    sample_names = samples()
+    ask = None
+    if directives_needed:
+        options = ", ".join(sample_names) or "none shipped"
+        ask = ("ASK: standing directives are not written. Start with an empty scaffold "
+               f"or copy a sample ({options})? Run `python3 scripts/setup.py "
+               "--directives empty` or `python3 scripts/setup.py "
+               "--directives sample:<name>`.")
 
     store_ok, store_detail = inspect_chat(data.get("chat_db_path") or "") \
         if data.get("chat_db_path") else (False, "not found")
     if args.json:
-        print(json.dumps({
+        payload = {
             "config": str(path), "paths": data["paths"],
             "chat_db_path": data.get("chat_db_path") or "",
             "chat_store": store_detail if store_ok else "not found",
             "directives_path": data["directives_path"],
             "directives": directives_note,
-        }, indent=2))
+            "samples": sample_names,
+        }
+        if ask:
+            payload.update(status="directives_needed", ask=ask[5:])
+        print(json.dumps(payload, indent=2))
     else:
         print(f"configured {path}")
         print(f"  agents root   {data['paths']['agents_root']}")
@@ -281,18 +366,18 @@ def main(argv):
             print(f"  chat store    {data['chat_db_path']} ({store_detail})")
         else:
             print("  chat store    not found; hm verify names the missing store")
-        block = ""
-        directive_file = pathlib.Path(data["directives_path"])
         if directives_note:
             print(f"  directives    {directives_note}")
         elif directive_file.is_file() and directive_file.read_text(
                 encoding="utf-8").lstrip().startswith("# "):
             print(f"  directives    {directive_file} ({directive_file.stat().st_size} bytes)")
         else:
-            print(f"  directives    not written yet at {directive_file} "
-                  "(--scaffold writes an empty skeleton)")
-        print("next: bin/hm apply")
-    return 0
+            print(f"  directives    not written yet at {directive_file}")
+        if ask:
+            print(ask)
+        else:
+            print("next: bin/hm apply")
+    return 2 if ask else 0
 
 
 if __name__ == "__main__":

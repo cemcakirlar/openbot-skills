@@ -110,8 +110,12 @@ def survey(cfg, paths):
     block, path = block_text(cfg)
     prefix = cfg.get("agent_prefix") or "agent-"
     if block is None:
+        if path.is_file():
+            detail = f"empty directives scaffold at {path} (no rules written)"
+        else:
+            detail = f"no directives file at {path}"
         return {"shape": "no-source", "source": None, "path": str(path),
-                "workspaces": [], "detail": f"no directives text at {path}"}
+                "workspaces": [], "detail": detail}
     marker_text = marker(block)
     source = digest(block)
     if marker_text.startswith("# Standing Directives"):

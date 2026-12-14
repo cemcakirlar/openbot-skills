@@ -6,17 +6,14 @@ description: "Takes a bare machine to a fleet-ready host and keeps it there from
 # Host manager
 
 Outcome: the machine matches one declared state, or a report says what differs
-and which lane owns each fix. A finished host can also write its own record into
-a hosts repository, one file, when someone asks for it.
+and which lane owns each fix. A finished host can write its own one-file record.
 
 ## When to use
 
-- A host is new and has to become fleet-ready; a working host has to enter the fleet's record.
-- A machine drifted (a folder, tool, clone, directives file or OpenBot chat
-  store), a requirement changed, or someone asks what this machine has.
+- A host is new and has to become fleet-ready, or a working host has to enter the fleet's record.
+- A machine drifted (folder, tool, clone, directives file or chat store), a requirement changed, or someone asks what this machine has.
 
-When not to use: agent profiles, creating repositories or deploys, installing
-OpenBot itself, or editing a host file by hand.
+Not for: agent profiles, creating repositories or deploys, installing OpenBot, or editing a host file by hand.
 
 ## Procedure
 
@@ -32,12 +29,14 @@ bin/hm register   # export this host into the hosts repository, one file
 1. `hm update` fetches the configured clones and reports how far behind each one
    is; a failed clone exits 1 and names itself, so a network fault is not drift.
 2. `hm verify` prints DECLARED, DRIFT and UNEXPECTED, exits 0 when clean and 3
-   on drift. Each drift line names its lane: `host` is closed by `hm apply`,
-   `owner` is a person's act with the command. The run is recorded unless `--no-record`.
+   on drift. Each drift line names its lane: `host` is closed by `hm apply`;
+   `owner` is tried by the agent when it needs no `sudo`, secret or decision
+   (`references/owner-fixes.md`), then verified again. `--no-record` skips history.
 3. `hm apply` closes the `host` lane: folders, clones, declared version, and the
    standing directives block where carrying it is safe. No packages.
    `hm apply --only directives` closes that group alone.
-4. Send what remains to the owner in one paragraph; `hm verify --json` has the fields.
+4. After `hm apply`, try the remaining owner fixes in `references/owner-fixes.md`
+   and re-run `hm verify`; send only genuine blockers with the failing command.
 5. `hm register` runs only when the owner asks, on a clean host: it writes
    `hosts/<name>/host.json` from this host's config, checks it against the clone's
    schema, commits one file, and pushes only with `--push`. A differing file is
@@ -45,33 +44,35 @@ bin/hm register   # export this host into the hosts repository, one file
 
 ## Setup
 
-Run `python3 scripts/setup.py` once; it probes the two folders and local OpenBot
-chat store and writes `<Shared>/openbot-config/config/host-manager.json`. State,
-history and gate fingerprints live under the same root's `state` folder. The
-root resolver order and `--shared-root` / `OPENBOT_SKILLS_HOME` overrides are in
-`references/state.md`; a missing or ambiguous root prints `ASK:` and exits 2,
-and old per-user folders are never read or written. Every command exits 2 with
-the setup command when config is missing. `--set key=<value>` sets a probe or
-dashboard key, `--scaffold` writes the directives skeleton from
-`references/directives-schema.md`, and `hm register` remembers bootstrap keys.
-`config.example.json` lists keys; `references/state.md`, `verbs.md`,
-`dashboard.md` and `proof.md` hold the rest. Exit codes: 0 success; 1 error or bad usage; 2 setup required; 3 drift.
+Run `python3 scripts/setup.py` once; it probes the two folders and OpenBot chat
+store and writes `<Shared>/openbot-config/config/host-manager.json`; state and
+history sit under the same root's `state` folder. Resolver order and
+`--shared-root` / `OPENBOT_SKILLS_HOME` overrides are in `references/state.md`;
+a missing root prints `ASK:` and exits 2, and old per-user folders are never
+used. Every command exits 2 with the setup command when config is missing.
+When directives are missing, setup prints `ASK:` and exits 2: ask the owner
+`empty` or `sample:<name>` from `samples/directives/` (`--list-samples` prints
+names), then run `--directives empty` (`--scaffold` alias) or
+`--directives sample:<name>`. `--set key=<value>` sets a probe key; `hm register`
+remembers bootstrap keys. See `state.md`, `verbs.md`, `owner-fixes.md`,
+`dashboard.md`, `proof.md`; exit 0 ok, 1 error, 2 setup/answer, 3 drift.
 
 ## Independence
 
 This skill stands alone: no import, read or call into another skill's folder or
 config; a helper it needs, it copies. `register` writes this host's own file
-into a hosts repository and reads only that clone's schema, never another host's
-file. Every other command answers from the machine and this config alone.
+into a hosts repository and reads only that clone's schema. Every other command
+answers from the machine and this config alone.
 
 ## Standing directives
 
-The owner's rules live in one file at `directives_path` (empty means
-`<Shared>/openbot-config/directives.md`), never in this repository. `hm verify`
-compares each workspace `AGENTS.md` block: `in-sync` is clean; one older block or
-a fresh workspace with a clear role section is `host` lane closed by `hm apply`;
-a split or broken boundary is `owner` lane and no command rewrites it.
-Format in `references/directives-schema.md`.
+The active rules live on the host at `directives_path` (empty means
+`<Shared>/openbot-config/directives.md`), never edited in this repo. Optional
+samples ship under `samples/directives/`; setup copies only the owner's choice.
+`hm verify` compares each workspace `AGENTS.md` block: `in-sync` is clean; one
+older block or a fresh workspace with a clear role section is `host` lane closed
+by `hm apply`; a split or broken boundary is `owner` lane. Format in
+`references/directives-schema.md`; owner-line fixes are in `references/owner-fixes.md`.
 
 ## Routines
 
@@ -80,9 +81,8 @@ Definitions ship in `references/routines/` (`directives-sync`, `verify`,
 writes a workspace check launcher, and checks a saved `list_routines` answer
 against the specs. The launchers run `scripts/directives_gate.py`,
 `scripts/verify_gate.py` and `scripts/dashboard_gate.py`, which print the
-`wakeAgent` decision so an unchanged host costs no model turn. Run
-`scripts/routine_spec.py --plan`, `--gate <slug> <workspace>`, `--check-all
-<live.json>` or `--selftest`.
+`wakeAgent` decision so an unchanged host costs no model turn. Run `--plan`,
+`--gate <slug> <workspace>`, `--check-all <live.json>` or `--selftest`.
 
 ## What is declared
 

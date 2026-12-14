@@ -17,6 +17,17 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- `host-manager` now treats an `owner` lane as "not closed by `hm apply`", not
+  as "leave it for the owner": the agent tries non-privileged fixes first
+  (`references/owner-fixes.md`), including installing `gh` into `~/.local/bin`
+  without `sudo`, checking `gh auth status` before any login, and choosing an
+  empty scaffold or a shipped sample for standing directives. The `tool.gh`
+  and `tool.pnpm` fix messages now match the host image and avoid the retired
+  corepack path. `scripts/setup.py` asks for a directives choice when the file
+  is missing, copying from `samples/directives/` with `--directives sample:<name>`
+  or writing the skeleton with `--directives empty` (`--scaffold` remains an
+  alias). The repository now ships one directive sample, `samples/directives/household.md`.
+
 - **Breaking:** skill config, state and scratch work moved from per-user folders
   into the shared OpenBot config tree `<Shared>/openbot-config/` with
   `config/<slug>.json`, `state/<slug>/` and `temp/<slug>/<run>/`. The root
@@ -45,8 +56,9 @@ OpenBot's library and moves when that one skill is republished.
 
 - Host-wide work moved from `agent-manager` to `host-manager` so each skill owns
   one layer. `host-manager` now owns the owner's standing directives file:
-  `scripts/setup.py --scaffold` writes an empty skeleton, `scripts/directives.py`
-  compares every workspace `AGENTS.md` with the file, `hm verify` reports
+  `scripts/setup.py --directives empty` (or its alias `--scaffold`) writes an
+  empty skeleton, `scripts/directives.py` compares every workspace `AGENTS.md`
+  with the active file, `hm verify` reports
   `directives.workspaces` (host lane for one identical older block or a fresh
   workspace with a clear role section; owner lane for a split fleet or a broken
   boundary), and `hm apply` carries the block, with `hm apply --only directives`
