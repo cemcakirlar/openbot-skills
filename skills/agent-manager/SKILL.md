@@ -1,6 +1,6 @@
 ---
 name: agent-manager
-description: "Run the teammate fleet: create a new OpenBot teammate from a brief, then audit, update, promote notes, review recent agent chats for user friction, install the routines this skill owns and retire existing ones. Use when the owner asks for a new agent or a specialist, when a fleet checkup or transcript healthcheck is due, when an agent's profile, skills or routines must change, or when an agent is retired."
+description: "Run the teammate fleet: create a new OpenBot teammate from a brief, then audit, update, promote notes, review recent agent chats for user friction, check routine health and cost, install the routines this skill owns and retire existing ones. Use when the owner asks for a new agent or a specialist, when a fleet checkup, routine healthcheck or transcript healthcheck is due, when an agent's profile, skills or routines must change, or when an agent is retired."
 ---
 
 # Agent manager
@@ -205,6 +205,30 @@ python3 scripts/fleet_window.py --since 2026-12-09T04:44 --chars 200
 - Save the time with `remember` as "agent chat healthcheck: last reply at
   <time>" after the report, and offer to implement only after the owner picks.
 
+## Routine healthcheck
+
+The weekly fleet audit runs this check, and the owner can ask for it on demand:
+is any standing routine too frequent, noisy or stale? It reads the local OpenBot
+store read-only and reports what to change without touching a routine.
+
+```bash
+python3 scripts/routine_health.py --check
+python3 scripts/routine_health.py --json
+```
+
+- Too frequent: an active schedule that runs more often than hourly (more than 24
+  runs a day).
+- Long chat: an active routine lives on an agent whose main chat has 500 or more
+  messages (`--long-chat` changes the count).
+- No quiet case: an active instruction never says to stay quiet when nothing
+  changed.
+- Dead or duplicate: a routine paused 30 days or more, two active routines with
+  the same name or instruction, or an active routine with no schedule or webhook.
+- Exit 0 means clean (or reported without `--check`), 2 means the chat store is
+  missing or not configured, 3 means findings with `--check`. Fold findings into
+  the fleet audit report; the owner picks fixes and applies them with
+  `update_routine` or `delete_routine`.
+
 ## Update
 
 Read the agent first, change one thing, read it back.
@@ -258,7 +282,7 @@ name which skill to open when a run goes wrong.
 | Spec | Routine | What it does | Gate wakes when |
 | --- | --- | --- | --- |
 | `notes-promotion` | `agent-manager-notes-promotion` | weekly read of every note, proposes what to promote | a note, an `AGENTS.md` or the directives file changed |
-| `fleet-audit` | `agent-manager-fleet-audit` | drift pass over agent files and the live fleet, four checks only | a file or the skill list changed, or the last pass is 14 days old |
+| `fleet-audit` | `agent-manager-fleet-audit` | drift pass over agent files and the live fleet, five checks including routine health | a file, the skill list or a routine definition changed, or the last pass is 14 days old |
 | `transcript-healthcheck` | `agent-manager-transcript-healthcheck` | weekdays read of recent agent chats, proposes skills, agents or routines from repeated friction | the chat store has new messages or a new newest timestamp |
 
 ```bash
@@ -305,8 +329,9 @@ The check script is what makes a standing routine cheap. OpenBot runs it before
 each scheduled run and skips the turn when its last line is `{"wakeAgent": false}`.
 Each gate reads the same fleet: the notes gate fingerprints every note, every
 `AGENTS.md` and the owner's directives file (the promotion target); the fleet
-gate adds the installed skill names and a 14-day age limit, because a profile or
-a routine changes in the app and leaves every file untouched; the transcript gate
+gate adds the installed skill names, the routine definitions (name, instruction,
+active state, schedule and webhook) and a 14-day age limit, because a profile or
+model changes in the app and leaves every file untouched; the transcript gate
 fingerprints the chat store's message count and newest timestamp, so an unchanged
 chat costs no turn.
 

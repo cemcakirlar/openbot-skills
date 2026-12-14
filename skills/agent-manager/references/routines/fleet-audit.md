@@ -9,7 +9,7 @@ schedule: {"kind": "weekly", "weekday": 5, "time": "08:10"}
 pointer: |
   Fleet audit, run from the agent-manager skill.
 
-  Read {{spec_path}} and follow it exactly: what to read, the four things worth
+  Read {{spec_path}} and follow it exactly: what to read, the five things worth
   reporting, the report shape and the quiet case are all written there.
 
   Read-only: change no profile, skill, routine or file. When nothing is wrong,
@@ -47,7 +47,21 @@ Call `list_agents` once. For each agent call `read_agent`, and call
 `list_routines` once for the whole fleet. The files cannot show a profile edited in
 the app, a disabled skill, or a paused routine, so this half is not optional.
 
-## The four things worth reporting
+## Run the routine health check
+
+    python3 {{skill_dir}}/scripts/routine_health.py --check
+
+It reads the local OpenBot store read-only and prints one finding per routine
+problem: a schedule that runs more often than hourly (over 24 runs a day), an
+active routine on an agent whose main chat has 500 or more messages, an active
+instruction with no quiet case, a routine paused for 30 days or more, duplicate
+active routines (same name or same instruction), or an active routine with no
+schedule or webhook. Exit 3 means there are findings to add to the report; exit
+0 means there are none; exit 2 means the chat store is missing or not configured,
+so report that setup problem instead of guessing. Translate each finding into
+plain Turkish and keep its one-line fix. Never change a routine from this pass.
+
+## The five things worth reporting
 
 Judge only these. Anything else stays out, or the report becomes noise nobody
 reads. Machine-wide inventory (installed skill copies, workspace folders, the
@@ -67,17 +81,21 @@ and stays out of this list.
    and the same line names the successor. A page that merely talks about
    deprecation is not one: the marker is a blockquote line, not a mention inside a
    sentence or a code span.
+5. A routine health finding from `routine_health.py --check`: too frequent, long
+   chat, no quiet case, paused long, duplicate or no trigger. Keep the routine
+   name, the flag in plain words and the one-line fix. If several routines on one
+   agent share the same flag, group them on one line with the count and names.
 
 ## Report
 
-Turkish, plain words. At most four findings, largest first. One line each:
+Turkish, plain words. At most five findings, largest first. One line each:
 
 - <agent or "filo geneli">: <what is wrong, in one sentence a non-technical person follows>
 - Düzeltme: <the one command or one edit that fixes it>
 
-Then one closing line: how many agents and workspaces you read. If nothing on the
-four-point list is true, call `openbot.routine_no_update` and send no message. A
-clean fleet is not news.
+Then one closing line: how many agents, workspaces and routines you read. If
+nothing on the five-point list is true, call `openbot.routine_no_update` and send
+no message. A clean fleet is not news.
 
 Never edit a note, `AGENTS.md` or the directives file, and never change a routine
 from this pass. The owner owns every fix it proposes.

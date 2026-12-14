@@ -15,6 +15,22 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+### Added
+
+- `agent-manager` now includes a script-first routine health check in the weekly
+  fleet audit. `scripts/routine_health.py` reads the local OpenBot store
+  read-only and flags schedules that run more often than hourly (over 24 runs a
+  day), active routines on an agent whose main chat has 500 or more messages,
+  active instructions with no quiet case, routines paused 30 days or more,
+  duplicate active routines (same name or instruction), and active routines with
+  no schedule or webhook. `references/routines/fleet-audit.md` adds these as a
+  fifth reporting item without changing the live routine instruction. The fleet
+  audit gate fingerprint now includes routine definitions (name, instruction,
+  active state, schedule and webhook), so a routine edit wakes the next audit and
+  an unchanged fleet stays asleep. Setup checks the three routine tables in the
+  local store, and `scripts/gates_selftest.py` proves the new findings and gate
+  wake path.
+
 ### Changed
 
 - `host-manager` now treats an `owner` lane as "not closed by `hm apply`", not
