@@ -19,10 +19,13 @@ release can be restored with one command.
 
 ## Procedure
 
-1. **Prepare a scratch clone.** Clone the repository into a temporary folder
-   that a script creates, install the dependencies there, and check that the
-   branch is clean. A dirty tree hides which change went live. The durable record
-   is the repository; the scratch clone is a workbench.
+1. **Prepare a scratch clone.** Clone the repository into a per-run folder under
+   `<Shared>/openbot-config/temp/cloudflare-worker-site-releases/<run>/`, created
+   by a script from the shared config root (never the operating system temp
+   folder, a user cache folder or a fixed path outside the shared root), install
+   the dependencies there, and check that the branch is clean. A dirty tree hides
+   which change went live. The durable record is the repository; the scratch
+   clone is a workbench.
 2. **Read the target and the address.** Open `wrangler.jsonc` and note `name`,
    `routes` or `custom_domain`, then read the scripts in `package.json`. When no
    custom domain is defined, ask the owner for the address and for explicit
@@ -75,8 +78,10 @@ release can be restored with one command.
     Rollback touches the live copy only, so fix both when both are wrong.
 11. **Close the record.** Update the changelog, the release board and the
     repository description with the live address, the version and the Cloudflare
-    version id. Delete the scratch clone only after the commit and the tag are
-    pushed; deleting it earlier loses the work.
+    version id. Delete the run folder and its scratch clone in a `finally` step
+    only after the commit and the tag are pushed; deleting it earlier loses the
+    work. A crash leftover stays under `temp/cloudflare-worker-site-releases/`
+    and goes with the shared config root.
 
 ## Failure paths
 

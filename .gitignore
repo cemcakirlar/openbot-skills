@@ -49,6 +49,7 @@ desktop.ini
 *.orig
 
 # Scratch space. Keep it, but do not publish it.
+.doctor-tmp/
 tmp/
 .tmp/
 scratch/

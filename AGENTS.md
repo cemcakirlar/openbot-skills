@@ -22,8 +22,10 @@ This repository is public and host-agnostic. Before a skill is committed:
 
 - No absolute path from one machine. A path passes only when it is relative,
   starts with `~`, or reaches the machine through an environment variable or a
-  key declared in `config.example.json`. Anything else fails, and a `/tmp`
-  example fails too: use `tempfile` inside `scripts/`.
+  key declared in `config.example.json`. Anything else fails, and `/tmp` or a
+  per-user config/state/temp folder fails too: scratch work goes under the
+  shared `openbot-config/temp/<slug>/` root through a skill script, never the
+  operating system temp folder.
 - No command that only one operating system has: no `TZ=`, `chmod +x`,
   `bash x.sh`, `export NAME=`, `setsid` or `nohup`. Put the work in `scripts/`
   behind `platform.system()`, or write the sentence so it names the platform
@@ -52,10 +54,17 @@ If a skill needs a machine-local value, ship `config.example.json` and
 `scripts/setup.py`, and add a `Setup` section to `SKILL.md`:
 
 - Setup probes first, asks second, at most three questions.
-- Every config uses one standard location: `<config root>/openbot-skills/<slug>.json`,
-  where the config root is `%APPDATA%` on Windows, then `$XDG_CONFIG_HOME`,
-  then `~/.config`. `OPENBOT_SKILLS_CONFIG` overrides the full file path.
-  Never write a config inside the skill folder, so an update cannot erase it.
+- Every config, state and scratch file lives under the shared OpenBot config
+  tree `<Shared>/openbot-config/`: `config/<slug>.json`, `state/<slug>/`,
+  `temp/<slug>/<run>/`. The root resolves from `OPENBOT_SKILLS_HOME`,
+  `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, walking up to an OpenBot root with
+  `Agents` and `Shared`, then `~/OpenBot/Shared/openbot-config` when it exists.
+  An ambiguous or missing root prints `ASK:` and waits for
+  `--shared-root <Shared path>`, exit `2`. `OPENBOT_SKILLS_CONFIG` and
+  `OPENBOT_SKILLS_STATE` are explicit test/maintenance overrides only. Never
+  keep a legacy per-user folder as a fallback, and never write a config inside
+  the skill folder, so an update cannot erase it and deleting
+  `<Shared>/openbot-config/` removes every trace the skill owns.
 - The skill reads its config on every run and stops with a clear message when a
   value is missing. It never guesses a path, a port or a time.
 - Shared exit codes: `0` success; `1` general error or bad usage; `2` setup

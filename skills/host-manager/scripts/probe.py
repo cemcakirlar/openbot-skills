@@ -260,9 +260,7 @@ def openbot_dir():
     override = os.environ.get("OPENBOT_CONFIG_DIR")
     if override:
         return pathlib.Path(override).expanduser()
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = pathlib.Path(xdg) if xdg else pathlib.Path("~/.config").expanduser()
-    return base / "OpenBot"
+    return pathlib.Path("~/.config/OpenBot").expanduser()
 
 
 def dashboard(item):

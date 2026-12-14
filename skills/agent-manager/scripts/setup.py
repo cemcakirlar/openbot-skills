@@ -7,9 +7,15 @@ also needs the local OpenBot chat database (`openbot.db`); setup probes the
 usual store locations and asks for `--db` only when none works.
 
     python3 scripts/setup.py                       # probe and write config
+    python3 scripts/setup.py --shared-root PATH    # answer the ASK line for Shared
     python3 scripts/setup.py --agents-root PATH    # answer the ASK line
     python3 scripts/setup.py --db PATH             # point at openbot.db
     python3 scripts/setup.py --json                # machine-readable result
+
+The config is written to <Shared>/openbot-config/config/agent-manager.json;
+state goes to <Shared>/openbot-config/state/agent-manager and scratch work to
+<Shared>/openbot-config/temp/agent-manager. Nothing is written under the old
+per-user config or state folders.
 
 Exit 0 configured, 2 one answer needed from the owner, 1 error or bad usage.
 """
@@ -175,12 +181,26 @@ def routine_steps():
 
 def main(argv):
     ap = config.Parser()
+    ap.add_argument("--shared-root",
+                    help="the host's Shared folder, holding openbot-config")
     ap.add_argument("--agents-root")
     ap.add_argument("--db", help="path to the local OpenBot chat store (openbot.db)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
-    existing = config.config_path()
+    if args.shared_root:
+        os.environ["OPENBOT_SHARED_DIR"] = os.path.expanduser(args.shared_root)
+    try:
+        existing = config.config_path()
+        directives_default = config.default_directives_path()
+    except config.ConfigMissing as exc:
+        ask = (f"ASK: where is this host's Shared folder? ({exc}). "
+               "Run `python3 scripts/setup.py --shared-root <Shared path>` with the answer.")
+        if args.json:
+            print(json.dumps({"status": "shared_root_needed", "ask": ask[5:]}))
+        else:
+            print(ask)
+        return 2
     if existing.is_file():
         try:
             cfg = config.load()
@@ -188,6 +208,8 @@ def main(argv):
             cfg = dict(config.DEFAULTS)
     else:
         cfg = dict(config.DEFAULTS)
+    if not cfg.get("directives_path"):
+        cfg["directives_path"] = directives_default
 
     pool = [os.path.expanduser(args.agents_root)] if args.agents_root else candidates()
     found = []

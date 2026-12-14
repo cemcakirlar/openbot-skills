@@ -50,8 +50,9 @@ python3 scripts/setup.py
 ```
 
 Exit codes: 0 configured, 2 one answer needed, 1 error. The config is written
-to `~/.config/openbot-skills/{slug}.json`, never inside this folder, and
-`OPENBOT_SKILLS_CONFIG` overrides the location.
+to `<Shared>/openbot-config/config/{slug}.json`, never inside this folder, and
+`OPENBOT_SKILLS_CONFIG` overrides the file path. State and scratch work stay
+under the same `openbot-config` root (`state/{slug}/`, `temp/{slug}/`).
 
 ## Failure paths
 
@@ -65,47 +66,108 @@ Replace this with the evidence a reader can check without trusting the agent.
 
 CONFIG_PY = '''"""Per-host configuration for this skill.
 
-The config file lives outside the skill folder, so installing a new revision
-never erases it:
+Lives outside the skill folder, inside the shared OpenBot config tree:
 
-    ~/.config/openbot-skills/<slug>.json
+    <Shared>/openbot-config/config/<slug>.json
 
-Override the location with OPENBOT_SKILLS_CONFIG. Values are never guessed: a
-missing file is reported, not filled in.
+The root resolves from OPENBOT_SKILLS_HOME, OPENBOT_SHARED_DIR, OPENBOT_HOME,
+walking up from the working directory and the running script for an OpenBot root
+with Agents and Shared, then ~/OpenBot/Shared/openbot-config when it exists.
+OPENBOT_SKILLS_CONFIG overrides the file path and OPENBOT_SKILLS_STATE overrides
+the state folder for tests and maintenance. Values are never guessed: a missing
+file is reported, not filled in.
 """
 
 import json
 import os
 import pathlib
 
-SLUG = "{slug}"
+SLUG = "__SLUG__"
+CONFIG_HOME_NAME = "openbot-config"
 
-DEFAULTS = {{
+DEFAULTS = {
     # A key this host must supply, with the value a fresh install can assume.
-}}
+}
 
 
 class ConfigMissing(Exception):
     pass
 
 
-def config_root():
-    """%APPDATA% on Windows, then $XDG_CONFIG_HOME, then ~/.config."""
-    if os.name == "nt":
-        base = os.environ.get("APPDATA")
-        if base:
-            return pathlib.Path(base) / "openbot-skills"
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    if xdg:
-        return pathlib.Path(xdg) / "openbot-skills"
-    return pathlib.Path("~/.config/openbot-skills").expanduser()
+def _openbot_root(start):
+    try:
+        current = pathlib.Path(start).resolve()
+    except OSError:
+        return None
+    for folder in (current, *current.parents):
+        if (folder / "Agents").is_dir() and (folder / "Shared").is_dir():
+            return folder
+    return None
+
+
+def _config_candidates():
+    out = []
+    shared = os.environ.get("OPENBOT_SHARED_DIR")
+    if shared:
+        out.append(pathlib.Path(shared).expanduser() / CONFIG_HOME_NAME)
+    openbot_home = os.environ.get("OPENBOT_HOME")
+    if openbot_home:
+        out.append(pathlib.Path(openbot_home).expanduser() / "Shared" / CONFIG_HOME_NAME)
+    for start in (pathlib.Path.cwd(), pathlib.Path(__file__).resolve().parent):
+        root = _openbot_root(start)
+        if root:
+            out.append(root / "Shared" / CONFIG_HOME_NAME)
+    home = pathlib.Path.home()
+    fallback = home / "OpenBot" / "Shared" / CONFIG_HOME_NAME
+    if fallback.exists() or ((home / "OpenBot" / "Agents").is_dir()
+                             and (home / "OpenBot" / "Shared").is_dir()):
+        out.append(fallback)
+    unique = []
+    seen = set()
+    for path in out:
+        key = str(path.resolve())
+        if key not in seen:
+            seen.add(key)
+            unique.append(path)
+    return unique
+
+
+def config_home():
+    override = os.environ.get("OPENBOT_SKILLS_HOME")
+    if override:
+        return pathlib.Path(override).expanduser()
+    candidates = _config_candidates()
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        raise ConfigMissing(
+            "no OpenBot root found with Agents and Shared folders; "
+            "run scripts/setup.py --shared-root <Shared path>"
+        )
+    listing = ", ".join(str(path) for path in candidates)
+    raise ConfigMissing(
+        f"more than one OpenBot Shared folder found ({listing}); "
+        "run scripts/setup.py --shared-root <Shared path>"
+    )
 
 
 def config_path():
     override = os.environ.get("OPENBOT_SKILLS_CONFIG")
     if override:
         return pathlib.Path(override).expanduser()
-    return config_root() / f"{{SLUG}}.json"
+    return config_home() / "config" / f"{SLUG}.json"
+
+
+def state_dir():
+    override = os.environ.get("OPENBOT_SKILLS_STATE")
+    if override:
+        return pathlib.Path(override).expanduser()
+    return config_home() / "state" / SLUG
+
+
+def temp_root():
+    """Per-skill scratch folder; create a run subfolder here and remove it when done."""
+    return config_home() / "temp" / SLUG
 
 
 def load():
@@ -115,9 +177,9 @@ def load():
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as exc:
-        raise ConfigMissing(f"{{path}} is not valid JSON: {{exc}}")
+        raise ConfigMissing(f"{path} is not valid JSON: {exc}")
     merged = dict(DEFAULTS)
-    merged.update({{k: v for k, v in data.items() if v}})
+    merged.update({k: v for k, v in data.items() if v})
     return merged
 
 
@@ -143,6 +205,7 @@ Exit 0 configured, 2 one answer needed, 1 error.
 
 import argparse
 import json
+import os
 import pathlib
 import sys
 
@@ -158,9 +221,20 @@ def probe():
 
 def main(argv):
     parser = argparse.ArgumentParser()
+    parser.add_argument("--shared-root",
+                        help="the host's Shared folder, holding openbot-config")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.shared_root:
+        os.environ["OPENBOT_SHARED_DIR"] = os.path.expanduser(args.shared_root)
+    try:
+        config.config_path()
+    except config.ConfigMissing as exc:
+        print(f"ASK: where is this host's Shared folder? ({exc}). "
+              "Run: python3 scripts/setup.py --shared-root <Shared path>")
+        return 2
 
     values = probe()
     for pair in args.set:
@@ -271,7 +345,8 @@ def main(argv):
     write(folder / "SKILL.md", body, args.dry_run)
     if args.setup:
         write(folder / "config.example.json", EXAMPLE, args.dry_run)
-        write(folder / "scripts" / "config.py", CONFIG_PY.format(slug=slug), args.dry_run)
+        write(folder / "scripts" / "config.py",
+              CONFIG_PY.replace("__SLUG__", slug), args.dry_run)
         write(folder / "scripts" / "setup.py", SETUP_PY, args.dry_run)
     if updated != readme:
         write(README, updated, args.dry_run)

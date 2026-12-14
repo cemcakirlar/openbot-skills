@@ -27,12 +27,14 @@ Read-only: edit no file anywhere.
 ## Where the values come from
 
 `{{agents_root}}`, `{{directives_path}}` and `{{skill_dir}}` are placeholders, not
-paths. Read them from this host's skill config, the file
-`~/.config/openbot-skills/agent-manager.json` (or the path in
-`OPENBOT_SKILLS_CONFIG`): `agents_root` and `directives_path` are the two keys a
-run reads (`directives_path` only to name the target of a Tier 1 proposal, never
-to edit it), and `{{skill_dir}}` is the folder the pointer's file came from.
-Never reuse a path from another machine.
+paths. Read them from this host's skill config,
+`<Shared>/openbot-config/config/agent-manager.json` (the shared root resolves
+via `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, or
+`~/OpenBot/Shared/openbot-config`; `OPENBOT_SKILLS_CONFIG` overrides the file
+path): `agents_root` and `directives_path` are the two keys a run reads
+(`directives_path` only to name the target of a Tier 1 proposal, never to edit
+it), and `{{skill_dir}}` is the folder the pointer's file came from. Never reuse
+a path from another machine.
 
 ## Scope
 

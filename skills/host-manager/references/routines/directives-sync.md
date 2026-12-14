@@ -27,11 +27,13 @@ workspaces that already promise to follow it, and only when that is safe.
 ## Where the values come from
 
 `{{agents_root}}`, `{{directives_path}}` and `{{skill_dir}}` are placeholders, not
-paths. Read them from this host's skill config, the file
-`~/.config/openbot-skills/host-manager.json` (or the path in
-`OPENBOT_SKILLS_CONFIG`): `directives_path`, `paths.agents_root` and
-`paths.shared_root`; `{{skill_dir}}` is the folder this file came from. Never
-reuse a path from another machine.
+paths. Read them from this host's skill config,
+`<Shared>/openbot-config/config/host-manager.json` (the shared root resolves via
+`OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, or
+`~/OpenBot/Shared/openbot-config`; `OPENBOT_SKILLS_CONFIG` overrides the file
+path): `directives_path`, `paths.agents_root` and `paths.shared_root`;
+`{{skill_dir}}` is the folder this file came from. Never reuse a path from
+another machine.
 
 ## Look first, write nothing
 

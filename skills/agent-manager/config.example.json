@@ -1,6 +1,6 @@
 {
   "agents_root": "~/OpenBot/Agents",
-  "directives_path": "~/.config/openbot-skills/directives.md",
+  "directives_path": "",
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",
   "notes_template": "",

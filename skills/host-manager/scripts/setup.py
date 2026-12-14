@@ -4,9 +4,12 @@
 The probe looks for the two folders a host is expected to carry, and for the
 local OpenBot chat store. It asks only when it finds more than one candidate,
 and writes nothing inside the skill folder: the config belongs at
-~/.config/openbot-skills/host-manager.json.
+<Shared>/openbot-config/config/host-manager.json. State goes to
+<Shared>/openbot-config/state/host-manager and scratch work to
+<Shared>/openbot-config/temp/host-manager.
 
     python3 scripts/setup.py
+    python3 scripts/setup.py --shared-root PATH
     python3 scripts/setup.py --set shared_root=~/OpenBot/Shared
     python3 scripts/setup.py --set chat_db_path=~/OpenBot/openbot.db
     python3 scripts/setup.py --set dashboard_timezone=Europe/Warsaw
@@ -74,9 +77,7 @@ def openbot_dir():
     override = os.environ.get("OPENBOT_CONFIG_DIR")
     if override:
         return pathlib.Path(override).expanduser()
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = pathlib.Path(xdg) if xdg else pathlib.Path("~/.config").expanduser()
-    return base / "OpenBot"
+    return pathlib.Path("~/.config/OpenBot").expanduser()
 
 
 def chat_candidates():
@@ -157,6 +158,8 @@ class Parser(argparse.ArgumentParser):
 
 def main(argv):
     parser = Parser()
+    parser.add_argument("--shared-root",
+                        help="the host's Shared folder, holding openbot-config")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     parser.add_argument("--scaffold", action="store_true",
                         help="write an empty standing-directives file")
@@ -165,12 +168,28 @@ def main(argv):
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.shared_root:
+        os.environ["OPENBOT_SHARED_DIR"] = os.path.expanduser(args.shared_root)
+    try:
+        existing = config.config_path()
+        directives_default = config.default_directives_path()
+    except config.ConfigMissing as exc:
+        ask = (f"ASK: where is this host's Shared folder? ({exc}). "
+               "Run `python3 scripts/setup.py --shared-root <Shared path>` with the answer.")
+        if args.json:
+            print(json.dumps({"status": "shared_root_needed", "ask": ask[5:]}))
+        else:
+            print(ask)
+        return 2
+
     data = json.loads(json.dumps(config.DEFAULTS))
-    if config.config_path().is_file():
+    if existing.is_file():
         try:
             data = config.load()
         except config.ConfigMissing:
             pass
+    if not data.get("directives_path"):
+        data["directives_path"] = directives_default
     for key in config.PATH_KEYS:
         if data.get(key):
             data[key] = os.path.expanduser(str(data[key]))

@@ -8,9 +8,12 @@ the GitHub template repository. Environment, provider, service name, branch,
 compose path and the container work folder have working defaults and optional
 flags. The panel API key is never stored here.
 
-The config is written outside the skill folder, so an update never erases it:
+The config is written outside the skill folder, inside the shared OpenBot config
+tree at <Shared>/openbot-config/config/openbot-host-on-dokploy.json, so an update
+never erases it and removing that root leaves no skill trace behind:
 
     python3 scripts/setup.py
+    python3 scripts/setup.py --shared-root PATH
     python3 scripts/setup.py --url https://panel.example.com --project "Open Bot" --template-owner owner --template-repository docker-template
     python3 scripts/setup.py --json
 
@@ -56,6 +59,8 @@ class Parser(argparse.ArgumentParser):
 
 def main(argv):
     parser = Parser()
+    parser.add_argument("--shared-root",
+                        help="the host's Shared folder, holding openbot-config")
     parser.add_argument("--url", help="panel address, for example https://panel.example.com")
     parser.add_argument("--project", help="Dokploy project that receives hosts")
     parser.add_argument("--environment", help="environment inside the project, empty means its default")
@@ -69,7 +74,15 @@ def main(argv):
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
-    path = config.config_path()
+    if args.shared_root:
+        os.environ["OPENBOT_SHARED_DIR"] = os.path.expanduser(args.shared_root)
+    try:
+        path = config.config_path()
+    except config.ConfigMissing as exc:
+        ask = (f"ASK: where is this host's Shared folder? ({exc}). "
+               "Run `python3 scripts/setup.py --shared-root <Shared path>` with the answer.")
+        emit(args, {"status": "shared_root_needed", "ask": ask[5:]}, ask)
+        return 2
     try:
         values = config.merge(config.read_raw(path))
     except config.ConfigMissing as exc:

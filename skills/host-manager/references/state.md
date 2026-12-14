@@ -5,9 +5,19 @@ Two places, and no fact lives in both of them.
 | Place | Lives | Holds | Written by |
 |---|---|---|---|
 | `state/declared.json` | inside the skill | the standard: kinds, thresholds, lanes, a version | the skill's revision |
-| `~/.config/openbot-skills/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
-| `~/.config/openbot-skills/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --scaffold` writes an empty skeleton |
-| `~/.config/OpenBot/` | the host | OpenBot's own store: `openbot.db` and the dashboard JSON files | OpenBot itself, never this skill |
+| `<Shared>/openbot-config/config/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
+| `<Shared>/openbot-config/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --scaffold` writes an empty skeleton |
+| `<Shared>/openbot-config/state/host-manager/` | the host | verify history and routine gate fingerprints | `hm verify` and the gate scripts |
+| `~/.config/OpenBot/` | the host | OpenBot's own store: `openbot.db` and the dashboard JSON files, read-only for this skill | OpenBot itself, never this skill |
+
+`<Shared>` is the host's Shared folder, found beside its Agents folder. The
+shared config root is `<Shared>/openbot-config`; it resolves from
+`OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, walking up from the
+working directory and the running script for an OpenBot root with `Agents` and
+`Shared`, then `~/OpenBot/Shared/openbot-config` when it exists. Deleting that
+one root removes every config, state, cache and scratch file this skill owns.
+`OPENBOT_SKILLS_CONFIG` overrides the config file path and
+`OPENBOT_SKILLS_STATE` overrides the state folder for tests and maintenance.
 
 ## Declared state
 
@@ -77,7 +87,7 @@ Ships with the skill, so every host reads the same standard.
   "accounts": [{"id": "account.example", "match": "example", "lane": "owner"}],
   "checks_disabled": [{"id": "tool.gh", "reason": "this host never talks to GitHub"}],
   "state_version": 1,
-  "directives_path": "~/.config/openbot-skills/directives.md",
+  "directives_path": "",
   "header_note": "Read this file alongside `_my_agent_notes.md`.",
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",
@@ -106,8 +116,8 @@ Ships with the skill, so every host reads the same standard.
   listed under `UNEXPECTED`, so a park cannot quietly rot.
 - **`state_version`** is written by `hm apply` when no `host` line is left. It
   says what this host has accepted, not what the standard says today.
-- **`directives_path`** points at the owner's standing rules; the default lives in
-  the shared `openbot-skills` config root, never inside a skill folder. The file
+- **`directives_path`** points at the owner's standing rules; empty means
+  `<Shared>/openbot-config/directives.md`, never inside a skill folder. The file
   format is in `references/directives-schema.md`.
 - **`header_note`** and **`role_heading`** frame a workspace `AGENTS.md`: the
   header note sits under the `# Standing Directives (<Name>)` heading, and the
@@ -117,9 +127,8 @@ Ships with the skill, so every host reads the same standard.
   workspaces. The default `agent-` matches OpenBot's workspace folders; a sibling
   folder with another prefix is reported under `UNEXPECTED`.
 - **`chat_db_path`** overrides the OpenBot chat store path. Empty means
-  `<OpenBot config folder>/openbot.db`, where the OpenBot config folder honours
-  `OPENBOT_CONFIG_DIR`, then `$XDG_CONFIG_HOME/OpenBot`, then
-  `~/.config/OpenBot`.
+  `<OpenBot config folder>/openbot.db`, where the OpenBot config folder is
+  `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot`.
 - **`dashboard_timezone`** is the IANA timezone used by the dashboard card
   captions, chart labels and page summary; default `Europe/Istanbul`.
 - **`dashboard_runs`** is how many recent runs feed the runs card, the drift
@@ -135,10 +144,11 @@ from the config or probes the machine, never from hard-coded text in a procedure
 | agent workspaces | `paths.agents_root`, folders starting with `agent_prefix` | `path.agents_root`, `info.agents`, `UNEXPECTED` strays |
 | shared folder | `paths.shared_root` | `path.shared_root`, `disk.shared_root` |
 | skills per workspace | `<workspace>/.agents/skills` and `<workspace>/.claude/skills` | `info.skills` |
-| OpenBot config folder | `OPENBOT_CONFIG_DIR`, `$XDG_CONFIG_HOME/OpenBot`, `~/.config/OpenBot` | dashboard checks, `dashboard.content`, `openbot.chat_store` |
+| shared config root | `<Shared>/openbot-config` (resolver order in the overview above) | every skill config, state and temp file |
+| OpenBot config folder | `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot` | dashboard checks, `dashboard.content`, `openbot.chat_store` |
 | dashboard template | `references/dashboard.md`, rendered by `scripts/dashboard.py` | `dashboard.content`; gate `scripts/dashboard_gate.py` |
-| standing directives | `directives_path` | `directives.workspaces` |
-| host verify history | `$XDG_STATE_HOME/openbot-skills/host-manager/history.jsonl` (or `OPENBOT_SKILLS_STATE`) | `history.verify` |
+| standing directives | `directives_path` (empty means `<Shared>/openbot-config/directives.md`) | `directives.workspaces` |
+| host verify history | `<Shared>/openbot-config/state/host-manager/history.jsonl` (or `OPENBOT_SKILLS_STATE`) | `history.verify` |
 | routine gate fingerprints | the same state folder | routine gate scripts |
 
 ### Bootstrap keys

@@ -46,14 +46,16 @@ bin/hm register   # export this host into the hosts repository, one file
 ## Setup
 
 Run `python3 scripts/setup.py` once; it probes the two folders and local OpenBot
-chat store and writes `~/.config/openbot-skills/host-manager.json` (`%APPDATA%`
-on Windows), overridable with `OPENBOT_SKILLS_CONFIG`. Every command exits 2 with
-the setup command when it is missing. `--set key=<value>` sets a probe or
+chat store and writes `<Shared>/openbot-config/config/host-manager.json`. State,
+history and gate fingerprints live under the same root's `state` folder. The
+root resolver order and `--shared-root` / `OPENBOT_SKILLS_HOME` overrides are in
+`references/state.md`; a missing or ambiguous root prints `ASK:` and exits 2,
+and old per-user folders are never read or written. Every command exits 2 with
+the setup command when config is missing. `--set key=<value>` sets a probe or
 dashboard key, `--scaffold` writes the directives skeleton from
 `references/directives-schema.md`, and `hm register` remembers bootstrap keys.
 `config.example.json` lists keys; `references/state.md`, `verbs.md`,
-`dashboard.md` and `proof.md` hold the rest. Exit codes: 0 success, 1 error or
-bad usage, 2 setup required, 3 drift.
+`dashboard.md` and `proof.md` hold the rest. Exit codes: 0 success; 1 error or bad usage; 2 setup required; 3 drift.
 
 ## Independence
 
@@ -64,12 +66,12 @@ file. Every other command answers from the machine and this config alone.
 
 ## Standing directives
 
-The owner's rules live in one file at `directives_path`
-(`~/.config/openbot-skills/directives.md` by default), never in this repository.
-`hm verify` compares each workspace `AGENTS.md` block: `in-sync` is clean; one
-older block or a fresh workspace with a clear role section is `host` lane and
-`hm apply` carries the block; a split or broken boundary is `owner` lane and no
-command rewrites it. Format in `references/directives-schema.md`.
+The owner's rules live in one file at `directives_path` (empty means
+`<Shared>/openbot-config/directives.md`), never in this repository. `hm verify`
+compares each workspace `AGENTS.md` block: `in-sync` is clean; one older block or
+a fresh workspace with a clear role section is `host` lane closed by `hm apply`;
+a split or broken boundary is `owner` lane and no command rewrites it.
+Format in `references/directives-schema.md`.
 
 ## Routines
 

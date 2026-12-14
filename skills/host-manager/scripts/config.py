@@ -1,21 +1,26 @@
 """This skill's own config, one file per host.
 
-It lives outside the skill folder, so a new revision never erases it:
+It lives outside the skill folder, inside the shared OpenBot config tree:
 
-    ~/.config/openbot-skills/host-manager.json
+    <Shared>/openbot-config/config/host-manager.json
 
-Override the location with OPENBOT_SKILLS_CONFIG. No other skill reads this
-file and this module reads no other skill's file.
+The root resolves from OPENBOT_SKILLS_HOME, OPENBOT_SHARED_DIR, OPENBOT_HOME,
+walking up from the working directory and the running script for an OpenBot root
+with Agents and Shared, then ~/OpenBot/Shared/openbot-config when it exists.
+OPENBOT_SKILLS_CONFIG overrides the config file path explicit for tests and
+maintenance; OPENBOT_SKILLS_STATE overrides the state folder. No other skill
+reads this file and this module reads no other skill's file.
 
 The config holds intent: what this host must have, which repositories it
 follows, which accounts it expects, which checks it has parked, and the declared
 version it has accepted. Facts about the machine are probed, never stored here.
 
 A few host files sit beside it as config keys: `directives_path` (the owner's
-standing directives, carried into every workspace), `chat_db_path` (the OpenBot
-chat store, empty means the store inside the OpenBot config folder),
-`header_note` and `role_heading` (how a workspace `AGENTS.md` is framed) and
-`agent_prefix` (which folders under the agents root are agent workspaces).
+standing directives, carried into every workspace; empty means
+<root>/directives.md), `chat_db_path` (the OpenBot chat store, empty means the
+store inside the OpenBot config folder), `header_note` and `role_heading` (how a
+workspace `AGENTS.md` is framed) and `agent_prefix` (which folders under the
+agents root are agent workspaces).
 
 Three bootstrap keys do sit here: `host_name`, `hosts_repo` and `hosts_remote`
 remember which slug and which clone this host registers into, so a second
@@ -29,6 +34,7 @@ import pathlib
 import sys
 
 SLUG = "host-manager"
+CONFIG_HOME_NAME = "openbot-config"
 
 
 class Parser(argparse.ArgumentParser):
@@ -47,7 +53,7 @@ DEFAULTS = {
     "accounts": [],
     "checks_disabled": [],
     "state_version": 0,
-    "directives_path": "~/.config/openbot-skills/directives.md",
+    "directives_path": "",
     "header_note": "Read this file alongside `_my_agent_notes.md`.",
     "role_heading": "# Role Specifics",
     "agent_prefix": "agent-",
@@ -74,15 +80,84 @@ class MeFolderUnknown(Exception):
     """This run cannot name the agent folder it belongs to."""
 
 
+def _openbot_root(start):
+    try:
+        current = pathlib.Path(start).resolve()
+    except OSError:
+        return None
+    for folder in (current, *current.parents):
+        if (folder / "Agents").is_dir() and (folder / "Shared").is_dir():
+            return folder
+    return None
+
+
+def _config_candidates():
+    out = []
+    shared = os.environ.get("OPENBOT_SHARED_DIR")
+    if shared:
+        out.append(pathlib.Path(shared).expanduser() / CONFIG_HOME_NAME)
+    openbot_home = os.environ.get("OPENBOT_HOME")
+    if openbot_home:
+        out.append(pathlib.Path(openbot_home).expanduser() / "Shared" / CONFIG_HOME_NAME)
+    for start in (pathlib.Path.cwd(), pathlib.Path(__file__).resolve().parent):
+        root = _openbot_root(start)
+        if root:
+            out.append(root / "Shared" / CONFIG_HOME_NAME)
+    home = pathlib.Path.home()
+    fallback = home / "OpenBot" / "Shared" / CONFIG_HOME_NAME
+    if fallback.exists() or ((home / "OpenBot" / "Agents").is_dir()
+                             and (home / "OpenBot" / "Shared").is_dir()):
+        out.append(fallback)
+    unique = []
+    seen = set()
+    for path in out:
+        key = str(path.resolve())
+        if key not in seen:
+            seen.add(key)
+            unique.append(path)
+    return unique
+
+
+def config_home():
+    """The shared openbot-config root for this host."""
+    override = os.environ.get("OPENBOT_SKILLS_HOME")
+    if override:
+        return pathlib.Path(override).expanduser()
+    candidates = _config_candidates()
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        raise ConfigMissing(
+            "no OpenBot root found with Agents and Shared folders; "
+            "run scripts/setup.py --shared-root <Shared path>"
+        )
+    listing = ", ".join(str(path) for path in candidates)
+    raise ConfigMissing(
+        f"more than one OpenBot Shared folder found ({listing}); "
+        "run scripts/setup.py --shared-root <Shared path>"
+    )
+
+
 def config_path():
     override = os.environ.get("OPENBOT_SKILLS_CONFIG")
     if override:
         return pathlib.Path(override).expanduser()
-    if os.name == "nt" and os.environ.get("APPDATA"):
-        return pathlib.Path(os.environ["APPDATA"]) / "openbot-skills" / f"{SLUG}.json"
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = pathlib.Path(xdg) if xdg else pathlib.Path("~/.config").expanduser()
-    return base / "openbot-skills" / f"{SLUG}.json"
+    return config_home() / "config" / f"{SLUG}.json"
+
+
+def state_dir():
+    override = os.environ.get("OPENBOT_SKILLS_STATE")
+    if override:
+        return pathlib.Path(override).expanduser()
+    return config_home() / "state" / SLUG
+
+
+def temp_root():
+    return config_home() / "temp" / SLUG
+
+
+def default_directives_path():
+    return str(config_home() / "directives.md")
 
 
 def load():
@@ -105,6 +180,8 @@ def _read_local(path):
             merged["paths"].update(value)
         else:
             merged[key] = value
+    if not merged.get("directives_path"):
+        merged["directives_path"] = default_directives_path()
     for key in PATH_KEYS:
         if merged.get(key):
             merged[key] = os.path.expanduser(str(merged[key]))

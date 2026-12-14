@@ -4,13 +4,20 @@
 expect  v  python3 <skill-dir>/scripts/ela_comfy.py setup --check
 expect  v  cd skills/<slug> && python3 scripts/setup.py
 expect  v  ~/OpenBot/Agents
-expect  v  ~/.config/openbot-skills/agent-designer.json
-expect  v  .config/openbot-skills/<slug>.json
-expect  v  %APPDATA%\openbot-skills\agent-designer.json
-expect  v  $XDG_CONFIG_HOME/openbot-skills/x.json
+expect  v  ~/OpenBot/Shared/openbot-config/config/agent-manager.json
+expect  v  <Shared>/openbot-config/state/host-manager/history.jsonl
+expect  v  $OPENBOT_SKILLS_HOME/config/<slug>.json
+expect  v  $OPENBOT_SHARED_DIR/openbot-config/temp/<slug>/<run>/
+expect  v  <Shared>/openbot-config/temp/cloudflare-worker-site-releases/<run>/
+expect  v  $OPENBOT_HOME/Shared/openbot-config/directives.md
 expect  v  $OPENBOT_AGENTS_ROOT/Agents/<agent>
-expect  v  %TEMP%\skill-config\agent-designer.json
-expect  v  $TMPDIR/skill-test
+expect  x  ~/.config/openbot-skills/agent-designer.json  slug legacy  why old per-user config root is no longer accepted
+expect  x  .config/openbot-skills/<slug>.json  slug legacy  why old per-user config root without a home prefix
+expect  x  ~/.local/state/openbot-skills/host-manager/history.jsonl  slug legacy  why old per-user state root is no longer accepted
+expect  x  %APPDATA%\openbot-skills\agent-designer.json  slug legacy  why Windows per-user config root was retired
+expect  x  $XDG_CONFIG_HOME/openbot-skills/x.json  slug legacy  why XDG config root was retired
+expect  x  %TEMP%\skill-config\agent-designer.json  slug legacy  why Windows temp env var is outside the shared temp rule
+expect  x  $TMPDIR/skill-test  slug legacy  why system temp env var is outside the shared temp rule
 expect  x  python3 scripts/x.py 2>/dev/null  slug devnull  why POSIX null device inside a command a reader copies
 expect  v  #!/usr/bin/env python3
 expect  v  https://github.com/cemcakirlar/openbot-skills/blob/main/README.md

@@ -1,13 +1,17 @@
 """Per-host configuration for this skill.
 
-The config file lives outside the skill folder, so installing a new revision
-never erases it:
+The config file lives outside the skill folder, inside the shared OpenBot config
+tree:
 
-    ~/.config/openbot-skills/dokploy-resource-setup.json, or %APPDATA% on Windows
+    <Shared>/openbot-config/config/dokploy-resource-setup.json
 
-Override the location with OPENBOT_SKILLS_CONFIG. The panel address is the only
-value stored here; the API key lives in the OpenBot vault as DOKPLOY_API_KEY
-and reaches the command through the environment on every call.
+The root resolves from OPENBOT_SKILLS_HOME, OPENBOT_SHARED_DIR, OPENBOT_HOME,
+walking up from the working directory and the running script for an OpenBot root
+with Agents and Shared, then ~/OpenBot/Shared/openbot-config when it exists.
+OPENBOT_SKILLS_CONFIG overrides the file path explicit for tests and
+maintenance. The panel address is the only value stored here; the API key lives
+in the OpenBot vault as DOKPLOY_API_KEY and reaches the command through the
+environment on every call.
 """
 
 import json
@@ -15,6 +19,7 @@ import os
 import pathlib
 
 SLUG = "dokploy-resource-setup"
+CONFIG_HOME_NAME = "openbot-config"
 
 DEFAULTS = {
     "panel_url": "",
@@ -25,27 +30,79 @@ class ConfigMissing(Exception):
     pass
 
 
-def config_root():
-    """Where this host keeps skill config.
+def _openbot_root(start):
+    try:
+        current = pathlib.Path(start).resolve()
+    except OSError:
+        return None
+    for folder in (current, *current.parents):
+        if (folder / "Agents").is_dir() and (folder / "Shared").is_dir():
+            return folder
+    return None
 
-    %APPDATA% on Windows, then $XDG_CONFIG_HOME, then ~/.config, so a host that
-    sets nothing keeps working and a Windows host never gets a POSIX folder.
-    """
-    if os.name == "nt":
-        base = os.environ.get("APPDATA")
-        if base:
-            return pathlib.Path(base) / "openbot-skills"
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    if xdg:
-        return pathlib.Path(xdg) / "openbot-skills"
-    return pathlib.Path("~/.config/openbot-skills").expanduser()
+
+def _config_candidates():
+    out = []
+    shared = os.environ.get("OPENBOT_SHARED_DIR")
+    if shared:
+        out.append(pathlib.Path(shared).expanduser() / CONFIG_HOME_NAME)
+    openbot_home = os.environ.get("OPENBOT_HOME")
+    if openbot_home:
+        out.append(pathlib.Path(openbot_home).expanduser() / "Shared" / CONFIG_HOME_NAME)
+    for start in (pathlib.Path.cwd(), pathlib.Path(__file__).resolve().parent):
+        root = _openbot_root(start)
+        if root:
+            out.append(root / "Shared" / CONFIG_HOME_NAME)
+    home = pathlib.Path.home()
+    fallback = home / "OpenBot" / "Shared" / CONFIG_HOME_NAME
+    if fallback.exists() or ((home / "OpenBot" / "Agents").is_dir()
+                             and (home / "OpenBot" / "Shared").is_dir()):
+        out.append(fallback)
+    unique = []
+    seen = set()
+    for path in out:
+        key = str(path.resolve())
+        if key not in seen:
+            seen.add(key)
+            unique.append(path)
+    return unique
+
+
+def config_home():
+    override = os.environ.get("OPENBOT_SKILLS_HOME")
+    if override:
+        return pathlib.Path(override).expanduser()
+    candidates = _config_candidates()
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        raise ConfigMissing(
+            "no OpenBot root found with Agents and Shared folders; "
+            "run scripts/setup.py --shared-root <Shared path>"
+        )
+    listing = ", ".join(str(path) for path in candidates)
+    raise ConfigMissing(
+        f"more than one OpenBot Shared folder found ({listing}); "
+        "run scripts/setup.py --shared-root <Shared path>"
+    )
 
 
 def config_path():
     override = os.environ.get("OPENBOT_SKILLS_CONFIG")
     if override:
         return pathlib.Path(override).expanduser()
-    return config_root() / f"{SLUG}.json"
+    return config_home() / "config" / f"{SLUG}.json"
+
+
+def state_dir():
+    override = os.environ.get("OPENBOT_SKILLS_STATE")
+    if override:
+        return pathlib.Path(override).expanduser()
+    return config_home() / "state" / SLUG
+
+
+def temp_root():
+    return config_home() / "temp" / SLUG
 
 
 def load():
