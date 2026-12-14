@@ -9,16 +9,15 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | Skill | What it does | Setup |
 | --- | --- | --- |
 | [agent-manager](skills/agent-manager/SKILL.md) | Runs the fleet: creates a teammate, audits, updates, promotes notes, reviews recent agent chats for friction, keeps its own routines installed and retires | needs the agents folder, local chat store and a local directives file |
-| [cloudflare-worker-site-releases](skills/cloudflare-worker-site-releases/SKILL.md) | Ships a Worker-hosted site with version, changelog and tag in agreement, verifies it live, rolls it back | needs a Cloudflare account; the token comes from the environment |
-| [dokploy-resource-setup](skills/dokploy-resource-setup/SKILL.md) | Creates a remote Postgres and the app beside it on a Dokploy panel, over the safest connection path | needs the panel address |
+| [cloudflare-worker-site-releases](skills/cloudflare-worker-site-releases/SKILL.md) | Ships a Worker-hosted site with version, changelog and tag in agreement, verifies it live, rolls it back | needs a Cloudflare account; the token comes from the OpenBot vault or environment |
+| [dokploy-resource-setup](skills/dokploy-resource-setup/SKILL.md) | Creates a remote Postgres and the app beside it on a Dokploy panel, over the safest connection path | needs the panel address; the panel key comes from the OpenBot vault or environment |
 | [host-manager](skills/host-manager/SKILL.md) | Takes a bare machine to a fleet-ready host and keeps it there: update the declared state, verify the machine against it, apply the diff, then register the host into a hosts repository as one file. Use on a new host, after a machine drifts, or when a working host has to enter the fleet's record. | needs one host value |
 | [local-skill-publishing](skills/local-skill-publishing/SKILL.md) | Publishes a settled skill edit as a new revision and proves every installed copy is current | none |
 | [marketplace-skill-forking](skills/marketplace-skill-forking/SKILL.md) | Turns a read-only marketplace skill into one editable local copy, without two versions installed | none |
-| [openbot-host-on-dokploy](skills/openbot-host-on-dokploy/SKILL.md) | Creates an OpenBot host as a Dokploy compose app, deploys it, registers it with a one-time claim and sets its display name | needs one-time setup (panel, project, template repo) and the panel key |
+| [openbot-host-on-dokploy](skills/openbot-host-on-dokploy/SKILL.md) | Creates an OpenBot host as a Dokploy compose app, deploys it, registers it with a one-time claim and sets its display name | needs one-time setup (panel, project, template repo) and the panel key from the OpenBot vault or environment |
 | [portable-skill-repo-porting](skills/portable-skill-repo-porting/SKILL.md) | Turns local skills into one public repository with a probe-first setup and a portability gate | none |
 | [product-brief](skills/product-brief/SKILL.md) | Shapes a fuzzy request into a one-page brief with a goal, scope, done checks and pieces | none |
 | [publish-identity-gate](skills/publish-identity-gate/SKILL.md) | Proves what a project is before it gets a label, a category or a card | none |
-| [shared-branch-pr-flow](skills/shared-branch-pr-flow/SKILL.md) | Keeps several hands on one base branch without losing commits | none |
 | [skill-deprecation-handoff](skills/skill-deprecation-handoff/SKILL.md) | Retires a replaced skill with a marker, a removal trigger and repointed references | none |
 
 ## Install
@@ -36,7 +35,7 @@ Any agent that reads `SKILL.md` skills:
 
 ```bash
 npx skills add cemcakirlar/openbot-skills --list
-npx skills add cemcakirlar/openbot-skills --skill shared-branch-pr-flow
+npx skills add cemcakirlar/openbot-skills --skill host-manager
 ```
 
 ## Setup contract
@@ -62,6 +61,24 @@ usage; `2` setup required (missing or incomplete config, missing vault
 credential, or an `ASK:` answer needed) with the setup command printed; `3` and
 above only for a script-specific non-error result documented in its docstring
 and `SKILL.md`. Routine gates exit `0` with their `wakeAgent` decision.
+
+### Secret keys
+
+A secret key is never stored in a skill config, a repository file or a chat
+message. Every skill follows one lookup order:
+
+1. Call `openbot.list_api_keys` and use the saved key from the OpenBot vault
+   when it exists, passing only its returned file path in the environment of the
+   single command that needs it.
+2. If the vault has no matching key, use the same-named environment variable
+   already set on the host.
+3. If neither exists, call `openbot.request_api_key` with the variable name so
+   the owner enters the value in the secure form and OpenBot saves it in the
+   vault. If the owner pastes a key into chat, save it at once with
+   `openbot.save_api_key` and never repeat it.
+
+Scripts read the key from the environment and exit `2` with the setup or secure
+request step when it is missing.
 
 ### Who writes a skill's own values
 

@@ -17,8 +17,8 @@ a hosts repository, one file, when someone asks for it.
 - Someone asks what this machine has, what it lacks, and what is odd about it.
 - A working host has to enter the fleet's record, so the next one starts from it.
 
-When not to use: agent profiles (`agent-manager`), repositories and deploys
-(`repo-bootstrap`), installing OpenBot itself, or editing a host file by hand.
+When not to use: agent profiles, creating repositories or deploys, installing
+OpenBot itself, or editing a host file by hand.
 
 ## Procedure
 

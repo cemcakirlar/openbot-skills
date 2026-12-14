@@ -34,20 +34,21 @@ config standard, `~/.config/openbot-skills/dokploy-resource-setup.json` (or
 `OPENBOT_SKILLS_CONFIG` overrides the location. The `DOKPLOY_URL` environment
 variable wins over the stored value, so a second panel needs no rewrite.
 
-The panel API key is never stored in this config or in chat. It lives in the
-OpenBot vault as `DOKPLOY_API_KEY`, is read through `openbot.list_api_keys`, and
-is passed only in the environment of the command that needs it. When no saved
-key exists, call `openbot.request_api_key` with name `DOKPLOY_API_KEY`: the
-owner enters it in the secure form and OpenBot saves it in the vault. If a key
-is pasted into chat, save it at once with `openbot.save_api_key` and never
-repeat it.
+The panel API key is never stored in this config or in chat. Resolve
+`DOKPLOY_API_KEY` in one order: call `openbot.list_api_keys` and use the saved
+vault key when it exists; otherwise use `DOKPLOY_API_KEY` from the environment
+when it is already set; otherwise call `openbot.request_api_key` with that name
+so the owner enters it in the secure form and OpenBot saves it in the vault. If
+a key is pasted into chat, save it at once with `openbot.save_api_key` and never
+repeat it. Pass it only in the environment of the single command that needs it.
 
 ## Procedure
 
-1. **Read the panel address from config and the key from the vault.** Do not
-   ask for either again when they exist. Call `openbot.list_api_keys`; when
-   `DOKPLOY_API_KEY` is present, quote the returned path in the environment of
-   the single command that needs it. When it is absent, call
+1. **Read the panel address from config and the key through the secret flow.**
+   Do not ask for either again when they exist. Call `openbot.list_api_keys`;
+   when `DOKPLOY_API_KEY` is present, quote the returned path in the environment
+   of the single command that needs it. Otherwise use `DOKPLOY_API_KEY` from the
+   environment when it is already set. When neither exists, call
    `openbot.request_api_key` with that name and a short title such as "Dokploy
    panel API key"; the owner enters a time-limited key from **Settings → Profile
    → API/CLI Keys** in the secure form. Never print the key or paste it into a

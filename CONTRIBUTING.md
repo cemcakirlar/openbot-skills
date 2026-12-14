@@ -57,8 +57,7 @@ hands share the repository without overwriting each other.
 
 - Squash is fine while yours is the only branch in flight. With two or more
   open, use a merge commit: a squash rewrites the base history the other
-  branches were built on. The skill `shared-branch-pr-flow` in `skills/` holds
-  the full reasoning.
+  branches were built on.
 - If the base moved and the branch no longer applies, merge `origin/main` into
   your branch and push. Never cherry-pick into `main` to get around a conflict.
 

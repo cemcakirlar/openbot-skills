@@ -17,6 +17,9 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Removed
 
+- `shared-branch-pr-flow` is removed now that each worker keeps its own
+  developer folder and clone. `CONTRIBUTING.md` keeps the short merge rule
+  without pointing at a second skill to read.
 - `agent-chat-healthcheck` is no longer a separate skill. Its transcript
   healthcheck procedure, read-only collector and chat-store setup now live in
   `agent-manager`, and its configuration moved into the standard single
@@ -77,11 +80,17 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
-- Both Dokploy skills read `DOKPLOY_API_KEY` from the OpenBot vault through
-  `openbot.list_api_keys`, call `openbot.request_api_key` when it is missing so
-  the owner enters it in the secure form, and save a pasted key immediately with
-  `openbot.save_api_key`; no key is requested or repeated in chat. Each skill
-  keeps its own config file in the shared `openbot-skills/<slug>.json` standard.
+- Secret keys follow one lookup order across skills: OpenBot vault through
+  `openbot.list_api_keys` first, then the same-named environment variable when
+  it is already set, then the secure `openbot.request_api_key` form saved in the
+  vault, with `openbot.save_api_key` for a key pasted into chat.
+  `cloudflare-worker-site-releases` and both Dokploy skills document and use
+  this order; no key is requested or repeated in chat. Each skill keeps its own
+  config file in the shared `openbot-skills/<slug>.json` standard. `AGENTS.md`
+  and `README.md` state the flow as the repository rule.
+- `host-manager` no longer names `agent-manager` or `repo-bootstrap` in its
+  scope note; the boundary is described in plain words so the skill stays
+  independent of other skills. `AGENTS.md` records the same independence rule.
 - Exit codes share one convention across skills: `0` success, `1` general error
   or bad usage, `2` setup required (missing or incomplete config, missing vault
   key, or an `ASK:` answer needed), and `3` and above only for a script's own

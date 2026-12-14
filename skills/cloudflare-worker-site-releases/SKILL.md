@@ -48,9 +48,16 @@ release can be restored with one command.
    says what the change does, not the version number. It is the first place to
    read when a release has to be undone.
 7. **Deploy.** Run `pnpm deploy` from the repository root; the script should
-   build first and then call `wrangler deploy`. Pass `CLOUDFLARE_API_TOKEN` and
-   `CLOUDFLARE_ACCOUNT_ID` from the environment or the host's secret store, never
-   in the repository or the shell history. With no token, use `wrangler login`.
+   build first and then call `wrangler deploy`. Resolve `CLOUDFLARE_API_TOKEN`
+   through the standard secret flow: call `openbot.list_api_keys` and use the
+   saved vault entry when it exists; otherwise use `CLOUDFLARE_API_TOKEN` from
+   the environment when it is already set; otherwise call
+   `openbot.request_api_key` so the owner enters it in the secure form and
+   OpenBot saves it in the vault, or call `openbot.save_api_key` at once if the
+   owner pastes it into chat. Read `CLOUDFLARE_ACCOUNT_ID` from the environment
+   or ask the owner for it. Pass both only in the environment of the single
+   deploy command, never in a repository file or the shell history. With no
+   token and the owner's agreement, `wrangler login` is the browser fallback.
    The first deploy has no previous release to return to, so it needs explicit
    approval, and the right to delete the Worker is agreed with the owner first.
 8. **Verify on the live site.** Open the custom domain in a real browser: HTTP
