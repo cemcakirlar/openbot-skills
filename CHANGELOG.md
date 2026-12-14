@@ -126,6 +126,16 @@ OpenBot's library and moves when that one skill is republished.
   assistant. A folder with no entry still shows up, so a real stray one is not
   hidden. The declared version goes to 4.
 
+### Fixed
+
+- `host-manager`'s dashboard result fingerprint ignores per-check `detail` text
+  as well as `recorded_at`. Probes such as `openbot.chat_store` and
+  `history.verify` put a running message or record count in `detail`, which made
+  two clean verify runs produce different fingerprints, so the page looked
+  stale after every `hm verify` and the daily refresh routine could wake for
+  nothing. The fingerprint still covers exit code, counts, versions, host,
+  unexpected lines and each row's `id`, `status`, `lane` and `fix`.
+
 ### Changed
 
 - Secret keys follow one lookup order across skills: OpenBot vault through

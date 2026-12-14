@@ -112,13 +112,35 @@ def age_seconds(entry):
     return max(0.0, (datetime.now(timezone.utc) - moment).total_seconds())
 
 
+FINGERPRINT_ROW_FIELDS = ("id", "status", "lane", "fix")
+
+
+def fingerprint_rows(rows):
+    """Keep only the verdict fields of declared and drift rows.
+
+    `detail` is left out on purpose: probes such as `openbot.chat_store` and
+    `history.verify` put a running message or record count there, so the text
+    changes on every verify even when the verdict stays clean.
+    """
+    if not isinstance(rows, list):
+        return rows
+    out = []
+    for row in rows:
+        if isinstance(row, dict):
+            out.append({key: row.get(key) for key in FINGERPRINT_ROW_FIELDS})
+        else:
+            out.append(row)
+    return out
+
+
 def result_fingerprint(entry):
     """A stable id for one verify result.
 
-    `recorded_at` is left out on purpose: a clean run repeated next week has the
-    same result, and rewriting the page every week with only a new clock time
-    would wake the routine model for nothing. Any change in exit code, counts,
-    rows, versions or unexpected lines changes the fingerprint.
+    `recorded_at` and per-check `detail` text are left out on purpose: a clean
+    run repeated next week has the same result, and rewriting the page with only
+    a new clock time or a changed message count would wake the routine model for
+    nothing. Any change in exit code, counts, versions, host, unexpected lines,
+    or a row's id, status, lane or fix changes the fingerprint.
     """
     if entry is None:
         payload = {"history": "empty"}
@@ -126,9 +148,10 @@ def result_fingerprint(entry):
         payload = {
             key: entry.get(key)
             for key in ("host", "status", "exit", "declared_version",
-                        "accepted_version", "counts", "declared", "drift",
-                        "unexpected")
+                        "accepted_version", "counts", "unexpected")
         }
+        payload["declared"] = fingerprint_rows(entry.get("declared"))
+        payload["drift"] = fingerprint_rows(entry.get("drift"))
     raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 

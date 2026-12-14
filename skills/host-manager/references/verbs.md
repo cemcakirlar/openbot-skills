@@ -78,8 +78,11 @@ python3 scripts/dashboard.py page     # markdown for dashboard_page write
 
 `scripts/dashboard_gate.py` runs before the page-refresh routine, compares the
 page marker with the last result fingerprint, and prints `{"wakeAgent": false}`
-while the page is current. It stores the last checked fingerprint in
-`dashboard-gate.json` in the skill state folder. The routine procedure is
+while the page is current. The fingerprint covers the verdict, counts, versions,
+host, unexpected lines and each row's `id`, `status`, `lane` and `fix`; it
+ignores `recorded_at` and per-check `detail` text, so a repeated clean verify
+with a new message or record count leaves the page current. It stores the last
+checked fingerprint in `dashboard-gate.json` in the skill state folder. The routine procedure is
 `references/routines/dashboard-refresh.md`; cards refresh through OpenBot's
 `refresh` plan without a routine model turn.
 

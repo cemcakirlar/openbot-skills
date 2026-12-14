@@ -204,8 +204,16 @@ def main():
         "status": "drift", "exit": 3,
         "declared_version": 6, "accepted_version": 6,
         "counts": {"ok": 16, "drift": 1, "unexpected": 0},
-        "declared": [{"id": "tool.python3", "status": "ok", "detail": "3.12.3",
-                      "lane": "owner", "fix": ""}],
+        "declared": [
+            {"id": "tool.python3", "status": "ok", "detail": "3.12.3",
+             "lane": "owner", "fix": ""},
+            {"id": "openbot.chat_store", "status": "ok",
+             "detail": "10275 messages at ~/.config/OpenBot/openbot.db",
+             "lane": "owner", "fix": ""},
+            {"id": "history.verify", "status": "ok",
+             "detail": "35 records, last 0.0h ago (exit 3)",
+             "lane": "owner", "fix": ""},
+        ],
         "drift": [{"id": "dashboard.content", "status": "drift",
                    "detail": "page stale", "lane": "owner",
                    "fix": "run generator"}],
@@ -237,7 +245,8 @@ def main():
            "1 açık fark" in page
            and "1 | Açık fark | son doğrulama | bad" in page
            and "| `dashboard.content` | drift | owner | run generator |" in page
-           and "**1 kontrol temiz:** `tool.python3`" in page
+           and "**3 kontrol temiz:** `tool.python3`, `openbot.chat_store`, "
+               "`history.verify`" in page
            and "| 14 Ara 2026 22:08 | 3 | 16 | 1 | 0 |" in page
            and dashboard.marker_fingerprint(page)
            == dashboard.result_fingerprint(entries[-1]), page)
@@ -374,9 +383,36 @@ def main():
     fresh_payload = json.loads(json.dumps(second_payload))
     fresh_payload["counts"] = {"ok": 17, "drift": 0, "unexpected": 0}
     fresh_payload["exit"] = 0
+    for row in fresh_payload["declared"]:
+        if row["id"] == "openbot.chat_store":
+            row["detail"] = "10276 messages at ~/.config/OpenBot/openbot.db"
+        elif row["id"] == "history.verify":
+            row["detail"] = "36 records, last 0.0h ago (exit 0)"
+    expect("fingerprint ignores recorded time and volatile check details",
+           dashboard.result_fingerprint(fresh_payload)
+           == dashboard.result_fingerprint(second_payload),
+           dashboard.result_fingerprint(fresh_payload))
+    verdict_changed = json.loads(json.dumps(fresh_payload))
+    verdict_changed["declared"][0]["status"] = "drift"
+    expect("fingerprint changes when a check status changes",
+           dashboard.result_fingerprint(verdict_changed)
+           != dashboard.result_fingerprint(fresh_payload),
+           dashboard.result_fingerprint(verdict_changed))
+    fix_changed = json.loads(json.dumps(fresh_payload))
+    fix_changed["declared"][0]["fix"] = "install Python 3.12"
+    expect("fingerprint changes when a row fix changes",
+           dashboard.result_fingerprint(fix_changed)
+           != dashboard.result_fingerprint(fresh_payload),
+           dashboard.result_fingerprint(fix_changed))
     journal.append(fresh_payload, host="test-host",
                    recorded_at=journal.now())
     entries3 = journal.read()
+    line = probe.dashboard_content(item, cfg)
+    expect("page stays current across a repeated clean result with new detail text",
+           line.status == "ok", str(line))
+    _, lines = run(dashboard_gate, [])
+    expect("dashboard gate sleeps when only volatile detail text changed",
+           asleep(lines), "\n".join(lines[-2:]))
     write_surfaces(entries3[:-1], entries3)
     line = probe.dashboard_content(item, cfg)
     expect("card still showing the previous result is tolerated inside its refresh window",

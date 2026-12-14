@@ -116,11 +116,15 @@ python3 scripts/dashboard_gate.py --force    # wake now and store the state
 ```
 
 `dashboard_gate.py` compares the fingerprint of the last verify result with the
-marker in the stored page. The fingerprint covers the result, counts, rows,
-versions, host and unexpected lines, and deliberately leaves out `recorded_at`:
-a repeated clean verify has the same result, so only a changed verify result
-wakes the routine. The gate stores the last checked fingerprint in
-`dashboard-gate.json` in the skill state folder. A missing config or an
+marker in the stored page. The fingerprint covers the result, counts, versions,
+host and unexpected lines, plus each declared and drift row's `id`, `status`,
+`lane` and `fix`. It deliberately leaves out `recorded_at` and per-check
+`detail` text: probes such as `openbot.chat_store` and `history.verify` put a
+running message or record count in `detail`, so a repeated clean verify would
+otherwise change the fingerprint on every run, stale the page and wake the
+routine for nothing. A changed verdict, count or row field still changes the
+fingerprint and wakes the routine. The gate stores the last checked fingerprint
+in `dashboard-gate.json` in the skill state folder. A missing config or an
 unreadable page wakes the agent so the gap is reported; the gate itself always
 prints its `wakeAgent` decision and exits 0.
 
@@ -144,6 +148,8 @@ The declared check `dashboard.content` reports one line under DRIFT when a card
 is missing, its refresh command does not point at `dashboard.py <mode>`, its
 body does not match the v1 template, its refresh failed, the page is missing,
 its stats or sections leave the template, or its marker fingerprint is behind
-the last verify result. A card still showing the previous result is tolerated
-only while the last record is younger than its refresh interval plus one minute.
+the last verify result. A repeated clean verify with only new `recorded_at` or
+volatile `detail` text keeps the same fingerprint and stays current. A card
+still showing the previous result is tolerated only while the last record is
+younger than its refresh interval plus one minute.
 The check only reads OpenBot's store and never rewrites cards or pages.
