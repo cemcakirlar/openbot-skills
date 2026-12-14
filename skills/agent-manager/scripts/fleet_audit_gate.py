@@ -2,20 +2,22 @@
 """Decide whether a fleet audit pass has anything to look at, without a model turn.
 
 OpenBot runs this before each scheduled run of the fleet audit and skips the turn
-when the last printed line is {"wakeAgent": false}. Two things wake it:
+when the last printed line is {"wakeAgent": false}. Three things wake it:
 
 - a file changed since the last pass: any `_my_agent_notes.md`, any `AGENTS.md`,
   or the list of skills installed in a workspace;
-- the last pass is older than the age limit, because a profile, a model or a
-  routine changes in the app and leaves every file on disk untouched.
+- a routine definition changed in the local OpenBot store: name, instruction,
+  active state, schedule or webhook;
+- the last pass is older than the age limit, because a profile or a model changes
+  in the app and leaves every file on disk untouched.
 
     python3 scripts/fleet_audit_gate.py             # wake only on a change
     python3 scripts/fleet_audit_gate.py --force     # wake now, store the state
     python3 scripts/fleet_audit_gate.py --max-age 0 # never wake on age
 
 Exit codes: 0 reached a decision, even when the decision is to stay asleep. A
-missing config or an unreadable folder wakes the agent, so a broken install is
-reported instead of hidden.
+missing config, unreadable folder or unreadable routine store wakes the agent,
+so a broken install is reported instead of hidden.
 """
 
 import argparse
@@ -28,6 +30,7 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import config  # noqa: E402
 import fleet  # noqa: E402
+import routine_health  # noqa: E402
 
 DEFAULT_MAX_AGE = 14
 SKILL_ROOTS = (".agents", ".claude")
@@ -57,8 +60,31 @@ def installed_skills(cfg):
     return names
 
 
+def routine_state(cfg):
+    """Routine definitions as the fleet audit sees them, without chat counts."""
+    _, routines, triggers, webhooks = routine_health.load_snapshot(
+        cfg, with_chat_counts=False)
+    rows = []
+    for routine in routines:
+        rows.append({
+            "routine_id": routine["routine_id"],
+            "agent_id": routine["agent_id"],
+            "name": routine["name"],
+            "instruction": routine["instruction"],
+            "active": routine["active"],
+            "updated_at": routine["updated_at"],
+            "check_script": routine["check_script"],
+            "schedules": sorted(
+                json.dumps(item.get("schedule"), sort_keys=True)
+                for item in triggers.get(routine["routine_id"], [])
+            ),
+            "webhooks": sorted(webhooks.get(routine["routine_id"], [])),
+        })
+    return rows
+
+
 def fingerprint(cfg):
-    """One hash per file an audit reads, then a hash of those plus the skills."""
+    """Hash agent files, skills and routine definitions in one state."""
     root = pathlib.Path(cfg["agents_root"])
     if not root.is_dir():
         raise FileNotFoundError(f"agent folder not found: {root}")
@@ -72,6 +98,10 @@ def fingerprint(cfg):
     for path in sorted(files):
         parts[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
     parts["skills"] = installed_skills(cfg)
+    try:
+        parts["routines"] = routine_state(cfg)
+    except (OSError, ValueError, routine_health.StoreError) as exc:
+        raise ValueError(f"routine store unreadable: {exc}") from None
     digest = hashlib.sha256(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()
     return digest, len(files)
 
@@ -130,7 +160,7 @@ def main(argv):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(fresh, indent=2) + "\n", encoding="utf-8")
     if previous.get("digest"):
-        return wake(f"{count} file(s) changed since {previous.get('at', '?')}")
+        return wake(f"fleet state changed since {previous.get('at', '?')}")
     return wake(f"first pass over {count} file(s)")
 
 

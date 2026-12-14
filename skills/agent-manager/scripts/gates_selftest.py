@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Prove the routine gates decide correctly, on a throwaway fleet.
+"""Prove the routine gates and routine health check decide correctly.
 
 A gate that only gets tested on the machine it was written on is a guess. This
 builds two workspaces and a chat store in a temporary folder, prepares each
 workspace with its role section and notes, points the skill config at them, and
-checks every branch the three gates promise: first pass, unchanged pass, a
-changed file, a stale pass, an installed skill, and a chat store that changed or
-disappeared.
+checks every branch the three gates and routine health promise: first pass,
+unchanged pass, changed file, changed routine, installed skill, stale pass, and
+a chat store that changed or disappeared, plus every routine health flag.
 
     python3 scripts/gates_selftest.py
 
@@ -14,6 +14,7 @@ Exit codes: 0 every case agreed with the promise, 1 at least one did not.
 """
 
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -29,12 +30,13 @@ import config  # noqa: E402
 import fleet  # noqa: E402
 import fleet_audit_gate  # noqa: E402
 import notes_gate  # noqa: E402
+import routine_health  # noqa: E402
 import transcript_gate  # noqa: E402
 import workspace  # noqa: E402
 
 
 def run(module, argv):
-    """Run a gate's main, and return (exit code, last printed line, all lines)."""
+    """Run a script's main, and return (exit code, last printed line, all lines)."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         code = module.main(argv)
@@ -67,6 +69,14 @@ def state(cfg, name):
     return config.state_path(name)
 
 
+def insert_trigger(db, routine_id, schedule, trigger_id=None):
+    db.execute(
+        "insert into projection_routine_triggers "
+        "(trigger_id, routine_id, schedule_json, next_run_at) values (?, ?, ?, ?)",
+        (trigger_id or f"trigger-{routine_id}-{time.time_ns()}", routine_id,
+         json.dumps(schedule), "2026-12-16T05:00:00.000Z"))
+
+
 def main():
     cases = []
     tmp = config.temp_root() / f"gates-{uuid.uuid4().hex[:8]}"
@@ -78,6 +88,29 @@ def main():
 
     workspace_a = tmp / "Agents" / "agent-a"
     workspace_b = tmp / "Agents" / "agent-b"
+
+    chat_db = tmp / "openbot.db"
+    db = sqlite3.connect(str(chat_db))
+    db.execute("create table projection_agents (agent_id text primary key, "
+               "thread_id text, agent_json text)")
+    db.execute("create table projection_threads (thread_id text primary key, "
+               "agent_id text)")
+    db.execute("create table projection_thread_messages (thread_id text, "
+               "created_at text)")
+    db.execute("create table projection_agent_routines (routine_id text primary key, "
+               "agent_id text, name text, instruction text, active integer, "
+               "timezone text, created_at text, updated_at text, check_script text)")
+    db.execute("create table projection_routine_triggers (trigger_id text primary key, "
+               "routine_id text, schedule_json text, next_run_at text)")
+    db.execute("create table projection_routine_webhooks (routine_id text, "
+               "route_id text, event_type text, filters_json text)")
+    db.execute("insert into projection_agents values (?, ?, ?)",
+               ("agent-a", "thread-a", json.dumps({"name": "A"})))
+    db.execute("insert into projection_agents values (?, ?, ?)",
+               ("agent-b", "thread-b", json.dumps({"name": "B"})))
+    db.commit()
+    cfg["chat_db_path"] = str(chat_db)
+    config.save(cfg)
 
     def expect(label, condition, detail=""):
         cases.append((label, condition, detail))
@@ -95,11 +128,24 @@ def main():
     expect("notes gate wakes when a note moves", awake(lines) and
            "changed" in " ".join(lines), " ".join(lines[-2:]))
 
-    # Fleet gate: files, the skill list, and the age limit.
+    # Fleet gate: files, the skill list, routine definitions and the age limit.
     _, _, lines = run(fleet_audit_gate, [])
     expect("fleet gate wakes once on a new fleet", awake(lines), " ".join(lines[-2:]))
     _, _, lines = run(fleet_audit_gate, [])
     expect("fleet gate sleeps when nothing moved", asleep(lines), " ".join(lines))
+    db.execute(
+        "insert into projection_agent_routines values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("routine-gate", "agent-a", "routine-gate", "Daily quiet check.",
+         1, "Europe/Istanbul", "2026-12-01T08:00:00.000Z",
+         "2026-12-01T08:00:00.000Z", "gate.sh"))
+    insert_trigger(db, "routine-gate", {"kind": "daily", "time": "08:00"})
+    db.commit()
+    _, _, lines = run(fleet_audit_gate, [])
+    expect("fleet gate wakes when a routine changes", awake(lines) and
+           "changed" in " ".join(lines), " ".join(lines[-2:]))
+    _, _, lines = run(fleet_audit_gate, [])
+    expect("fleet gate sleeps again after a routine wake", asleep(lines),
+           " ".join(lines))
     skills = workspace_a / ".agents" / "skills" / "an-installed-skill"
     skills.mkdir(parents=True)
     _, _, lines = run(fleet_audit_gate, [])
@@ -115,13 +161,103 @@ def main():
     expect("fleet gate stays quiet when the age limit is off", asleep(lines),
            " ".join(lines))
 
-    # Transcript gate: first pass, unchanged chats, a new message, a missing store.
-    chat_db = tmp / "openbot.db"
-    db = sqlite3.connect(str(chat_db))
-    db.execute("create table projection_thread_messages (thread_id text, created_at text)")
+    # Routine health: clean baseline, then one case for each flag.
+    db.execute("delete from projection_agent_routines")
+    db.execute("delete from projection_routine_triggers")
     db.commit()
-    cfg["chat_db_path"] = str(chat_db)
-    config.save(cfg)
+    quiet = "Read the spec; when nothing changed call routine_no_update and send no message."
+    db.execute(
+        "insert into projection_agent_routines values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("r1", "agent-a", "routine-a", quiet, 1, "Europe/Istanbul",
+         "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z", "a.sh"))
+    insert_trigger(db, "r1", {"kind": "daily", "time": "08:00"})
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    expect("routine health is clean for a healthy routine",
+           code == 0 and "0 finding(s)" in " ".join(lines), " ".join(lines))
+
+    insert_trigger(db, "r1", {"kind": "interval", "amount": 15,
+                              "unit": "minutes",
+                              "anchorAt": "2026-12-15T00:00:00.000Z"})
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    text = " ".join(lines)
+    expect("routine health flags a schedule faster than hourly",
+           code == 3 and "too_frequent" in text and "96 times a day" in text,
+           text)
+    expect("routine health ignores hourly and slower schedules",
+           "24 times a day" not in text, text)
+
+    db.execute(
+        "insert into projection_agent_routines values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("r2", "agent-b", "routine-b", "Do the work.", 1, "Europe/Istanbul",
+         "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z", ""))
+    insert_trigger(db, "r2", {"kind": "daily", "time": "09:00"})
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    text = " ".join(lines)
+    expect("routine health flags an instruction with no quiet case",
+           code == 3 and "no_quiet_case" in text and "B / routine-b" in text,
+           text)
+
+    db.executemany(
+        "insert into projection_thread_messages values (?, ?)",
+        [("thread-a", f"2026-12-15T10:{index // 60:02d}:{index % 60:02d}") for index in range(501)])
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    text = " ".join(lines)
+    expect("routine health flags an active routine on a long chat",
+           code == 3 and "long_chat" in text and "501 messages" in text, text)
+
+    old = (datetime.datetime.now(datetime.timezone.utc)
+           - datetime.timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    db.execute(
+        "insert into projection_agent_routines values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("r3", "agent-b", "routine-paused", quiet, 0, "Europe/Istanbul",
+         old, old, "paused.sh"))
+    insert_trigger(db, "r3", {"kind": "daily", "time": "10:00"})
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    text = " ".join(lines)
+    expect("routine health flags a long-paused routine",
+           code == 3 and "paused_long" in text and "paused for 60 days" in text,
+           text)
+
+    db.execute(
+        "insert into projection_agent_routines values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("r4", "agent-b", "routine-a", quiet, 1, "Europe/Istanbul",
+         "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z", "a.sh"))
+    insert_trigger(db, "r4", {"kind": "daily", "time": "11:00"})
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    text = " ".join(lines)
+    expect("routine health flags duplicate active routines",
+           code == 3 and "duplicate" in text and "same name as" in text
+           and "same instruction as" in text, text)
+
+    db.execute(
+        "insert into projection_agent_routines values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("r5", "agent-b", "routine-no-trigger", quiet, 1, "Europe/Istanbul",
+         "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z", ""))
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    text = " ".join(lines)
+    expect("routine health flags an active routine with no trigger",
+           code == 3 and "no_trigger" in text and "routine-no-trigger" in text,
+           text)
+
+    code, _, lines = run(routine_health, ["--json"])
+    data = json.loads("\n".join(lines))
+    flags = {item["flag"] for item in data["findings"]}
+    expect("routine health JSON carries every expected flag",
+           code == 0 and {"too_frequent", "long_chat", "no_quiet_case",
+                          "paused_long", "duplicate", "no_trigger"} <= flags,
+           str(sorted(flags)))
+    code, _, lines = run(routine_health, ["--db", str(tmp / "missing.db")])
+    expect("routine health exits 2 when the chat store is missing",
+           code == 2 and "not found" in " ".join(lines), " ".join(lines))
+
+    # Transcript gate: first pass, unchanged chats, a new message, a missing store.
     _, _, lines = run(transcript_gate, [])
     expect("transcript gate wakes once on a new chat store", awake(lines) and
            "first pass" in " ".join(lines), " ".join(lines[-2:]))
@@ -146,7 +282,8 @@ def main():
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, three gates on one temp fleet")
+    print(f"selftest: {len(cases)} case(s) ok, three gates and routine health "
+          "on one temp fleet")
     return 0
 
 

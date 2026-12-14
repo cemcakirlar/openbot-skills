@@ -44,6 +44,9 @@ DEFAULTS = {
     "chat_agents_table": "projection_agents",
     "chat_threads_table": "projection_threads",
     "chat_messages_table": "projection_thread_messages",
+    "chat_routines_table": "projection_agent_routines",
+    "chat_routine_triggers_table": "projection_routine_triggers",
+    "chat_routine_webhooks_table": "projection_routine_webhooks",
 }
 
 

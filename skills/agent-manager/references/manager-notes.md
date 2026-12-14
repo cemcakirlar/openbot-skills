@@ -43,16 +43,20 @@ tie there is a wrong pick, not a coin toss.
 | `notes.py create` | a note exists from the template | 0, 1 error or bad usage, 2 setup or a name answer needed |
 | `notes.py promote` | the rule was written first, so the habit can leave the note | 0, 1 error or bad usage, 2 setup required, 3 blocked |
 | `audit.py` | one table of each agent's role section and notes, and every shape finding | 0, 1 error or bad usage, 2 setup required, 3 drift with `--check` |
+| `routine_health.py` | routine frequency, long-chat, quiet-case, pause, duplicate and trigger findings from the local store | 0, 1 error or bad usage, 2 setup or store missing, 3 findings with `--check` |
 | `fleet_window.py` | one read-only, time-boxed transcript window across every local agent | 0, 1 bad argument or unknown agent, 2 store missing or not configured, 3 no messages |
 | `notes_gate.py` | whether a notes pass has a file to read this week | 0 (decision only) |
-| `fleet_audit_gate.py` | the same, plus installed skill names and a 14-day age limit | 0 (decision only) |
+| `fleet_audit_gate.py` | the same, plus installed skill names, routine definitions and a 14-day age limit | 0 (decision only) |
 | `transcript_gate.py` | whether the chat store has changed since the last transcript pass | 0 (decision only) |
 | `routine_spec.py` | the spec rendered, installed gate or live answer check | 0, 1 error or bad usage (including an unknown spec), 2 setup required, 3 drift or missing routine |
 
 The gates exist because a standing routine is only cheap when it can decide, with
-no model turn, that there is nothing to read. `gates_selftest.py` proves every
-branch on a temporary two-workspace fleet, so a gate that only worked on one
-machine fails before it is published.
+no model turn, that there is nothing to read. `routine_health.py` keeps the same
+read-only discipline for routine cost: it reports concrete frequency, quiet-case,
+long-chat, pause, duplicate and trigger findings, and the fleet audit translates
+them. `gates_selftest.py` proves every gate and routine-health branch on a
+temporary two-workspace fleet, so a check that only worked on one machine fails
+before it is published.
 
 Shared exit code convention for these scripts: `0` success, `1` error or bad
 usage, `2` setup required (missing or incomplete config, an `ASK:` answer needed,

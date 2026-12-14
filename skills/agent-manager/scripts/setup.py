@@ -122,8 +122,12 @@ def inspect_chat(path, cfg):
     try:
         names = {row[0] for row in db.execute(
             "select name from sqlite_master where type='table'")}
-        needed = [cfg["chat_agents_table"], cfg["chat_threads_table"],
-                  cfg["chat_messages_table"]]
+        needed = [
+            cfg["chat_agents_table"], cfg["chat_threads_table"],
+            cfg["chat_messages_table"], cfg["chat_routines_table"],
+            cfg["chat_routine_triggers_table"],
+            cfg["chat_routine_webhooks_table"],
+        ]
         missing = [name for name in needed if name not in names]
         if missing:
             return False, "missing table(s): " + ", ".join(missing)
