@@ -125,8 +125,8 @@ not read as "the host is up to date".
 ## 5. This machine, the one the skill was written on
 
 ```text
-$ bin/hm verify
-host-manager verify: declared v4, this host accepted v4
+$ bin/hm verify --no-record
+host-manager verify: declared v5, this host accepted v5
 DECLARED
   tool.python3             3.12.3
   tool.node                26.15.0
@@ -135,13 +135,15 @@ DECLARED
   tool.gh                  present
   path.agents_root         <agents root>
   path.shared_root         <shared root>
-  disk.shared_root         123.7 GB free
+  disk.shared_root         123.2 GB free
   info.agents              6 agent workspaces
-  info.skills              214 installed skill copies
+  info.skills              210 installed skill copies
+  directives.workspaces    one block b95a94cd across 6 workspace(s)
+  openbot.chat_store       10141 messages at <openbot config folder>/openbot.db
   dashboard.card.drift     card 6392e72e present
   dashboard.card.runs      card 5c86166f present
   dashboard.page.last_run  page 62569a95 present
-  history.verify           5 records, last 0.0h ago (exit 0)
+  history.verify           34 records, last 0.0h ago (exit 0)
   repo.openbot-skills      main
 DRIFT
   none
