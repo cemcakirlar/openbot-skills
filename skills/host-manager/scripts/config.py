@@ -10,6 +10,10 @@ file and this module reads no other skill's file.
 The config holds intent: what this host must have, which repositories it
 follows, which accounts it expects, which checks it has parked, and the declared
 version it has accepted. Facts about the machine are probed, never stored here.
+
+Three bootstrap keys do sit here: `host_name`, `hosts_repo` and `hosts_remote`
+remember which slug and which clone this host registers into, so a second
+`hm register` needs no flags. They are machine-local and never enter a host file.
 """
 
 import json
@@ -27,6 +31,9 @@ DEFAULTS = {
     "accounts": [],
     "checks_disabled": [],
     "state_version": 0,
+    "host_name": "",
+    "hosts_repo": "",
+    "hosts_remote": "",
 }
 
 KEYS = set(DEFAULTS)

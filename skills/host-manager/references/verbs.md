@@ -1,6 +1,6 @@
 # The commands
 
-One declared state, three verbs, and an exit code that a routine can read
+One declared state, four verbs, and an exit code that a routine can read
 without parsing prose.
 
 | Command | Writes | Exit 0 | Exit 1 |
@@ -8,6 +8,7 @@ without parsing prose.
 | `hm update` | the configured clones only | every clone fetched | a clone is missing or its fetch failed |
 | `hm verify` | one history record, nothing on the host | nothing differs | at least one line under `DRIFT` |
 | `hm apply` | folders, clones, the config | nothing differs after the run | a line still differs |
+| `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, or the push failed |
 
 ## `hm update`
 
@@ -89,3 +90,66 @@ signing in to an account is a person's act. The line says what to run.
 
 A second run finds nothing to change, prints `no change`, and exits with the same
 code `verify` would give, so a routine can loop on it safely.
+
+## `hm register`
+
+```bash
+bin/hm register                      # export this host, commit one file, keep it local
+bin/hm register --push               # the same, then send the commit to origin
+bin/hm register --name cennet        # the slug to write, when the hostname is no name
+bin/hm register --repo <path>        # the clone to write into
+bin/hm register --remote <url>       # open that clone from this remote, when it is absent
+bin/hm register --dry-run            # print the file, write nothing
+bin/hm register --force              # write over a registered file that differs
+```
+
+One direction: the machine exports what it declares into `hosts/<name>/host.json`
+in a clone of the hosts repository. No other host file is read, nothing is
+scanned, no folder is created for a host that is not asking. The reverse flow,
+building a machine from a file, is the repository's own business.
+
+The file is built from the config, one field at a time, and nothing else:
+
+| Host file | Comes from |
+|---|---|
+| `schema` | the constant `1` |
+| `host` | `--name`, else `host_name` in the config, else the machine hostname |
+| `paths` | the two config paths, as written, `~` kept |
+| `repos` | the config repos, fields `id`, `path`, `remote`, `scope` |
+| `accounts` | the config accounts, fields `id`, `match`, `lane` |
+| `checks_disabled` | the config parks, fields `id`, `reason` |
+| `state_version` | the version this host accepted, not the standard's version |
+
+Before anything is written the document is checked against the schema that lives
+in the same clone: required keys, `additionalProperties`, patterns, enums and
+minimums. A file that leaves the contract is printed one line per problem and
+nothing is written, because a record nobody can check is not a record.
+
+- **Same content again** prints `already registered, no change` and exits 0, so a
+  routine can run it on a schedule.
+- **Different content** prints one line per changed key, `key: old -> new`, and
+  exits 1. `--force` writes this version; nothing overwrites a registered file
+  quietly.
+- **`{me_folder}`** in a path is written out as the token, so an agent-scoped
+  clone stays a rule for every workspace instead of one agent's fixed path.
+- **The commit** carries one path, `hosts: register <name>`, so unrelated work in
+  that clone stays out of it.
+- **The push** is opt-in. A rejection gets one `pull --rebase` retry, then git's
+  own line: the commit stays local and the exit code is 1.
+- **Bootstrap keys** are remembered in the config after a successful run, the
+  slug, the clone and its remote, so the next run needs no flags.
+- **A container hostname** (twelve hex characters) is refused with an instruction
+  to pass `--name`: a container id would register a real machine under a name
+  nobody recognises.
+
+## Failure paths, one command at a time
+
+| Situation | `update` | `verify` | `apply` | `register` |
+|---|---|---|---|---|
+| no config | one line, exit 0 | a drift line naming the file, exit 1 | writes it from the probe | stops and names `hm apply` |
+| a tool missing | reported when its clone needs it | under `owner` with the fix | left alone | not touched |
+| a clone unfetchable | exit 1, names the clone | that repo line is drift | left alone | not touched |
+| an unknown config key | ignored | under `UNEXPECTED` | ignored | not exported |
+| no hosts repository | not touched | not touched | not touched | names the path and `--remote` |
+| no schema in the clone | not touched | not touched | not touched | names the missing file, writes nothing |
+| a push rejected | not applicable | not applicable | not applicable | one rebase retry, then exit 1 |
