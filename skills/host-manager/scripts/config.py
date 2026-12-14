@@ -114,7 +114,8 @@ def pointer():
 def save_pointer(repo, host):
     path = pointer_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"repo": expand(repo), "host": host}, indent=2) + "\n",
+    absolute = str(pathlib.Path(expand(repo)).resolve())
+    path.write_text(json.dumps({"repo": absolute, "host": host}, indent=2) + "\n",
                     encoding="utf-8")
     return path
 

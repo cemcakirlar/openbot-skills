@@ -101,7 +101,6 @@ def run(opts):
     paths = dict(data["paths"])
     paths["agents_root"] = config.expand(paths["agents_root"])
     paths["shared_root"] = config.expand(paths["shared_root"])
-    paths["me_folder"] = ""
 
     for key in ("agents_root", "shared_root"):
         target = pathlib.Path(paths[key])
@@ -119,6 +118,10 @@ def run(opts):
             failed.append(key)
 
     for entry in data["repos"]:
+        if entry.get("scope") == "agent" and "{me_folder}" in str(entry["path"]):
+            lines.append(f"{entry['id']} left for hm apply, an agent-scoped repo needs "
+                         "an agent workspace and this run has none")
+            continue
         try:
             target = pathlib.Path(config.render(entry["path"], paths))
         except config.ConfigMissing as exc:
