@@ -61,7 +61,7 @@ def fingerprint(cfg):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("--force", action="store_true",
                     help="wake now and replace the stored fingerprint")
     args = ap.parse_args(argv)

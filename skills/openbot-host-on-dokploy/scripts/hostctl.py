@@ -18,6 +18,8 @@ new machine. Flags override config values for one call.
 never from the environment, never from a file in the repository. A claim works
 once, for about 15 minutes, and is deleted inside the container as soon as it
 has been used.
+
+Exit codes: 0 done, 1 error or bad usage, 2 setup or vault key needed.
 """
 import argparse
 import json
@@ -43,11 +45,20 @@ TR_FOLD = str.maketrans("\u00e7\u011f\u0131\u00f6\u015f\u00fc\u00c7\u011e\u0130\
                     "cgiosuCGIOSU")
 
 
+class Parser(argparse.ArgumentParser):
+    """Bad usage is a general error (exit 1); exit 2 means setup is needed."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def load_cfg():
     try:
         return config.load()
     except config.ConfigMissing as exc:
-        die(f"config is missing or incomplete ({exc}); run: python3 scripts/setup.py")
+        die(f"config is missing or incomplete ({exc}); run: python3 scripts/setup.py",
+            code=2)
 
 
 def template_fields(cfg):
@@ -485,8 +496,8 @@ def cmd_delete(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Create and register OpenBot hosts on Dokploy.")
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser = Parser(description="Create and register OpenBot hosts on Dokploy.")
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=Parser)
 
     create = sub.add_parser("create", help="create the compose app and deploy it")
     create.add_argument("--name", required=True, help="display name, free text")

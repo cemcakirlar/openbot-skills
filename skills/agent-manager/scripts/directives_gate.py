@@ -16,6 +16,7 @@ owner's directives file with the block inside every installed `AGENTS.md`:
 
 Exit codes: 0 reached a decision, even when the decision is to stay asleep. A
 missing directives file wakes the agent, so the gap is reported instead of hidden.
+With --status, a missing config returns 2 like any other setup-required script.
 """
 
 import argparse
@@ -95,7 +96,7 @@ def verdict(rows, source):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("--force", action="store_true",
                     help="wake now and replace the stored state")
     ap.add_argument("--status", action="store_true",
@@ -104,7 +105,7 @@ def main(argv):
 
     cfg = config.require()
     if cfg is None:
-        return 1 if args.status else wake(
+        return 2 if args.status else wake(
             "no config; run scripts/setup.py once on this machine")
     try:
         source, rows = survey(cfg)

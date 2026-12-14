@@ -15,8 +15,8 @@ its spec byte for byte.
     python3 scripts/routine_spec.py --check-all <live.json>
     python3 scripts/routine_spec.py --selftest
 
-Exit codes: 0 rendered or matched, 1 error, 3 drift or a routine without a spec,
-4 no such spec.
+Exit codes: 0 rendered or matched, 1 error or bad usage, 2 missing config (run
+scripts/setup.py), 3 drift or a routine without a spec, 4 no such spec.
 """
 
 import argparse
@@ -463,7 +463,7 @@ def command_selftest():
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("--list", action="store_true", help="name every spec in this skill")
     ap.add_argument("--plan", action="store_true", help="every spec's tool arguments")
     ap.add_argument("--print", dest="print_slug", metavar="SLUG")
@@ -496,7 +496,7 @@ def main(argv):
 
     cfg = config.require()
     if cfg is None:
-        return 1
+        return 2
 
     if args.print_slug:
         return command_print(args.print_slug, cfg, args.json)

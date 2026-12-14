@@ -7,7 +7,8 @@ cannot see (status, model, routines) is read from the live fleet with
 
     python3 scripts/audit.py [agents-root] [--json] [--check]
 
-Exit codes: 0 reported, 1 error, 3 drift found with --check.
+Exit codes: 0 reported, 1 error or bad usage, 2 missing config (run
+scripts/setup.py), 3 drift found with --check.
 """
 
 import argparse
@@ -67,7 +68,7 @@ def inspect(workspace, cfg, sections):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("root", nargs="?")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--check", action="store_true", help="exit 3 on drift")
@@ -75,7 +76,7 @@ def main(argv):
 
     cfg = config.require()
     if cfg is None:
-        return 1
+        return 2
 
     root = pathlib.Path(args.root).expanduser() if args.root else pathlib.Path(
         cfg["agents_root"])

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Find this host's agent workspaces and write the skill's config.
+"""Find this host's agent workspaces and chat store and write the skill's config.
 
-Probe first, ask second. The only value this script cannot find is the folder
-that holds one subfolder per agent, so that one is probed from the operating
-system and asked about only when the probe is ambiguous.
+Probe first, ask second. The agents folder is probed from the operating system
+and asked about only when the probe is ambiguous. The transcript healthcheck
+also needs the local OpenBot chat database (`openbot.db`); setup probes the
+usual store locations and asks for `--db` only when none works.
 
     python3 scripts/setup.py                       # probe and write config
     python3 scripts/setup.py --agents-root PATH    # answer the ASK line
+    python3 scripts/setup.py --db PATH             # point at openbot.db
     python3 scripts/setup.py --scaffold            # also write an empty directives file
     python3 scripts/setup.py --json                # machine-readable result
 
-Exit 0 configured, 2 one answer needed from the owner, 1 error.
+Exit 0 configured, 2 one answer needed from the owner, 1 error or bad usage.
 """
 
 import argparse
@@ -18,6 +20,7 @@ import json
 import os
 import pathlib
 import platform
+import sqlite3
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -77,12 +80,65 @@ def inspect(path):
     return True, "empty, no agent-* folder yet"
 
 
+def chat_candidates():
+    """Usual local OpenBot chat store locations, most likely first."""
+    seen = []
+    env = os.environ.get("OPENBOT_DB")
+    if env:
+        seen.append(os.path.expanduser(env))
+    home = pathlib.Path.home()
+    openbot_home = os.environ.get("OPENBOT_HOME")
+    if openbot_home:
+        base = pathlib.Path(os.path.expanduser(openbot_home))
+        seen.append(str(base / "openbot.db"))
+        seen.append(str(base / "openbot.db" / "openbot.db"))
+    seen.extend([
+        str(home / ".config/OpenBot/openbot.db"),
+        str(home / ".openbot/openbot.db"),
+        str(home / ".openbot/openbot.db/openbot.db"),
+    ])
+    for pattern in (".config/*/openbot.db", ".openbot/*/openbot.db"):
+        seen.extend(sorted(str(p) for p in home.glob(pattern)))
+    out = []
+    for path in seen:
+        if path not in out:
+            out.append(path)
+    return out
+
+
+def inspect_chat(path, cfg):
+    """Return (ok, detail) after a read-only open and a table check."""
+    target = pathlib.Path(path)
+    if not target.is_file():
+        return False, "not found"
+    try:
+        db = sqlite3.connect(f"file:{target}?mode=ro", uri=True, timeout=5)
+    except sqlite3.Error as exc:
+        return False, f"cannot open read-only: {exc}"
+    try:
+        names = {row[0] for row in db.execute(
+            "select name from sqlite_master where type='table'")}
+        needed = [cfg["chat_agents_table"], cfg["chat_threads_table"],
+                  cfg["chat_messages_table"]]
+        missing = [name for name in needed if name not in names]
+        if missing:
+            return False, "missing table(s): " + ", ".join(missing)
+        messages = db.execute(
+            f"select count(*) from {cfg['chat_messages_table']}").fetchone()[0]
+        return True, f"{messages} messages"
+    except sqlite3.Error as exc:
+        return False, f"query failed: {exc}"
+    finally:
+        db.close()
+
+
 def state_of_install(cfg):
     """What a finished install looks like, read back instead of assumed.
 
     A setup that prints only "configured" hides a host whose directives file was
-    never written or whose routines were never created. These three lines are the
-    difference between a config file and a working skill.
+    never written, whose chat store is missing or whose routines were never
+    created. These state lines are the difference between a config file and a
+    working skill.
     """
     rows = []
     root = pathlib.Path(cfg["agents_root"])
@@ -110,6 +166,9 @@ def state_of_install(cfg):
         headings = sum(1 for line in block.splitlines() if line.startswith("# "))
         rows.append(f"directives: {path.stat().st_size} bytes, "
                     f"{headings} section(s) at {path}")
+
+    chat_path = cfg.get("chat_db_path") or "not configured"
+    rows.append(f"chat store: {chat_path}")
 
     specs = len([p for p in ROUTINES.glob("*.md")]) if ROUTINES.is_dir() else 0
     rows.append(f"routines: {specs} spec(s) to install from references/routines/")
@@ -157,9 +216,10 @@ def scaffold(directives_path, force=False):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("--agents-root")
     ap.add_argument("--directives", help="override the directives file path")
+    ap.add_argument("--db", help="path to the local OpenBot chat store (openbot.db)")
     ap.add_argument("--scaffold", action="store_true")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--json", action="store_true")
@@ -211,6 +271,30 @@ def main(argv):
     cfg["agents_root"] = chosen
     if args.directives:
         cfg["directives_path"] = os.path.expanduser(args.directives)
+
+    chat_path, chat_detail = None, ""
+    if args.db:
+        chat_path = os.path.expanduser(args.db)
+        ok, chat_detail = inspect_chat(chat_path, cfg)
+        if not ok:
+            print(f"error: chat store unusable at {chat_path} ({chat_detail})")
+            return 1
+    else:
+        current = cfg.get("chat_db_path") or ""
+        if current:
+            ok, chat_detail = inspect_chat(current, cfg)
+            if ok:
+                chat_path = current
+        if not chat_path:
+            for candidate in chat_candidates():
+                ok, note = inspect_chat(candidate, cfg)
+                if ok:
+                    chat_path, chat_detail = candidate, note
+                    break
+                chat_detail = note
+    if chat_path:
+        cfg["chat_db_path"] = chat_path
+
     written = config.save(cfg)
 
     directives_note = None
@@ -218,8 +302,25 @@ def main(argv):
         path, created = scaffold(cfg["directives_path"], force=args.force)
         directives_note = f"{'created' if created else 'kept'} {path}"
 
+    if not chat_path:
+        ask = ("ASK: where is the local OpenBot chat store (openbot.db) on this "
+               "machine? Run `python3 scripts/setup.py --db <path>` with the answer.")
+        result = {"status": "chat_missing", "config": str(written),
+                  "agents_root": chosen, "detail": detail, "chat_detail": chat_detail,
+                  "ask": ask[5:], "state": state_of_install(cfg),
+                  "next": routine_steps()}
+        if args.json:
+            print(json.dumps(result))
+        else:
+            print(f"agents root: {chosen} ({detail})")
+            print(f"config: {written}")
+            print(f"chat store not found ({chat_detail})")
+            print(ask)
+        return 2
+
     result = {"status": "configured", "config": str(written),
               "agents_root": chosen, "detail": detail,
+              "chat_db_path": chat_path, "chat_detail": chat_detail,
               "state": state_of_install(cfg), "next": routine_steps()}
     if directives_note:
         result["directives"] = directives_note
@@ -227,6 +328,7 @@ def main(argv):
         print(json.dumps(result))
     else:
         print(f"agents root: {chosen} ({detail})")
+        print(f"chat store: {chat_path} ({chat_detail})")
         print(f"config: {written}")
         block, block_path = fleet.block_text(cfg)
         if directives_note:

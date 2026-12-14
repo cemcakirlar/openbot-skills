@@ -9,6 +9,9 @@ other half is a judgement call this file describes.
 - One skill per folder: `skills/<slug>/SKILL.md`.
 - `<slug>` is kebab-case and equals `name` in the frontmatter, so the same
   folder installs in OpenBot and in the `npx skills` CLI.
+- Frontmatter carries only OpenBot's supported keys: `name`, `description`, and
+  optional `example-prompt`. Put state or warnings such as deprecation in the
+  body, never in a custom frontmatter flag.
 - No root `SKILL.md`. It shadows nested skills.
 - Long command catalogs and reference tables go in the skill's `references/`,
   not in `SKILL.md`. Keep `SKILL.md` readable in one sitting.
@@ -41,11 +44,17 @@ If a skill needs a machine-local value, ship `config.example.json` and
 `scripts/setup.py`, and add a `Setup` section to `SKILL.md`:
 
 - Setup probes first, asks second, at most three questions.
-- Setup writes into the host's config folder (`%APPDATA%` on Windows, then
-  `$XDG_CONFIG_HOME`, then `~/.config`), never a file inside the skill folder,
-  so an update cannot erase it.
+- Every config uses one standard location: `<config root>/openbot-skills/<slug>.json`,
+  where the config root is `%APPDATA%` on Windows, then `$XDG_CONFIG_HOME`,
+  then `~/.config`. `OPENBOT_SKILLS_CONFIG` overrides the full file path.
+  Never write a config inside the skill folder, so an update cannot erase it.
 - The skill reads its config on every run and stops with a clear message when a
   value is missing. It never guesses a path, a port or a time.
+- Shared exit codes: `0` success; `1` general error or bad usage; `2` setup
+  required (missing or incomplete config, a missing vault credential, or an
+  `ASK:` answer needed) with the setup command printed; `3` and above only where
+  the script documents its own non-error result, such as drift found by a check.
+  A routine gate prints its `wakeAgent` decision and exits `0`.
 
 ## Before you push
 

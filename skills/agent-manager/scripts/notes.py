@@ -10,9 +10,9 @@ also holds only what is local to that agent, so a line that already sits in
     python3 scripts/notes.py create <workspace> [Name]
     python3 scripts/notes.py promote <workspace> "<habit line>" [--rule "<rule>"]
 
-Exit codes: 0 clean or written, 1 drift or error, 2 nothing to do, 3 promote
-blocked because the rule is not in AGENTS.md yet, 4 the directives or template is
-missing.
+Exit codes: 0 clean or written, 1 drift, error or bad usage, 2 missing config
+(run scripts/setup.py), 3 promote blocked because the rule is not in AGENTS.md
+yet, 4 the template is missing.
 """
 
 import argparse
@@ -162,8 +162,9 @@ def command_promote(args, cfg):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
-    sub = ap.add_subparsers(dest="command", required=True)
+    ap = config.Parser()
+    sub = ap.add_subparsers(dest="command", required=True,
+                                   parser_class=config.Parser)
 
     check = sub.add_parser("check", help="check the shape of every note")
     check.add_argument("target", nargs="?")
@@ -182,7 +183,7 @@ def main(argv):
     args = ap.parse_args(argv)
     cfg = config.require()
     if cfg is None:
-        return 1
+        return 2
 
     if args.command == "check":
         return command_check(args, cfg)

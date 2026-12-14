@@ -8,11 +8,21 @@ Every script reads it on each run and stops with a clear message when a value is
 missing. Nothing here guesses a path.
 """
 
+import argparse
 import json
 import os
 import pathlib
+import sys
 
 SLUG = "agent-manager"
+
+
+class Parser(argparse.ArgumentParser):
+    """Bad usage is a general error (exit 1); exit 2 means setup is required."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
 
 DEFAULTS = {
     "agents_root": "~/OpenBot/Agents",
@@ -21,6 +31,10 @@ DEFAULTS = {
     "role_heading": "# Role Specifics",
     "agent_prefix": "agent-",
     "notes_template": "",
+    "chat_db_path": "",
+    "chat_agents_table": "projection_agents",
+    "chat_threads_table": "projection_threads",
+    "chat_messages_table": "projection_thread_messages",
 }
 
 
@@ -71,7 +85,7 @@ def load():
         raise ConfigMissing(f"{path} is not valid JSON: {exc}")
     merged = dict(DEFAULTS)
     merged.update({k: v for k, v in data.items() if v})
-    for key in ("agents_root", "directives_path", "notes_template"):
+    for key in ("agents_root", "directives_path", "notes_template", "chat_db_path"):
         if merged.get(key):
             merged[key] = os.path.expanduser(merged[key])
     return merged

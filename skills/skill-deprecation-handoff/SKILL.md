@@ -34,9 +34,12 @@ no routine and no profile.
    In the README catalog row, as a suffix: `(deprecated, use <new-name>)`.
    In `CHANGELOG.md` under `Unreleased` as a `### Deprecated` entry. One line per
    place; the same sentence retold at length in three places drifts apart.
-4. **Leave the frontmatter alone.** Do not add `deprecated: true`. The gate
-   reads frontmatter strictly, so an extra flag turns it red for no reason, and
-   a red gate is then ignored. The marker lives in the body.
+4. **Leave the frontmatter alone.** Do not add `deprecated: true` or another
+   custom key. OpenBot's skill frontmatter contract allows only `name`,
+   `description` and optional `example-prompt`; other keys are unsupported when
+   the skill is installed or shared, and the repository gate rejects them so
+   every skill stays OpenBot-compatible. The marker lives in the body blockquote
+   where people and the fleet audit read it.
 5. **Tie removal to the successor's first real run.** Create or update a real
    agent with the successor, read it back, and check what landed. Set a dated
    fallback: when that date arrives and the successor still has not run, ask the
@@ -57,8 +60,9 @@ no routine and no profile.
 
 ## Failure paths
 
-- **Gate red:** take back the flag or the placeholder that broke it and fix the
-  rule. Never relax the gate to let a deprecation through.
+- **Gate red:** take back the unsupported frontmatter key or the placeholder
+  that broke it and fix the rule. Never relax the gate to let a deprecation
+  through.
 - **Old name still referenced:** report the remaining matches with their paths
   instead of declaring the handoff done.
 - **Successor has not run yet:** keep the old folder, and say in one line what

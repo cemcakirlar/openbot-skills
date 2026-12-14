@@ -27,21 +27,31 @@ per host and read on every run:
 python3 scripts/setup.py
 ```
 
-Exit codes: 0 configured, 2 one answer needed, 1 error. The config is written to
-`~/.config/openbot-skills/dokploy-resource-setup.json`, never inside this
-folder, and `OPENBOT_SKILLS_CONFIG` overrides the location. The `DOKPLOY_URL`
-environment variable wins over the stored value, so a second panel needs no
-rewrite.
+Exit codes: 0 configured or done, 2 config or vault key needed (run setup or
+save the key), 1 error or bad usage. The config is written to the shared skill
+config standard, `~/.config/openbot-skills/dokploy-resource-setup.json` (or
+`%APPDATA%` on Windows), never inside this folder, and
+`OPENBOT_SKILLS_CONFIG` overrides the location. The `DOKPLOY_URL` environment
+variable wins over the stored value, so a second panel needs no rewrite.
 
-The API key is never stored here. It is read from `DOKPLOY_API_KEY` inside the
-command that needs it, so it never lands in a file, a log or a message.
+The panel API key is never stored in this config or in chat. It lives in the
+OpenBot vault as `DOKPLOY_API_KEY`, is read through `openbot.list_api_keys`, and
+is passed only in the environment of the command that needs it. When no saved
+key exists, call `openbot.request_api_key` with name `DOKPLOY_API_KEY`: the
+owner enters it in the secure form and OpenBot saves it in the vault. If a key
+is pasted into chat, save it at once with `openbot.save_api_key` and never
+repeat it.
 
 ## Procedure
 
-1. **Read the panel address from config.** Do not ask for it again. Ask the
-   owner for an API key only when `DOKPLOY_API_KEY` is empty, and ask for a
-   time-limited key made in **Settings → Profile → API/CLI Keys**. A key pasted
-   into chat has to be rotated afterwards.
+1. **Read the panel address from config and the key from the vault.** Do not
+   ask for either again when they exist. Call `openbot.list_api_keys`; when
+   `DOKPLOY_API_KEY` is present, quote the returned path in the environment of
+   the single command that needs it. When it is absent, call
+   `openbot.request_api_key` with that name and a short title such as "Dokploy
+   panel API key"; the owner enters a time-limited key from **Settings → Profile
+   → API/CLI Keys** in the secure form. Never print the key or paste it into a
+   file or a message.
 2. **Build the call shape once.** Base address `<panel>/api`, header
    `x-api-key`, endpoints written `entity.action`: `project.create`,
    `postgres.create`, `postgres.deploy`, `postgres.readLogs`,
@@ -76,8 +86,9 @@ command that needs it, so it never lands in a file, a log or a message.
 ## Failure paths
 
 - No config: print the setup command and exit 2, never guess a panel address.
-- 401 or 403: the key is expired, rotated or lacks the scope. Stop, ask for a
-  fresh key, do not loop the call.
+- 401 or 403: the key is expired, rotated or lacks the scope. Stop, replace the
+  vault key through `openbot.request_api_key` (or `openbot.save_api_key` if
+  pasted), and do not loop the call.
 - 404 on an endpoint: the path or the entity name is wrong. Re-read the panel's
   own API page instead of trying variations.
 - Deploy log shows a crash loop: read the log and report the first real line.

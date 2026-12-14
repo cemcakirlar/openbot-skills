@@ -2,10 +2,11 @@
 """Prove the routine gates decide correctly, on a throwaway fleet.
 
 A gate that only gets tested on the machine it was written on is a guess. This
-builds two workspaces in a temporary folder, points the skill config at it, and
-checks every branch the three gates promise: first pass, unchanged pass, a changed
-file, a stale pass, a workspace that follows an older block, a workspace that
-disagrees with the others, and a workspace that lost its block markers.
+builds two workspaces and a chat store in a temporary folder, points the skill
+config at them, and checks every branch the four gates promise: first pass,
+unchanged pass, a changed file, a stale pass, a workspace that follows an older
+block, a workspace that disagrees with the others, a workspace that lost its
+block markers, and a chat store that changed or disappeared.
 
     python3 scripts/gates_selftest.py
 
@@ -17,6 +18,7 @@ import io
 import json
 import os
 import pathlib
+import sqlite3
 import sys
 import tempfile
 import time
@@ -29,6 +31,7 @@ import fleet  # noqa: E402
 import fleet_audit_gate  # noqa: E402
 import notes_gate  # noqa: E402
 import refresh_directives  # noqa: E402
+import transcript_gate  # noqa: E402
 
 SOURCE = "# Test Directives\n\n- One rule every agent shares.\n"
 
@@ -115,6 +118,30 @@ def main():
     expect("fleet gate stays quiet when the age limit is off", asleep(lines),
            " ".join(lines))
 
+    # Transcript gate: first pass, unchanged chats, a new message, a missing store.
+    chat_db = tmp / "openbot.db"
+    db = sqlite3.connect(str(chat_db))
+    db.execute("create table projection_thread_messages (thread_id text, created_at text)")
+    db.commit()
+    cfg["chat_db_path"] = str(chat_db)
+    config.save(cfg)
+    _, _, lines = run(transcript_gate, [])
+    expect("transcript gate wakes once on a new chat store", awake(lines) and
+           "first pass" in " ".join(lines), " ".join(lines[-2:]))
+    _, _, lines = run(transcript_gate, [])
+    expect("transcript gate sleeps when chats have not moved", asleep(lines),
+           " ".join(lines))
+    db.execute("insert into projection_thread_messages values ('t1', '2026-12-14T10:00:00')")
+    db.commit()
+    db.close()
+    _, _, lines = run(transcript_gate, [])
+    expect("transcript gate wakes on a new chat message", awake(lines) and
+           "changed" in " ".join(lines), " ".join(lines[-2:]))
+    chat_db.unlink()
+    _, _, lines = run(transcript_gate, [])
+    expect("transcript gate wakes when the chat store is missing", awake(lines) and
+           "not found" in " ".join(lines), " ".join(lines[-2:]))
+
     # Directives gate: four shapes, and one write that is not a guess.
     _, _, lines = run(directives_gate, ["--status"])
     expect("directives gate reports in-sync", any(l.startswith("verdict: in-sync")
@@ -154,7 +181,7 @@ def main():
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, three gates on one temp fleet")
+    print(f"selftest: {len(cases)} case(s) ok, four gates on one temp fleet")
     return 0
 
 

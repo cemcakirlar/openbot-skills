@@ -6,7 +6,8 @@ never erases it:
     ~/.config/openbot-skills/dokploy-resource-setup.json, or %APPDATA% on Windows
 
 Override the location with OPENBOT_SKILLS_CONFIG. The panel address is the only
-value stored here; the API key is read from the environment on every call.
+value stored here; the API key lives in the OpenBot vault as DOKPLOY_API_KEY
+and reaches the command through the environment on every call.
 """
 
 import json

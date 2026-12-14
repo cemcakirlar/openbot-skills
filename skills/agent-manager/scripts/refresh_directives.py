@@ -10,7 +10,8 @@ untouched.
     python3 scripts/refresh_directives.py --check
 
 Idempotent: a second run writes the same bytes. Exit codes: 0 when every file
-matches the source afterwards, 1 otherwise, 4 the directives file is missing.
+matches the source afterwards, 1 otherwise or bad usage, 2 missing config (run
+scripts/setup.py), 4 the directives file is missing.
 """
 
 import argparse
@@ -31,14 +32,14 @@ def rewritten(text, block, marker_text, role_heading):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = config.Parser()
     ap.add_argument("root", nargs="?", help="agents root or one workspace")
     ap.add_argument("--check", action="store_true", help="report drift, write nothing")
     args = ap.parse_args(argv)
 
     cfg = config.require()
     if cfg is None:
-        return 1
+        return 2
 
     block, block_path = fleet.block_text(cfg)
     if block is None:

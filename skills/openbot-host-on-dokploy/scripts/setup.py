@@ -46,8 +46,16 @@ def emit(args, result, line):
     print(json.dumps(result) if args.json else line)
 
 
+class Parser(argparse.ArgumentParser):
+    """Bad usage is a general error (exit 1); exit 2 means an answer is needed."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def main(argv):
-    parser = argparse.ArgumentParser()
+    parser = Parser()
     parser.add_argument("--url", help="panel address, for example https://panel.example.com")
     parser.add_argument("--project", help="Dokploy project that receives hosts")
     parser.add_argument("--environment", help="environment inside the project, empty means its default")

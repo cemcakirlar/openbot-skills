@@ -107,9 +107,13 @@ into a silent one.
 
 ## 6. Scripts read the config every run
 
-- Missing config prints the setup command and exits with a distinct code, not
-  the generic error code. Two different failures that share an exit code get
-  debugged as one.
+- Every skill stores its config in the same standard place:
+  `<config root>/openbot-skills/<slug>.json`, where the config root is
+  `%APPDATA%` on Windows, then `$XDG_CONFIG_HOME`, then `~/.config`; override
+  the full path with `OPENBOT_SKILLS_CONFIG`. Never inside the skill folder.
+- Missing config prints the setup command and exits `2` (setup required), not
+  the generic error code `1`; bad usage is also `1`. `3` and above are reserved
+  for a script's documented non-error result such as drift or no messages.
 - Document the exit codes in the script docstring and in `SKILL.md`: the agent
   reads the code before it reads the output.
 - Keep scripts dependency-free when possible; a portable skill cannot assume a

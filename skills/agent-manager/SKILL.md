@@ -1,6 +1,6 @@
 ---
 name: agent-manager
-description: "Run the teammate fleet: create a new OpenBot teammate from a brief, then audit, update, promote notes, install the routines this skill owns and retire existing ones. Use when the owner asks for a new agent or a specialist, when a fleet checkup is due, when an agent's profile, skills or routines must change, or when an agent is retired."
+description: "Run the teammate fleet: create a new OpenBot teammate from a brief, then audit, update, promote notes, review recent agent chats for user friction, install the routines this skill owns and retire existing ones. Use when the owner asks for a new agent or a specialist, when a fleet checkup or transcript healthcheck is due, when an agent's profile, skills or routines must change, or when an agent is retired."
 ---
 
 # Agent manager
@@ -13,12 +13,13 @@ Every change is read back from the live state before it is reported as done.
 
 - The owner asks for a new teammate, a specialist, or a whole team.
 - A fleet checkup is due: who exists, what each one owns, where the shape drifted.
+- A transcript healthcheck is due, or the owner asks what to automate next from
+  recurring friction in recent agent chats.
 - An existing teammate needs a profile edit, a model, skills, a routine, or a folder.
 - A teammate is retired and its work has to land somewhere first.
 
 When not to use:
 
-- Reading chats to decide what to automate. That is a chat audit, a different skill.
 - A one-off task that a routine or a single request covers. Do not create an agent for it.
 
 ## Setup
@@ -34,15 +35,21 @@ The script probes the machine before it asks anything:
 - `OPENBOT_AGENTS_ROOT`, then the configured value, then the usual per-OS
   folders, then a scan for a folder whose children start with `agent-` and carry
   `AGENTS.md`. One candidate means it writes the config and moves on.
-- Zero or several candidates print an `ASK:` line. Put that one question to the
-  owner, then rerun with `--agents-root <path>`. Never invent a path.
+- The chat store for the transcript healthcheck is probed in `OPENBOT_DB`, the
+  configured path, then the usual `openbot.db` locations, and opened read-only
+  to prove the expected tables exist. When none works, one question asks for
+  `--db <path>`.
+- Zero or several agents-root candidates print an `ASK:` line. Put that one
+  question to the owner, then rerun with `--agents-root <path>`. Never invent a
+  path.
 - `--scaffold` writes an empty directives file: the section headings and one
   comment each, no rules. It refuses to overwrite an existing file.
-- Config lives in `~/.config/openbot-skills/agent-manager.json` on this host,
-  outside the skill folder, so a new revision never erases it.
-  `OPENBOT_SKILLS_CONFIG` points the config somewhere else.
+- Config lives in `~/.config/openbot-skills/agent-manager.json` on this host
+  (`%APPDATA%` on Windows), outside the skill folder, so a new revision never
+  erases it. `OPENBOT_SKILLS_CONFIG` points the config somewhere else.
 
-Exit codes: 0 configured, 2 one answer needed from the owner, 1 error.
+Exit codes: 0 configured, 2 setup needs an answer from the owner, 1 error or
+bad usage.
 
 The run ends by reading the install back, so "configured" is never the only
 evidence:
@@ -50,7 +57,8 @@ evidence:
 ```
 state: workspaces: 6, with notes 6, with a rule block 6
 state: directives: 9791 bytes, 13 section(s) at <path>
-state: routines: 3 spec(s) to install from references/routines/
+state: chat store: <path to openbot.db>
+state: routines: 4 spec(s) to install from references/routines/
 ```
 
 ### A fresh host, in order
@@ -58,8 +66,8 @@ state: routines: 3 spec(s) to install from references/routines/
 An agent that installs this skill on a new machine finishes the whole job, and
 asks the owner at most one question.
 
-1. `python3 scripts/setup.py --scaffold`, or `--agents-root <path>` when it prints
-   `ASK:`. The `state:` lines say what is still missing.
+1. `python3 scripts/setup.py --scaffold`, or `--agents-root <path>` / `--db <path>`
+   when it prints `ASK:`. The `state:` lines say what is still missing.
 2. Directives text. When the `state:` line reads "not written yet", ask the owner
    once for the sentences, or for the file from their other machine, and write it
    to the path setup printed. Nothing else in the install needs the owner.
@@ -163,6 +171,28 @@ A healthy fleet has one block hash across every workspace, no note problem, and 
 job per agent that no second agent repeats. Report drift as findings, largest
 first, and propose the fix instead of rewriting six files quietly.
 
+## Transcript healthcheck
+
+Review recent chats of local agents for user friction and propose a skill, agent
+or routine only where corrections repeat. Read
+`references/transcript-healthcheck.md` for the full window rule, collector,
+judgement list and report shape.
+
+```bash
+python3 scripts/fleet_window.py --since 2026-12-09T04:44 --chars 200
+```
+
+- Read the local chat store instead of messaging agents: a message lands in a
+  teammate's main chat, costs a turn, and shows up in the owner's chat.
+- Exit 1 means a bad argument or unknown agent id. Exit 2 means the chat store
+  is missing or not configured: rerun setup with `--db <path>`. Exit 3 means no
+  agent wrote in the window: report the silent list and stop.
+- Report a capsule of at most five bullets, then proposals tagged `skill`,
+  `agent` or `routine` with the quote and approximate time. When a routine run
+  finds nothing to propose, call `openbot.routine_no_update` and send no message.
+- Save the time with `remember` as "agent chat healthcheck: last reply at
+  <time>" after the report, and offer to implement only after the owner picks.
+
 ## Update
 
 Read the agent first, change one thing, read it back.
@@ -237,6 +267,7 @@ name which skill to open when a run goes wrong.
 | `notes-promotion` | `agent-manager-notes-promotion` | weekly read of every note, proposes what to promote | a note, an `AGENTS.md` or the directives file changed |
 | `fleet-audit` | `agent-manager-fleet-audit` | drift pass over files and the live fleet, five checks only | a file or the skill list changed, or the last pass is 14 days old |
 | `directives-sync` | `agent-manager-directives-sync` | carries the owner's block to the workspaces, one safe write | a workspace block differs from the directives file, or the file changed |
+| `transcript-healthcheck` | `agent-manager-transcript-healthcheck` | weekdays read of recent agent chats, proposes skills, agents or routines from repeated friction | the chat store has new messages or a new newest timestamp |
 
 ```bash
 python3 scripts/routine_spec.py --list
@@ -256,8 +287,8 @@ python3 scripts/gates_selftest.py
 `list_routines` answer, in both directions, so a routine that is missing and a
 `agent-manager-*` routine that no spec describes both fail. `--selftest` reads
 both JSON shapes for every spec without needing a live routine.
-`gates_selftest.py` builds a throwaway two-workspace fleet and proves all fifteen
-gate branches, including the one write the directives routine may make.
+`gates_selftest.py` builds a throwaway two-workspace fleet and chat store and
+proves every gate branch, including the one write the directives routine may make.
 
 Install order, once per host, for the agent that runs fleet upkeep:
 
@@ -283,7 +314,8 @@ each scheduled run and skips the turn when its last line is `{"wakeAgent": false
 Each gate reads the same fleet: the notes and directives gates fingerprint every
 note, every `AGENTS.md` and the directives file; the fleet gate adds the installed
 skill names and a 14-day age limit, because a profile or a routine changes in the
-app and leaves every file untouched.
+app and leaves every file untouched; the transcript gate fingerprints the chat
+store's message count and newest timestamp, so an unchanged chat costs no turn.
 
 Renaming an older routine is one `update_routine` call with `name`: the id,
 schedule and run history stay, only the label moves.
@@ -326,6 +358,7 @@ Before saying done, every item must be true:
 - `references/directives-schema.md`: the thirteen sections, their order and budgets.
 - `references/notes-template.md`: the note skeleton this skill writes.
 - `references/profile-schema.md`: profile budget, role section shape, note rules.
+- `references/transcript-healthcheck.md`: window, collector, judgement and report for chat friction reviews.
 - `references/manager-notes.md`: why the layers exist, and how to verify a change.
 - `references/routines/`: one file per routine this skill owns, read by
   `scripts/routine_spec.py`.
