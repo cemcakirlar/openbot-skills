@@ -15,7 +15,7 @@ GROUPS = (
     ("directives", "directives"), ("openbot", "openbot"),
     ("dashboard", "dashboard"), ("history", "history"),
 )
-DASHBOARD_KINDS = {"card", "page"}
+DASHBOARD_KINDS = {"card", "page", "content"}
 
 
 class StateInvalid(Exception):
@@ -47,7 +47,7 @@ def load(path=None):
             if kind == "dashboard":
                 if item.get("kind") not in DASHBOARD_KINDS:
                     raise StateInvalid(f"{item['id']}: kind must be one of {sorted(DASHBOARD_KINDS)}")
-                if not item.get("title"):
+                if item.get("kind") in ("card", "page") and not item.get("title"):
                     raise StateInvalid(f"{item['id']}: title must name the card or page")
             if kind == "history" and not isinstance(item.get("max_age_hours"), (int, float)):
                 raise StateInvalid(f"{item['id']}: max_age_hours must be a number")

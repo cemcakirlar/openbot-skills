@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "tools": [
     {
       "id": "tool.python3",
@@ -112,6 +112,12 @@
       "title": "Host verify · son koşu",
       "lane": "owner",
       "fix": "write the page with the openbot.dashboard_page tool, titled Host verify · son koşu"
+    },
+    {
+      "id": "dashboard.content",
+      "kind": "content",
+      "lane": "owner",
+      "fix": "run python3 scripts/dashboard.py all, update both cards with openbot.dashboard, and write the page with openbot.dashboard_page"
     }
   ],
   "history": [

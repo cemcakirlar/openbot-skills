@@ -30,6 +30,8 @@
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",
   "chat_db_path": "",
+  "dashboard_timezone": "Europe/Istanbul",
+  "dashboard_runs": 12,
   "host_name": "",
   "hosts_repo": "{shared_root}/openbot-hosts",
   "hosts_remote": "https://example.com/openbot-hosts.git"

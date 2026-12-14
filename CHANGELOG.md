@@ -73,6 +73,16 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `host-manager` now templates and renders its dashboard surfaces from the
+  verify history. `scripts/dashboard.py` produces the drift number card, the
+  runs drift chart, the report page markdown, or all of them as one JSON view;
+  `references/dashboard.md` documents the v1 templates, model-free card refresh
+  plan and page publishing. Config gains `dashboard_timezone` (default
+  `Europe/Istanbul`) and `dashboard_runs` (default 12). The declared state moves
+  to version 6 with a separate `dashboard.content` check for card templates,
+  refresh commands and page fingerprint freshness, and
+  `scripts/dashboard_gate.py` with the `host-manager-dashboard-refresh` routine
+  wakes the page write only when the verify result differs from the stored page.
 - `agent-manager` now owns the transcript healthcheck: `references/transcript-healthcheck.md`,
   `scripts/fleet_window.py`, the `transcript_gate.py` check and the
   `agent-manager-transcript-healthcheck` weekday routine spec. Setup probes
