@@ -6,7 +6,36 @@ not happen.
 
 ## 1. A bare folder, no config, isolated home
 
+Every command stops at the setup gate before it probes or writes anything:
+
 ```text
+$ HOME=<empty dir> bin/hm verify --no-record
+host-manager verify
+  no config on this machine: <empty dir>/.config/openbot-skills/host-manager.json
+  run python3 scripts/setup.py once, then verify again
+
+exit 2
+
+$ HOME=<empty dir> bin/hm update
+update: no config at <empty dir>/.config/openbot-skills/host-manager.json; run: python3 scripts/setup.py once
+exit 2
+
+$ HOME=<empty dir> bin/hm apply --dry-run
+host-manager apply
+  no config on this machine: <empty dir>/.config/openbot-skills/host-manager.json
+  run python3 scripts/setup.py once, then apply again
+
+exit 2
+```
+
+`setup.py` writes the config from the probe, then verify reports the bare
+fixture as drift:
+
+```text
+$ HOME=<empty dir> python3 scripts/setup.py
+configured <empty dir>/.config/openbot-skills/host-manager.json
+next: bin/hm apply
+
 $ HOME=<empty dir> bin/hm verify
 host-manager verify: declared v4, this host accepted v0
 DECLARED
@@ -21,28 +50,26 @@ DRIFT
   dashboard.card.runs      no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
   dashboard.page.last_run  no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
   history.verify    no verify run recorded  -> owner
-  config            no config at <empty dir>/.config/openbot-skills/...  -> host
 UNEXPECTED
   none
 
 recorded <empty dir>/.local/state/openbot-skills/host-manager/history.jsonl
-exit 1
+exit 3
 ```
 
-Files written into the isolated home: exactly one, the history line for this
-run. Nothing else appears, not even a `.pyc`. `bin/hm verify --no-record` on the
-same empty home wrote 0 files, which is the replayable form of the old promise.
+The verify run wrote exactly one file into the isolated home, the history line.
+Nothing else appears, not even a `.pyc`. `bin/hm verify --no-record` on the same
+configured home wrote 0 files.
 
 ## 2. `apply` on a fixture, then `apply` again
 
 ```text
 $ bin/hm apply
 host-manager apply
-  wrote <home>/.config/openbot-skills/host-manager.json from the probe
   created <home>/OpenBot/Agents
   created <home>/OpenBot/Shared
 ...
-exit 1
+exit 3
 
 $ bin/hm apply
 host-manager apply
@@ -50,12 +77,12 @@ host-manager apply
 ...
 no change
 4 item(s) need the owner, listed under DRIFT
-exit 1
+exit 3
 ```
 
 `state_version` in the config went from 0 to 4 after the first run, which is the
 declared version this host now carries. The second run closes nothing and still
-exits 1 on a bare fixture, because the dashboard cards and the first history
+exits 3 on a bare fixture, because the dashboard cards and the first history
 record are owner work that no write verb can perform. On this machine, where
 those four exist, the same second run prints `no change` and exits 0; section 5
 is that run.
@@ -68,7 +95,7 @@ $ bin/hm verify
 DRIFT
   path.agents_root  <home>/OpenBot/Agents  -> host
                     fix: hm apply creates the folder, or set it in the config
-exit 1
+exit 3
 
 $ bin/hm apply
   created <home>/OpenBot/Agents
@@ -151,7 +178,7 @@ absent path and its clone command:
 DRIFT
   repo.demo                <agents root>/agent-aaa/developer/demo  -> host
                            fix: hm apply clones <remote>
-exit 1
+exit 3
 ```
 
 A copy that runs outside the agents root cannot name an agent, so it says so
@@ -160,7 +187,7 @@ instead of reading `{me_folder}` as an empty string:
 ```text
   repo.demo                this copy of the skill runs outside <agents root>, so it cannot name its agent folder  -> host
                            fix: run hm from a copy installed in an agent workspace under the agents root
-exit 1
+exit 3
 ```
 
 `apply` leaves the sibling clone alone rather than filling every workspace:
@@ -215,8 +242,8 @@ repository was touched.
 ```text
 $ bin/hm register                      (no config in the isolated home)
   no config on this machine: <home>/cfg/host-manager.json
-  run bin/hm apply first: it writes the config this command exports
-exit 1
+  run python3 scripts/setup.py once, then register again
+exit 2
 
 $ bin/hm register --name cennet --repo <absent>
 no hosts repository at <absent>

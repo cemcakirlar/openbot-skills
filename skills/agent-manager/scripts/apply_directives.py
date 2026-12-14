@@ -7,9 +7,9 @@ workspace always produce the same bytes, so a second run changes nothing.
 
     python3 scripts/apply_directives.py <workspace> [Name] [--check]
 
-Exit codes: 0 applied or already current, 1 error or bad usage, 2 missing config
-(run scripts/setup.py), 3 a character sheet is present, 4 the directives file is
-missing, 5 out of date (with --check, writes nothing).
+Exit codes: 0 applied or already current, 1 error or bad usage, 2 setup required
+(missing config, missing directives file, or a name answer needed), 3 a
+character sheet is present, 5 out of date (with --check, writes nothing).
 """
 
 import argparse
@@ -68,7 +68,7 @@ def main(argv):
     if block is None:
         print(f"ASK: write the standing directives first at {block_path}, "
               "together with the owner, then run this again.")
-        return 4
+        return 2
 
     marker_text = fleet.marker(block)
     if marker_text.startswith("# Standing Directives"):
@@ -85,7 +85,7 @@ def main(argv):
     if not name:
         print("ASK: which name does this workspace belong to? Pass it as the "
               "second argument.")
-        return 1
+        return 2
 
     strays = stray_sheets(workspace)
     if strays:

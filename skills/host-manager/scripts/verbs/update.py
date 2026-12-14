@@ -22,8 +22,8 @@ def run(opts):
     try:
         data = config.load()
     except config.ConfigMissing as exc:
-        print(f"update: no config, nothing declared ({exc})")
-        return 0
+        print(f"update: no config at {exc}; run: python3 scripts/setup.py once")
+        return 2
     paths = config.resolve_paths(data)
     repos = [entry for entry in data.get("repos", []) if entry.get("id")]
     if not repos:

@@ -96,7 +96,7 @@ Every skill that needs a machine value ships `config.example.json` and
    the expected pattern).
 2. Exactly one candidate means write the config and continue.
 3. Zero or several candidates print one `ASK:` line with the command to supply
-   the value, and exit non-zero.
+   the value, and exit `2` (setup required).
 4. Never guess a path, a port or a host. A guessed value fails later, far from
    the setup, and looks like a different bug.
 5. Ask at most three questions, and only for what cannot be probed.

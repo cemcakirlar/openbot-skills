@@ -33,13 +33,12 @@ bin/hm register   # export this host into the hosts repository, one file
 
 1. `hm update` pulls the configured clones and reports how far behind each one
    is; a failed clone exits 1 and names itself, so a network fault is not drift.
-2. `hm verify` prints DECLARED, DRIFT and UNEXPECTED and exits 0 when nothing
-   declared differs. Each drift line names its lane: `host` is closed by
-   `hm apply`, `owner` is a person's act and the line carries the command. The
-   host is untouched; the run is appended to a history file, and `--no-record`
-   skips that write.
-3. `hm apply` closes the `host` lane: missing folders, missing clones, the config
-   on a first run, the declared version this host then carries. No packages.
+2. `hm verify` prints DECLARED, DRIFT and UNEXPECTED, exits 0 when clean and 3
+   on drift; each drift line names its lane (`host` closed by `hm apply`,
+   `owner` a person's act with the command). The host is untouched; the run is
+   recorded unless `--no-record`.
+3. `hm apply` closes the `host` lane (folders, clones, declared version) and
+   exits 3 while owner drift remains. No packages.
 4. Send what remains to the owner in one paragraph; `hm verify --json` has the fields.
 5. `hm register` runs only when the owner asks, on a host that already verifies
    clean. It writes `hosts/<name>/host.json` from this host's config, checks it
@@ -50,13 +49,14 @@ bin/hm register   # export this host into the hosts repository, one file
 
 ## Setup
 
-One source: `~/.config/openbot-skills/host-manager.json` (`%APPDATA%` on
-Windows), overridable with `OPENBOT_SKILLS_CONFIG`. `hm apply` writes it on a
-first run from the probe and never overwrites an existing file; `hm register`
-remembers three bootstrap keys there (host slug, hosts clone, its remote).
-`config.example.json` shows every key, `references/state.md` says what belongs,
-`references/verbs.md` covers every command and `references/proof.md` the runs.
-Exit codes: 0 success, 1 drift, failed action or bad usage, 2 setup required.
+Run `python3 scripts/setup.py` once; it probes the two folders and writes
+`~/.config/openbot-skills/host-manager.json` (`%APPDATA%` on Windows), overridable
+with `OPENBOT_SKILLS_CONFIG`. Every command stops with exit 2 and the setup
+command when that file is missing. `hm register` remembers three bootstrap keys
+there. `config.example.json` shows every key, `references/state.md` what belongs,
+`references/verbs.md` every command and `references/proof.md` the runs.
+Exit codes: 0 success, 1 error or bad usage, 2 setup required, 3 drift by
+`verify` or left by `apply`.
 
 ## Independence
 
@@ -84,8 +84,8 @@ under the agents root is declared with its reason, so it is not a stray one.
 
 Every line says what differs and who owns it; `references/verbs.md` has the rest.
 
-- **No config** — `verify` uses the defaults, adds one drift line naming the
-  missing file, exits 1; `register` stops with exit 2 and names `hm apply`.
+- **No config** — every command stops with exit 2, names the missing file and
+  prints `python3 scripts/setup.py`.
 - **A tool is missing or too old** — under `owner` with the command that fixes
   it; `apply` installs no packages.
 - **A clone cannot be fetched** — `update` exits 1 and names that clone.

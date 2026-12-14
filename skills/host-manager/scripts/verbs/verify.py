@@ -7,12 +7,18 @@ a dashboard or a routine can read the last run without probing again.
 import sys
 
 import check
+import config
 import journal
 import report
 
 
 def run(opts):
-    context = check.collect()
+    try:
+        context = check.collect()
+    except config.ConfigMissing as exc:
+        print(f"host-manager verify\n  no config on this machine: {exc}\n"
+              "  run python3 scripts/setup.py once, then verify again\n\nexit 2")
+        return 2
     payload = report.as_json(
         context.lines, context.unexpected, context.exit_code,
         context.declared_version, context.accepted_version,
@@ -31,8 +37,6 @@ def run(opts):
         return context.exit_code
     header = f"host-manager verify: declared v{context.declared_version}, this host accepted v{context.accepted_version}"
     print(report.render(context.lines, context.unexpected, header))
-    if context.config_error:
-        print(f"\nno config yet: {context.config_error}")
     if written:
         print(f"\nrecorded {written}")
     if warning:

@@ -102,7 +102,9 @@ python3 scripts/hostctl.py create --name "<display>"
    and it dies unused after about 15 minutes. Never save it, echo it, or put it
    in the panel environment.
 3. **Register.** Feed the claim on standard input only, inline in the single
-   command that spends it. Never create or keep a claim file:
+   command that spends it. Never save a claim file on this machine or in the
+   repository; the script writes one short-lived copy inside the container and
+   deletes it as soon as the login ends:
 
    ```bash
    python3 scripts/hostctl.py register --name "<display>" --claim-stdin

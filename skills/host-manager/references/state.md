@@ -5,7 +5,7 @@ Two places, and no fact lives in both of them.
 | Place | Lives | Holds | Written by |
 |---|---|---|---|
 | `state/declared.json` | inside the skill | the standard: kinds, thresholds, lanes, a version | the skill's revision |
-| `~/.config/openbot-skills/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, and where this host registers itself | `hm apply` on a first run, `hm register` for the bootstrap keys |
+| `~/.config/openbot-skills/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
 
 ## Declared state
 

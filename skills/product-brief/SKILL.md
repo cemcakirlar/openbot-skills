@@ -73,5 +73,6 @@ node scripts/check-brief.mjs path/to/brief.md
 ```
 
 `BRIEF OK` means every required section is present, the done checks are specific
-enough to run, and there are at least three in-scope lines. Anything else is a
-list of lines to fix, not a judgement on the idea.
+enough to run, and there are at least three in-scope lines. Exit `0` is `BRIEF OK`;
+exit `1` prints one problem per line or a usage or read error. Anything printed
+is a list to fix, not a judgement on the idea.
