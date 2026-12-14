@@ -8,7 +8,7 @@
 The output is deterministic: the same arguments produce the same bytes. An
 existing folder is never overwritten, and the catalog row is inserted once.
 
-Exit codes: 0 written, 2 bad arguments or the folder already exists, 1 error.
+Exit codes: 0 written, 1 error, bad arguments or an existing folder.
 """
 
 import argparse
@@ -89,11 +89,23 @@ class ConfigMissing(Exception):
     pass
 
 
+def config_root():
+    """%APPDATA% on Windows, then $XDG_CONFIG_HOME, then ~/.config."""
+    if os.name == "nt":
+        base = os.environ.get("APPDATA")
+        if base:
+            return pathlib.Path(base) / "openbot-skills"
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    if xdg:
+        return pathlib.Path(xdg) / "openbot-skills"
+    return pathlib.Path("~/.config/openbot-skills").expanduser()
+
+
 def config_path():
     override = os.environ.get("OPENBOT_SKILLS_CONFIG")
     if override:
         return pathlib.Path(override).expanduser()
-    return pathlib.Path("~/.config/openbot-skills").expanduser() / f"{{SLUG}}.json"
+    return config_root() / f"{{SLUG}}.json"
 
 
 def load():
@@ -234,17 +246,17 @@ def main(argv):
     description = args.description.strip()
     if not KEBAB.match(slug):
         print(f"error: {slug!r} is not kebab-case")
-        return 2
-    if not 40 <= len(description) <= 600:
-        print("error: description must be 40 to 600 characters")
-        return 2
+        return 1
+    if not 40 <= len(description) <= 500:
+        print("error: description must be 40 to 500 characters")
+        return 1
     if '"' in description:
         print('error: description cannot contain a double quote')
-        return 2
+        return 1
     folder = SKILLS / slug
     if folder.exists():
         print(f"error: {folder.relative_to(ROOT)} already exists; edit it instead")
-        return 2
+        return 1
 
     body = SKILL_MD.format(slug=slug, description=description, title=title_of(slug))
     if not args.setup:

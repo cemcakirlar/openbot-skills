@@ -26,14 +26,13 @@ def _clone(remote, target, dry):
 
 def run(opts):
     dry = bool(opts.get("dry_run"))
-    context = check.collect()
+    try:
+        context = check.collect()
+    except config.ConfigMissing as exc:
+        print(f"host-manager apply\n  no config on this machine: {exc}\n"
+              "  run python3 scripts/setup.py once, then apply again\n\nexit 2")
+        return 2
     changed = []
-
-    if context.config_error:
-        if dry:
-            changed.append(f"would write {config.config_path()} from the probe")
-        else:
-            changed.append(f"wrote {config.config_path()} from the probe")
 
     for item in context.lines:
         if item.status not in ("missing", "drift") or item.lane != "host":
@@ -64,9 +63,6 @@ def run(opts):
             if not dry:
                 target.parent.mkdir(parents=True, exist_ok=True)
             changed.append(_clone(entry["remote"], target, dry))
-
-    if changed and not dry and context.config_error and not managed:
-        config.save(context.data)
 
     after = check.collect()
     host_left = [item for item in after.lines if item.status in report.BAD and item.lane == "host"]

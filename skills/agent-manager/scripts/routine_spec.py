@@ -15,8 +15,9 @@ its spec byte for byte.
     python3 scripts/routine_spec.py --check-all <live.json>
     python3 scripts/routine_spec.py --selftest
 
-Exit codes: 0 rendered or matched, 1 error or bad usage, 2 missing config (run
-scripts/setup.py), 3 drift or a routine without a spec, 4 no such spec.
+Exit codes: 0 rendered or matched, 1 error or bad usage (including an unknown
+spec), 2 missing config (run scripts/setup.py), 3 drift or a routine without a
+spec.
 """
 
 import argparse
@@ -147,7 +148,7 @@ def find_spec(slug):
     if not path.is_file():
         known = ", ".join(p.stem for p in specs()) or "none"
         print(f"error: no spec '{slug}' (have: {known})")
-        raise SystemExit(4)
+        raise SystemExit(1)
     return parse_spec(path)
 
 

@@ -107,4 +107,7 @@ own folder. It cannot judge the rest, so a reader decides:
 - Do not copy an installed skill back into this repository. The installed copy
   is an artifact; edits happen here and are installed again.
 - Do not keep two versions of one procedure under different names. If a host
-  needs a variant, that is a config value or a fork, not a second skill.
+  needs a variant, that is a config value or a fork, not a second skill. The one
+  temporary exception is a marked deprecation handoff: the old folder stays
+  readable with the deprecation marker only until the successor's first real
+  run, then it is removed.

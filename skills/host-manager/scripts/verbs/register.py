@@ -6,7 +6,7 @@ host that never registers stays invisible to this command. It never writes into
 the skill folder and never keeps a second copy of the answer.
 
 Exit 0 registered or already current, 1 refused, failed or bad usage, 2 setup
-required (run bin/hm apply first to write the config).
+required (missing or incomplete config; run `python3 scripts/setup.py` once).
 """
 
 import json
@@ -155,7 +155,7 @@ def run(opts):
         data = config.load()
     except config.ConfigMissing as exc:
         print(f"{title}\n  no config on this machine: {exc}\n"
-              "  run bin/hm apply first: it writes the config this command exports")
+              "  run python3 scripts/setup.py once, then register again")
         print("\nexit 2")
         return 2
 

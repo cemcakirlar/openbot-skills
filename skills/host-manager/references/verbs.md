@@ -3,12 +3,12 @@
 One declared state, four verbs, and an exit code that a routine can read
 without parsing prose.
 
-| Command | Writes | Exit 0 | Exit 1 |
-|---|---|---|---|
-| `hm update` | the configured clones only | every clone fetched | a clone is missing or its fetch failed |
-| `hm verify` | one history record, nothing on the host | nothing differs | at least one line under `DRIFT` |
-| `hm apply` | folders, clones, the config | nothing differs after the run | a line still differs |
-| `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, the push failed, or bad usage (exit 1); no config yet exits 2 after `hm apply` |
+| Command | Writes | Exit 0 | Exit 1 | Exit 2 | Exit 3 |
+|---|---|---|---|---|---|
+| `hm update` | the configured clones only | every clone fetched | a clone is missing or its fetch failed | no or incomplete config | not used |
+| `hm verify` | one history record, nothing on the host | nothing differs | error or bad usage | no or incomplete config | at least one line under `DRIFT` |
+| `hm apply` | folders and clones; `state_version` in an existing config | nothing differs after the run | failed action or bad usage | no or incomplete config | a line still differs |
+| `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, the push failed, or bad usage | no or incomplete config | not used |
 
 ## `hm update`
 
@@ -21,8 +21,9 @@ It never merges, never pulls, never resets: a local commit that a pull would
 disturb is a decision for the owner. Run it before `verify` when the declared
 state may have moved, because a stale clone makes yesterday's answer look right.
 
-No config, no repositories: prints one line and exits 0, because there is
-nothing declared to refresh.
+With a config and no repositories it prints one line and exits 0, because there
+is nothing declared to refresh. No config stops with exit 2 and the setup
+command.
 
 An agent-scoped repo with no clone in this workspace and a clone in another one
 prints `no clone in this agent workspace, nothing to fetch here` and exits 0.
@@ -82,14 +83,16 @@ Closes every `host` line and leaves every `owner` line alone.
 - A missing folder is created.
 - A missing repository is cloned from its configured remote. An existing folder
   that is not a clone is reported and left untouched.
-- A missing config is written from the probe, with the documented defaults.
+- A missing config is setup work: `apply` exits 2 and names `scripts/setup.py`,
+  which writes it from the probe. `apply` never writes the config itself.
 - When no `host` line is left, `state_version` is set to the declared version.
 
 `owner` lines are never closed here, because installing a system package or
 signing in to an account is a person's act. The line says what to run.
 
 A second run finds nothing to change, prints `no change`, and exits with the same
-code `verify` would give, so a routine can loop on it safely.
+code `verify` would give (3 while an owner line remains, 0 when clean), so a
+routine can loop on it safely.
 
 ## `hm register`
 
@@ -146,7 +149,7 @@ nothing is written, because a record nobody can check is not a record.
 
 | Situation | `update` | `verify` | `apply` | `register` |
 |---|---|---|---|---|
-| no config | one line, exit 0 | a drift line naming the file, exit 1 | writes it from the probe | exits 2 and names `hm apply` |
+| no config | setup command, exit 2 | setup command, exit 2 | setup command, exit 2 | setup command, exit 2 |
 | a tool missing | reported when its clone needs it | under `owner` with the fix | left alone | not touched |
 | a clone unfetchable | exit 1, names the clone | that repo line is drift | left alone | not touched |
 | an unknown config key | ignored | under `UNEXPECTED` | ignored | not exported |

@@ -10,9 +10,9 @@ also holds only what is local to that agent, so a line that already sits in
     python3 scripts/notes.py create <workspace> [Name]
     python3 scripts/notes.py promote <workspace> "<habit line>" [--rule "<rule>"]
 
-Exit codes: 0 clean or written, 1 drift, error or bad usage, 2 missing config
-(run scripts/setup.py), 3 promote blocked because the rule is not in AGENTS.md
-yet, 4 the template is missing.
+Exit codes: 0 clean or written, 1 error or bad usage, 2 setup required
+(missing config or an answer needed), 3 findings from check or a blocked
+promote because the rule is not in AGENTS.md yet.
 """
 
 import argparse
@@ -82,7 +82,7 @@ def command_check(args, cfg):
                           "failed": failed}, indent=2))
     elif failed and not args.quiet:
         print(f"notes shape: {failed} finding(s)")
-    return 1 if failed else 0
+    return 3 if failed else 0
 
 
 def command_create(args, cfg):
@@ -94,7 +94,7 @@ def command_create(args, cfg):
     if not name:
         print("ASK: which name does this workspace belong to? Pass it as the "
               "second argument.")
-        return 1
+        return 2
     notes = workspace / fleet.NOTES_NAME
     if notes.is_file():
         print(f"kept: {notes}")
@@ -102,7 +102,7 @@ def command_create(args, cfg):
     template = fleet.template_path(cfg)
     if not template.is_file():
         print(f"error: template not found: {template}")
-        return 4
+        return 1
     notes.write_text(template.read_text(encoding="utf-8").replace("<Name>", name),
                      encoding="utf-8")
     print(f"created: {notes}")

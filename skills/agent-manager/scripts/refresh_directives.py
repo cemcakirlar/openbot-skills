@@ -10,8 +10,8 @@ untouched.
     python3 scripts/refresh_directives.py --check
 
 Idempotent: a second run writes the same bytes. Exit codes: 0 when every file
-matches the source afterwards, 1 otherwise or bad usage, 2 missing config (run
-scripts/setup.py), 4 the directives file is missing.
+matches the source afterwards, 1 error or bad usage, 2 setup required (missing
+config or directives file; run scripts/setup.py), 3 drift found with --check.
 """
 
 import argparse
@@ -44,7 +44,7 @@ def main(argv):
     block, block_path = fleet.block_text(cfg)
     if block is None:
         print(f"ASK: write the standing directives first at {block_path}.")
-        return 4
+        return 2
 
     marker_text = fleet.marker(block)
     role_heading = cfg["role_heading"]
@@ -68,6 +68,7 @@ def main(argv):
         return 1
 
     failed = 0
+    drift = 0
     digests = {}
     for target in targets:
         text = target.read_text(encoding="utf-8")
@@ -79,7 +80,7 @@ def main(argv):
         if new != text:
             if args.check:
                 print(f"drift: {target} would change")
-                failed += 1
+                drift += 1
             else:
                 target.write_text(new, encoding="utf-8")
                 print(f"updated: {target} ({len(text)} -> {len(new)} characters)")
@@ -90,7 +91,10 @@ def main(argv):
                 target.parent.name)
 
     if len(digests) > 1:
-        failed += 1
+        if args.check:
+            drift += 1
+        else:
+            failed += 1
         for key, owners in digests.items():
             print(f"drift: block hash {key} in {', '.join(owners)}")
     elif digests:
@@ -98,7 +102,11 @@ def main(argv):
         owners = next(iter(digests.values()))
         print(f"check: one block across {len(owners)} file(s), hash {key}")
 
-    return 1 if failed else 0
+    if failed:
+        return 1
+    if drift:
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

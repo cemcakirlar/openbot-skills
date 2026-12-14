@@ -6,8 +6,9 @@
     hm apply      close the diff; a second run changes nothing
     hm register   write this host into a hosts repository clone, one file
 
-Exit codes: 0 the host matches, 1 drift, a failed action or bad usage, 2 setup
-required (for example `register` before `hm apply` wrote the config).
+Exit codes: 0 the host matches, 1 error, failed action or bad usage, 2 setup
+required (missing or incomplete config; run `python3 scripts/setup.py`), 3 drift
+found by `verify` or left by `apply`.
 
 Nothing here reads another skill's folder or config, and no other skill reads
 this one's. A fact detected twice is acceptable; a shared module is not.

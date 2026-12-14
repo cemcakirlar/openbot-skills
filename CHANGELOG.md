@@ -30,12 +30,12 @@ OpenBot's library and moves when that one skill is republished.
   `agent-manager` config file. The old `transcript-healthcheck` routine name is
   replaced by `agent-manager-transcript-healthcheck`, matching the rule that a
   routine name starts with its owning skill.
-- `host-manager` no longer reads a tracked hosts repository. `hm provision`,
-  `hm hosts-check`, the `hosts/<name>/host.json` source and the
+- `host-manager` no longer reads a tracked hosts repository as a source of
+  declared state. `hm provision`, `hm hosts-check` and the
   `~/.config/openbot-skills/host-manager.host` pointer are gone, so the skill
-  answers from this machine and its own config alone again. The hosts repository
-  is independent: its folders are created by its own scripts, and a host file
-  there is data, not something this skill opens.
+  answers from this machine and its own config alone. `hm register` stays
+  one-way: it exports this host's own file into a hosts repository clone and
+  never opens another host's file.
 
 ### Added
 
@@ -118,6 +118,28 @@ OpenBot's library and moves when that one skill is republished.
 - `host-manager` says plainly what the exit code counts: a declared line that
   differs. A line under `UNEXPECTED` is reported and leaves the exit code alone,
   because the declared state names nothing it could hold wrong.
+- Exit codes are consistent across every skill: drift or findings found by a
+  check return `3` (`agent-manager` `notes.py check` and
+  `refresh_directives.py --check`, `host-manager` `verify` and `apply`), while
+  bad usage or errors return `1`. `product-brief` `check-brief.mjs` returns `1`
+  for usage and read errors; an `ASK:` answer in `agent-manager` scripts returns
+  `2`; an unknown routine spec returns `1`. `manager-notes.md` lists the table
+  row by row and matches `AGENTS.md` and `README.md`.
+- `host-manager` follows the shared setup contract: `scripts/setup.py` writes
+  the config from the probe, and every command stops with exit `2` and the setup
+  command when the config is missing. `hm apply` no longer writes the config
+  itself, and the first-run proof was rerun against the isolated home.
+- `openbot-host-on-dokploy` says plainly that the claim is never saved on this
+  machine or in the repository, while the script writes one short-lived copy
+  inside the container and deletes it after login. The `invalid_name` failure
+  row now matches the name padding and length rules in the code.
+- `AGENTS.md` names the marked deprecation handoff as the one temporary
+  exception to the single-version rule, matching `skill-deprecation-handoff`.
+- `README.md` names `v0.7.1` as the current tag, matching the repository tags.
+- `scripts/new_skill.py` now generates the same config layout the gate enforces
+  (`%APPDATA%`, `$XDG_CONFIG_HOME`, `~/.config` with `OPENBOT_SKILLS_CONFIG`),
+  rejects descriptions over OpenBot's 500-character limit, and returns `1` for
+  bad arguments just like the skills it scaffolds.
 
 ## [0.7.0] - 2026-12-14
 

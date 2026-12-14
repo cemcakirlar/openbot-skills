@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Check a product brief for the parts a builder cannot start without.
 // Usage: node check-brief.mjs <brief.md>
-// Exit 0 prints BRIEF OK; exit 1 prints one problem per line.
+// Exit 0 prints BRIEF OK; exit 1 prints one problem per line, a usage line or
+// a read error.
 
 import { readFileSync } from "node:fs";
 
@@ -34,7 +35,7 @@ const VAGUE = [
 const path = process.argv[2];
 if (!path) {
   console.error("usage: node check-brief.mjs <brief.md>");
-  process.exit(2);
+  process.exit(1);
 }
 
 let text;
@@ -42,7 +43,7 @@ try {
   text = readFileSync(path, "utf8");
 } catch (error) {
   console.error(`cannot read ${path}: ${error.message}`);
-  process.exit(2);
+  process.exit(1);
 }
 
 const problems = [];

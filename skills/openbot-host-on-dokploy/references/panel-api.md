@@ -93,7 +93,7 @@ removes that record in the app with **Remove server** under Server settings.
 | deploy status `error` | build or start failed | read the deploy log, fix the template, redeploy; do not register |
 | `Container not found` from the schedule | `serviceName` mismatch, or container still starting | read `compose.one` and the containers call again |
 | command output never appears | stale root-owned output file, or the command wrote elsewhere | delete the output file over the API and run again |
-| `login exit=1` with `invalid_name` | name shorter than 6 or longer than 32 characters | rename the login name, not the display name |
+| `login exit=1` with `invalid_name` | a manually passed name or slug is outside the 6 to 32 character hostname rule | `create` pads short display names and refuses names over 32 characters; recheck any manual `--slug` or `--name` value and rerun |
 | `login exit=1` with `signed_in` | host already signed in | use `rename`, do not register |
 | `openbot name` returns `invalid_name` | the text is out of the 6 to 32 range | shorten or pad it |
 
