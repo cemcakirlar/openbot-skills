@@ -18,6 +18,7 @@ OpenBot's library and moves when that one skill is republished.
 ### Added
 
 - `hindsight-memory`: a plain, optional skill for agents assigned a Hindsight bank. It reads the bank id from the agent's `AGENTS.md`, recalls durable context before work, retains lasting decisions, facts and lessons with `sync_retain` or `retain`, and corrects stale entries by `memory_id`; it also sets the boundary against OpenBot's own saved memories and forbids secrets, bank creation and cross-bank access. No setup step and no config: a host or agent that is not assigned a bank simply does not install it.
+- `hindsight-setup`: an operator runbook for onboarding one OpenBot host and named agents to Hindsight. It covers the server baseline and durable storage, Docker network reachability for same-machine or remote hosts, the host-level MCP registration, per-agent bank creation, installing `hindsight-memory` on selected agents only, the `AGENTS.md` bank line, verification including a live retain and recall round trip, and unenroll or rollback steps. `references/host-checklist.md` is the fill-in evidence sheet.
 - `agent-manager` now includes a script-first routine health check in the weekly
   fleet audit. `scripts/routine_health.py` reads the local OpenBot store
   read-only and flags schedules that run more often than hourly (over 24 runs a
@@ -34,6 +35,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- `hindsight-memory` now names the boundary in its failure path: an agent with no Hindsight tools or no bank in `AGENTS.md` is not enrolled, reports the gap, points the operator to `hindsight-setup`, and never registers MCP, creates a bank or installs the skill itself.
 - `host-manager` now treats an `owner` lane as "not closed by `hm apply`", not
   as "leave it for the owner": the agent tries non-privileged fixes first
   (`references/owner-fixes.md`), including installing `gh` into `~/.local/bin`
