@@ -17,6 +17,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `hindsight-memory`: a plain, optional skill for agents assigned a Hindsight bank. It reads the bank id from the agent's `AGENTS.md`, recalls durable context before work, retains lasting decisions, facts and lessons with `sync_retain` or `retain`, and corrects stale entries by `memory_id`; it also sets the boundary against OpenBot's own saved memories and forbids secrets, bank creation and cross-bank access. No setup step and no config: a host or agent that is not assigned a bank simply does not install it.
 - `agent-manager` now includes a script-first routine health check in the weekly
   fleet audit. `scripts/routine_health.py` reads the local OpenBot store
   read-only and flags schedules that run more often than hourly (over 24 runs a
