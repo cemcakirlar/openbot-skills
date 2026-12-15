@@ -88,8 +88,10 @@ Write rules:
 
 - Bank missing or tool error: report the actual error, do not fall back to another
   bank, and never claim the fact was saved.
-- No Hindsight tools on the host: say the Hindsight MCP server is not connected,
-  then continue the task without it.
+- No Hindsight tools on the host or no bank named in `AGENTS.md`: you are not
+  enrolled. Report the gap, point the operator to the `hindsight-setup` skill,
+  and continue the task without it; never register MCP, create a bank or install
+  the skill yourself.
 - Conflicting memories: trust the newer statement when its date is clear; if
   still unclear, ask the owner which one is current instead of guessing.
 
