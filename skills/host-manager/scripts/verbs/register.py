@@ -18,6 +18,7 @@ import subprocess
 import config
 import schema
 
+SCHEMA_VERSION = 2
 REPO_FIELDS = ("id", "path", "remote", "scope")
 ACCOUNT_FIELDS = ("id", "match", "lane")
 PARK_FIELDS = ("id", "reason")
@@ -82,11 +83,13 @@ def _repository(opts, data, paths):
     return target, remote, ""
 
 
-def _payload(name, data):
+def _payload(name, data, os_code, runtime):
     """The host file this machine's config describes. Config keys only."""
     return {
-        "schema": 1,
+        "schema": SCHEMA_VERSION,
         "host": name,
+        "os": os_code,
+        "runtime": runtime,
         "paths": {key: str(data["paths"].get(key, "")) for key in ("agents_root", "shared_root")},
         "repos": [{key: row[key] for key in REPO_FIELDS if key in row}
                   for row in data.get("repos", []) if isinstance(row, dict)],
@@ -163,6 +166,10 @@ def run(opts):
     name, why = _name(opts, data)
     if not name:
         return fail(why)
+    os_code = config.machine_os()
+    if not os_code:
+        return fail("  unsupported operating system; expected Linux, macOS or Windows")
+    runtime = str(data.get("runtime") or "").strip() or config.default_runtime(os_code)
     repo, note, why = _repository(opts, data, paths)
     if why:
         return fail(why)
@@ -178,7 +185,7 @@ def run(opts):
     except schema.SchemaMissing as exc:
         return fail(f"  {exc}")
 
-    payload = _payload(name, data)
+    payload = _payload(name, data, os_code, runtime)
     found = schema.problems(payload, spec)
     if found:
         print(f"{title}\n  {repo}\n  {name} does not fit the schema there")
@@ -198,6 +205,8 @@ def run(opts):
         print(_line("cloned", note))
     print(_line("file", relative))
     print(_line("host", name))
+    print(_line("os", os_code))
+    print(_line("runtime", runtime))
     print(_line("exported", _counts(payload)))
 
     old = None

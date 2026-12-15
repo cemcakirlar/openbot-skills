@@ -167,13 +167,20 @@ The file is built from the config, one field at a time, and nothing else:
 
 | Host file | Comes from |
 |---|---|
-| `schema` | the constant `1` |
+| `schema` | the constant `2` |
 | `host` | `--name`, else `host_name` in the config, else the machine hostname |
+| `os` | the running platform: `linux`, `macos` or `windows` |
+| `runtime` | `runtime` in the config (`docker` or `native`); empty means `docker` on Linux and `native` on macOS and Windows |
 | `paths` | the two config paths, as written, `~` kept |
 | `repos` | the config repos, fields `id`, `path`, `remote`, `scope` |
 | `accounts` | the config accounts, fields `id`, `match`, `lane` |
 | `checks_disabled` | the config parks, fields `id`, `reason` |
 | `state_version` | the version this host accepted, not the standard's version |
+
+`os` and `runtime` make the host's shape deterministic in the repository. A
+`runtime: docker` host carries a rendered `hosts/<name>/docker/` folder; a
+`native` host, such as a Windows or macOS install, keeps only `host.json`.
+An unsupported operating system is refused before anything is written.
 
 Before anything is written the document is checked against the schema that lives
 in the same clone: required keys, `additionalProperties`, patterns, enums and

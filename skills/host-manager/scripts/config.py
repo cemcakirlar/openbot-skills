@@ -25,12 +25,16 @@ agents root are agent workspaces).
 Three bootstrap keys do sit here: `host_name`, `hosts_repo` and `hosts_remote`
 remember which slug and which clone this host registers into, so a second
 `hm register` needs no flags. They are machine-local and never enter a host file.
+
+`runtime` is declared intent: `docker` or `native`. Empty means the operating
+system default, `docker` on Linux and `native` elsewhere.
 """
 
 import argparse
 import json
 import os
 import pathlib
+import platform
 import sys
 
 SLUG = "host-manager"
@@ -60,6 +64,7 @@ DEFAULTS = {
     "chat_db_path": "",
     "dashboard_timezone": "Europe/Istanbul",
     "dashboard_runs": 12,
+    "runtime": "",
     "host_name": "",
     "hosts_repo": "",
     "hosts_remote": "",
@@ -69,7 +74,20 @@ KEYS = set(DEFAULTS)
 TOKENS = ("agents_root", "shared_root", "me_folder")
 PATH_KEYS = ("directives_path", "chat_db_path")
 
+OS_CODES = {"Linux": "linux", "Darwin": "macos", "Windows": "windows"}
+RUNTIMES = ("docker", "native")
+
 unresolved = {}
+
+
+def machine_os(system=None):
+    """The schema code for this machine's operating system, or empty if unknown."""
+    return OS_CODES.get(system or platform.system(), "")
+
+
+def default_runtime(os_code):
+    """Docker on Linux, native everywhere else unless the config says otherwise."""
+    return "docker" if os_code == "linux" else "native"
 
 
 class ConfigMissing(Exception):

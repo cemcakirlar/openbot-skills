@@ -93,7 +93,8 @@ Ships with the skill, so every host reads the same standard.
   "agent_prefix": "agent-",
   "chat_db_path": "",
   "dashboard_timezone": "Europe/Istanbul",
-  "dashboard_runs": 12
+  "dashboard_runs": 12,
+  "runtime": "docker"
 }
 ```
 
@@ -116,6 +117,10 @@ Ships with the skill, so every host reads the same standard.
   listed under `UNEXPECTED`, so a park cannot quietly rot.
 - **`state_version`** is written by `hm apply` when no `host` line is left. It
   says what this host has accepted, not what the standard says today.
+- **`runtime`** is declared intent, `docker` or `native`. Empty means the
+  operating-system default: `docker` on Linux, `native` on macOS and Windows.
+  `hm register` writes it to `host.json` so a reader knows whether a rendered
+  `hosts/<name>/docker/` folder is expected without inspecting the folder.
 - **`directives_path`** points at the owner's standing rules; empty means
   `<Shared>/openbot-config/directives.md`, never inside a skill folder. The file
   format is in `references/directives-schema.md`.

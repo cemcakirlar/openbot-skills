@@ -32,6 +32,7 @@
   "chat_db_path": "",
   "dashboard_timezone": "Europe/Istanbul",
   "dashboard_runs": 12,
+  "runtime": "docker",
   "host_name": "",
   "hosts_repo": "{shared_root}/openbot-hosts",
   "hosts_remote": "https://example.com/openbot-hosts.git"

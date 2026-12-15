@@ -14,6 +14,7 @@ and writes nothing inside the skill folder: the config belongs at
     python3 scripts/setup.py --set chat_db_path=~/OpenBot/openbot.db
     python3 scripts/setup.py --set dashboard_timezone=Europe/Warsaw
     python3 scripts/setup.py --set dashboard_runs=12
+    python3 scripts/setup.py --set runtime=docker
     python3 scripts/setup.py --list-samples
     python3 scripts/setup.py --directives empty
     python3 scripts/setup.py --directives sample:<name>
@@ -46,7 +47,7 @@ sys.path.insert(0, str(HERE))
 import config  # noqa: E402
 
 FOLDERS = {"agents_root": "Agents", "shared_root": "Shared"}
-SETTABLE = ("chat_db_path", "directives_path", "dashboard_timezone", "dashboard_runs")
+SETTABLE = ("chat_db_path", "directives_path", "dashboard_timezone", "dashboard_runs", "runtime")
 CHAT_TABLES = ("projection_agents", "projection_threads", "projection_thread_messages")
 
 
@@ -268,6 +269,11 @@ def main(argv):
         elif key in SETTABLE:
             if key == "dashboard_timezone":
                 explicit[key] = value.strip()
+            elif key == "runtime":
+                if value not in config.RUNTIMES:
+                    print("error: runtime must be docker or native")
+                    return 1
+                explicit[key] = value
             elif key == "dashboard_runs":
                 try:
                     runs = int(value)
@@ -302,6 +308,11 @@ def main(argv):
     data["paths"] = {"agents_root": found["agents_root"], "shared_root": found["shared_root"]}
     for key, value in explicit.items():
         data[key] = value
+    if not data.get("runtime"):
+        data["runtime"] = config.default_runtime(config.machine_os())
+    if data["runtime"] not in config.RUNTIMES:
+        print(f"error: runtime must be one of {list(config.RUNTIMES)}, got {data['runtime']!r}")
+        return 1
 
     chat_path = data.get("chat_db_path") or ""
     chat_detail = ""
@@ -351,6 +362,7 @@ def main(argv):
             "config": str(path), "paths": data["paths"],
             "chat_db_path": data.get("chat_db_path") or "",
             "chat_store": store_detail if store_ok else "not found",
+            "runtime": data.get("runtime") or "",
             "directives_path": data["directives_path"],
             "directives": directives_note,
             "samples": sample_names,
@@ -366,6 +378,8 @@ def main(argv):
             print(f"  chat store    {data['chat_db_path']} ({store_detail})")
         else:
             print("  chat store    not found; hm verify names the missing store")
+        if data.get("runtime"):
+            print(f"  runtime       {data['runtime']}")
         if directives_note:
             print(f"  directives    {directives_note}")
         elif directive_file.is_file() and directive_file.read_text(
