@@ -1,6 +1,6 @@
 # The commands
 
-One declared state, four verbs, and an exit code that a routine can read
+One declared state, five verbs, and an exit code that a routine can read
 without parsing prose.
 
 | Command | Writes | Exit 0 | Exit 1 | Exit 2 | Exit 3 |
@@ -9,6 +9,8 @@ without parsing prose.
 | `hm verify` | one history record, nothing on the host | nothing differs | error or bad usage | no or incomplete config | at least one line under `DRIFT` |
 | `hm apply` | folders, clones, standing directives blocks; `state_version` in an existing config | nothing differs after the run | failed action or bad usage | no or incomplete config | a line still differs |
 | `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, the push failed, or bad usage | no or incomplete config | not used |
+| `hm docker render` | `hosts/<name>/docker/` in a hosts repository clone | the folder matches a fresh render, or was just written | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
+| `hm docker check` | nothing | every host matches its declaration | template or repository error, or bad usage | no or incomplete config | a rendered folder differs or a native host carries one |
 
 ## `hm update`
 
@@ -204,6 +206,45 @@ nothing is written, because a record nobody can check is not a record.
   to pass `--name`: a container id would register a real machine under a name
   nobody recognises.
 
+## `hm docker render` and `hm docker check`
+
+```bash
+bin/hm docker render --host cennet          # write hosts/cennet/docker/ from templates/docker
+bin/hm docker render --host cennet --dry-run
+bin/hm docker render --host cennet --push
+bin/hm docker check                         # every host in the clone
+bin/hm docker check --host cennet
+```
+
+`render` reads `templates/docker/` from the clone (`--repo`, else `hosts_repo` in
+the config, else `<shared_root>/openbot-hosts`). The host's own
+`hosts/<name>/host.json` must exist and declare `runtime: docker`; a native host
+is refused, and so is a host that has not registered. `--host` defaults to
+`host_name` in the config, then the machine hostname, and refuses a container id.
+
+- **Only the template decides the output.** Every top-level file under
+  `templates/docker/` except `names.json` and `README.md` is rendered as UTF-8
+  text; subfolders are refused. Each `{{key}}` comes from `names.json` defaults
+  after replacing `{{host}}` with the slug, and `{{host}}` itself is available.
+  There is no per-host override in `host.json` yet. An unknown placeholder or an
+  unsafe name stops the run with exit 1 before anything is written.
+- **A fixed header comes first.** Each rendered file starts with two comment
+  lines naming the host and the source template, with no timestamp, so the same
+  template and host always produce the same bytes.
+- **The folder is a mirror.** A missing file is written, a differing file is
+  updated, and an extra file under `hosts/<name>/docker/` is removed. A subfolder
+  there is refused and named, never deleted. When everything already matches the
+  output is `already rendered, no change` and no commit is made.
+- **The commit carries one folder**, `hosts: render docker for <name>`, and is
+  created only when tracked files changed; `--push` sends it with the same one
+  rebase retry as `register`. `--dry-run` prints the plan and writes nothing.
+- **`check` never writes.** It renders every docker host in memory and compares
+  file for file: a missing folder, missing file, out-of-date file, unexpected
+  file or subfolder is one drift line. A native host that carries a `docker/`
+  folder is drift too, and one with only `host.json` is ok. It exits 0 when clean
+  and 3 when anything differs. The template folder is validated first, so a
+  broken `names.json` or missing template is exit 1, not drift.
+
 ## Failure paths, one command at a time
 
 | Situation | `update` | `verify` | `apply` | `register` |
@@ -220,3 +261,7 @@ nothing is written, because a record nobody can check is not a record.
 | directives older or missing block | not touched | drift under `host`, fix `hm apply` | block carried or inserted | not exported |
 | chat store missing | not touched | drift under `owner`, names the path | left alone | not exported |
 | dashboard template or page stale | not touched | `dashboard.content` drift, lists the problem | left alone | not exported |
+
+`hm docker render` exits 2 without config, 1 on a native host, a missing host
+file, a template error or a failed push; `hm docker check` exits 1 on the same
+template or repository errors and 3 on any drift line.

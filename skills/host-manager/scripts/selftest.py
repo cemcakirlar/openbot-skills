@@ -18,16 +18,19 @@ import os
 import pathlib
 import shutil
 import sqlite3
+import subprocess
 import sys
 import uuid
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "verbs"))
 import config  # noqa: E402
 import dashboard  # noqa: E402
 import dashboard_gate  # noqa: E402
 import directives  # noqa: E402
 import directives_gate  # noqa: E402
+import docker  # noqa: E402
 import journal  # noqa: E402
 import probe  # noqa: E402
 import setup as setup_script  # noqa: E402
@@ -462,6 +465,162 @@ def main():
     expect("card behind its refresh window is drift",
            line.status == "drift" and "body does not match" in line.detail, str(line))
 
+    # Docker template render and drift check on a throwaway hosts repository.
+    hosts_repo = tmp / "hosts-repo"
+    template_dir = hosts_repo / "templates" / "docker"
+    template_dir.mkdir(parents=True)
+    (template_dir / "names.json").write_text(json.dumps({
+        "schema": 1,
+        "defaults": {
+            "project": "openbot-{{host}}",
+            "image": "openbot-{{host}}:latest",
+            "container": "openbot-{{host}}",
+            "hostname": "openbot-{{host}}",
+            "network": "openbot-{{host}}-net",
+            "volume": "openbot-{{host}}-data",
+            "base_image": "ghcr.io/example/openbot:latest",
+        },
+    }, indent=2) + "\n", encoding="utf-8")
+    (template_dir / "Dockerfile").write_text(
+        "FROM {{base_image}}\nRUN echo {{host}}\n", encoding="utf-8")
+    (template_dir / "docker-compose.yml").write_text(
+        'name: "{{project}}"\nservices:\n  openbot:\n    image: "{{image}}"\n'
+        '    container_name: "{{container}}"\n    hostname: "{{hostname}}"\n'
+        'networks:\n  default:\n    name: "{{network}}"\n'
+        'volumes:\n  openbot_data:\n    name: "{{volume}}"\n', encoding="utf-8")
+    (template_dir / "README.md").write_text("README mentions {{not_a_name}} but is not rendered\n",
+                                            encoding="utf-8")
+    for name, os_code, runtime in (("cennet", "linux", "docker"),
+                                   ("win-box", "windows", "native"),
+                                   ("bare", "linux", "docker")):
+        host_dir = hosts_repo / "hosts" / name
+        host_dir.mkdir(parents=True)
+        (host_dir / "host.json").write_text(json.dumps({
+            "schema": 2, "host": name, "os": os_code, "runtime": runtime,
+        }, indent=2) + "\n", encoding="utf-8")
+
+    def git_in_repo(*args):
+        return subprocess.run(["git", "-C", str(hosts_repo), *args],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+
+    git_in_repo("init", "-q")
+    git_in_repo("config", "user.name", "Selftest")
+    git_in_repo("config", "user.email", "selftest")
+    git_in_repo("add", "-A")
+    git_in_repo("commit", "-q", "-m", "fixture")
+
+    def docker_call(**opts):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = docker.run(opts)
+        body = out.getvalue()
+        return code, [line for line in body.splitlines() if line.strip()], body
+
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo))
+    expect("docker check marks an unrendered docker host and a missing-folder native shape",
+           code == 3 and any("hosts/cennet: missing docker folder" in line for line in lines)
+           and any("hosts/win-box: native host, no docker folder" in line for line in lines)
+           and not any("hosts/win-box:" in line and "missing" in line for line in lines),
+           body)
+
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="win-box")
+    expect("render refuses a native host and writes nothing",
+           code == 1 and "runtime native" in body and not (hosts_repo / "hosts/win-box/docker").exists(),
+           body)
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="ghost")
+    expect("render refuses a host that has not registered",
+           code == 1 and "register the host first" in body, body)
+
+    before_commits = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="cennet",
+                                    dry_run=True)
+    expect("render --dry-run plans the files and writes nothing",
+           code == 0 and "write" in body and "would touch 2 file(s)" in body
+           and not (hosts_repo / "hosts/cennet/docker").exists(), body)
+
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="cennet")
+    rendered_dir = hosts_repo / "hosts/cennet/docker"
+    dockerfile = (rendered_dir / "Dockerfile").read_text(encoding="utf-8")
+    compose = (rendered_dir / "docker-compose.yml").read_text(encoding="utf-8")
+    expect("render writes both files with a generated header and resolved names",
+           code == 0 and "committed" in body
+           and dockerfile.startswith("# Generated by `hm docker render --host cennet`")
+           and "FROM ghcr.io/example/openbot:latest" in dockerfile
+           and 'container_name: "openbot-cennet"' in compose
+           and 'name: "openbot-cennet-net"' in compose
+           and 'name: "openbot-cennet-data"' in compose
+           and 'image: "openbot-cennet:latest"' in compose
+           and "{{" not in dockerfile and "{{" not in compose,
+           dockerfile[:160] + compose[:160])
+    after_commits = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
+    expect("render commits only after writing",
+           int(after_commits) == int(before_commits) + 1, f"{before_commits} -> {after_commits}")
+
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="cennet")
+    expect("a second render reports no change and makes no commit",
+           code == 0 and "already rendered, no change" in body
+           and git_in_repo("rev-list", "--count", "HEAD").stdout.strip() == after_commits, body)
+
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="cennet")
+    expect("docker check is clean for a rendered docker host",
+           code == 0 and "hosts/cennet: matches fresh render (2 files)" in body
+           and "DRIFT\n  none" in body, body)
+
+    compose_path = rendered_dir / "docker-compose.yml"
+    original_compose = compose_path.read_bytes()
+    compose_path.write_text(compose + "# hand edit\n", encoding="utf-8")
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="cennet")
+    expect("docker check reports a hand-edited rendered file as drift",
+           code == 3 and "hosts/cennet: out of date docker/docker-compose.yml" in body, body)
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="cennet",
+                                    dry_run=True)
+    expect("render --dry-run does not repair drift",
+           code == 0 and "update" in body and compose_path.read_bytes() != original_compose, body)
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="cennet")
+    expect("render restores the file byte for byte",
+           code == 0 and compose_path.read_bytes() == original_compose, body)
+
+    stray = rendered_dir / "docker-compose.override.yml"
+    stray.write_text("services: {}\n", encoding="utf-8")
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="cennet")
+    expect("docker check reports an extra file in the rendered folder",
+           code == 3 and "unexpected file docker/docker-compose.override.yml" in body, body)
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="cennet")
+    expect("render removes an extra file it did not produce",
+           code == 0 and "remove" in body and not stray.exists(), body)
+
+    compose_path.unlink()
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="cennet")
+    expect("docker check reports a missing rendered file",
+           code == 3 and "missing docker/docker-compose.yml" in body, body)
+    docker_call(sub="render", repo=str(hosts_repo), host="cennet")
+    expect("render restores a missing rendered file",
+           compose_path.is_file() and compose_path.read_bytes() == original_compose, "")
+
+    native_docker = hosts_repo / "hosts/win-box/docker"
+    native_docker.mkdir()
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="win-box")
+    expect("docker check flags a docker folder on a native host",
+           code == 3 and "native host carries a docker folder" in body, body)
+    native_docker.rmdir()
+
+    (template_dir / "extra.conf").write_text("bad {{missing_name}}\n", encoding="utf-8")
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="cennet")
+    expect("an unknown placeholder stops the render before writing",
+           code == 1 and "names.json does not define" in body
+           and not (rendered_dir / "extra.conf").exists(), body)
+    (template_dir / "extra.conf").unlink()
+    good_names = (template_dir / "names.json").read_text(encoding="utf-8")
+    (template_dir / "names.json").write_text("{not json", encoding="utf-8")
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo))
+    expect("a broken names.json is an error, not drift",
+           code == 1 and "not valid JSON" in body, body)
+    (template_dir / "names.json").write_text(good_names, encoding="utf-8")
+
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="cennet")
+    expect("docker check ignores README.md as a template",
+           code == 0 and "matches fresh render (2 files)" in body, body)
+
     shutil.rmtree(tmp, ignore_errors=True)
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
@@ -469,7 +628,7 @@ def main():
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot and dashboard checks")
+    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard and docker checks")
     return 0
 
 

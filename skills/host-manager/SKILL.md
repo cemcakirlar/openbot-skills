@@ -5,8 +5,8 @@ description: "Takes a bare machine to a fleet-ready host and keeps it there from
 
 # Host manager
 
-Outcome: the machine matches one declared state, or a report says what differs
-and which lane owns each fix. A finished host can write its own one-file record.
+Outcome: the machine matches one declared state, or a report says what differs and which lane
+owns each fix. A finished host writes its one-file record and its docker build context.
 
 ## When to use
 
@@ -17,13 +17,14 @@ Not for: agent profiles, creating repositories or deploys, installing OpenBot, o
 
 ## Procedure
 
-Four commands, and no question inside any of them.
+Five commands, and no question inside any of them.
 
 ```bash
 bin/hm update     # refresh what is declared; only the clones are touched
 bin/hm verify     # compare this host with the declared state; records the answer
 bin/hm apply      # close the diff; a second run prints "no change"
 bin/hm register   # export this host into the hosts repository, one file
+bin/hm docker render|check  # fill hosts/<name>/docker/ from templates/docker/, or check its drift
 ```
 
 1. `hm update` fetches the configured clones and reports how far behind each one
@@ -41,28 +42,28 @@ bin/hm register   # export this host into the hosts repository, one file
    `hosts/<name>/host.json` from this host's config, checks it against the clone's
    schema, commits one file, and pushes only with `--push`. A differing file is
    shown as a diff until `--force`; it reads no other host's file.
+6. `hm docker render --host <name>` fills `templates/docker` for one host whose
+   `host.json` declares `runtime: docker`, commits `hosts/<name>/docker`, and
+   pushes only with `--push`. `hm docker check` writes nothing and exits 3 on drift.
 
 ## Setup
 
-Run `python3 scripts/setup.py` once; it probes the two folders and OpenBot chat
-store and writes `<Shared>/openbot-config/config/host-manager.json`; state and
-history sit under the same root's `state` folder. Resolver order and
-`--shared-root` / `OPENBOT_SKILLS_HOME` overrides are in `references/state.md`;
-a missing root prints `ASK:` and exits 2, and old per-user folders are never
-used. Every command exits 2 with the setup command when config is missing.
-When directives are missing, setup prints `ASK:` and exits 2: answer with
-`--directives empty` (`--scaffold` alias) or `--directives sample:<name>` from
-`samples/directives/` (`--list-samples` lists them). `--set key=<value>` sets a
-probe key; `runtime` defaults to `docker` on Linux, `native` elsewhere;
+Run `python3 scripts/setup.py` once; it probes the two folders and OpenBot chat store,
+writes `<Shared>/openbot-config/config/host-manager.json`, and keeps state under that root.
+Resolver order and `--shared-root` / `OPENBOT_SKILLS_HOME` overrides are in `references/state.md`;
+a missing root prints `ASK:` and exits 2, old per-user folders are never used, and every command
+exits 2 with the setup command when config is missing. When directives are missing, setup prints
+`ASK:` and exits 2: answer with `--directives empty` (`--scaffold` alias) or
+`--directives sample:<name>` from `samples/directives/` (`--list-samples` lists them).
+`--set key=<value>` sets a probe key; `runtime` defaults to `docker` on Linux, `native` elsewhere;
 `--set runtime=...` overrides it; `hm register` writes `os` and `runtime`.
 See `state.md`, `verbs.md`, `owner-fixes.md`, `dashboard.md`, `proof.md`; exit 0 ok, 1 error, 2 setup/answer, 3 drift.
 
 ## Independence
 
-This skill stands alone: no import, read or call into another skill's folder or
-config; a helper it needs, it copies. `register` writes this host's own file
-into a hosts repository and reads only that clone's schema. Every other command
-answers from the machine and this config alone.
+This skill stands alone: no import, read or call into another skill's folder or config;
+a helper it needs, it copies. `register` and `docker` touch only the hosts
+repository clone, and every other command answers from this machine alone.
 
 ## Standing directives
 
@@ -71,18 +72,18 @@ The active rules live on the host at `directives_path` (empty means
 samples ship under `samples/directives/`; setup copies only the owner's choice.
 `hm verify` compares each workspace `AGENTS.md` block: `in-sync` is clean; one
 older block or a fresh workspace with a clear role section is `host` lane closed
-by `hm apply`; a split or broken boundary is `owner` lane. Format in
-`references/directives-schema.md`; owner-line fixes are in `references/owner-fixes.md`.
+by `hm apply`; a split or broken boundary is `owner` lane. Format and fixes:
+`references/directives-schema.md`, `references/owner-fixes.md`.
 
 ## Routines
 
-Definitions ship in `references/routines/` (`directives-sync`, `verify`,
-`dashboard-refresh`). `scripts/routine_spec.py` renders their tool arguments,
-writes a workspace check launcher, and checks a saved `list_routines` answer
-against the specs. The launchers run `scripts/directives_gate.py`,
-`scripts/verify_gate.py` and `scripts/dashboard_gate.py`, which print the
-`wakeAgent` decision so an unchanged host costs no model turn. Run `--plan`,
-`--gate <slug> <workspace>`, `--check-all <live.json>` or `--selftest`.
+Definitions ship in `references/routines/` (`directives-sync`, `verify`, `dashboard-refresh`).
+`scripts/routine_spec.py` renders their tool arguments, writes a workspace check
+launcher, and checks a saved `list_routines` answer against the specs. The
+launchers run `scripts/directives_gate.py`, `scripts/verify_gate.py` and
+`scripts/dashboard_gate.py`; they print the `wakeAgent` decision so an unchanged
+host costs no model turn. Run `--plan`, `--gate <slug> <workspace>`,
+`--check-all <live.json>` or `--selftest`.
 
 ## What is declared
 
@@ -92,9 +93,8 @@ store and its tables, dashboard surfaces, and verify freshness: all data in
 `scripts/dashboard.py` with the template in `references/dashboard.md`; `verify`
 names a missing surface by exact title and reports template and page freshness
 as `dashboard.content`. A folder OpenBot creates under the agents root is
-declared with its reason. `references/state.md` holds the layout standard:
-configured prefix (`agent-`), skills under `.agents/skills` and `.claude/skills`,
-and OpenBot's store under its config folder.
+declared with its reason. `references/state.md` holds the layout standard: configured
+prefix (`agent-`), skills under `.agents/skills` and `.claude/skills`, and the OpenBot store.
 
 ## Failure paths and done
 
