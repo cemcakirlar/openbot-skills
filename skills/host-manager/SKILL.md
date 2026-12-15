@@ -50,12 +50,12 @@ history sit under the same root's `state` folder. Resolver order and
 `--shared-root` / `OPENBOT_SKILLS_HOME` overrides are in `references/state.md`;
 a missing root prints `ASK:` and exits 2, and old per-user folders are never
 used. Every command exits 2 with the setup command when config is missing.
-When directives are missing, setup prints `ASK:` and exits 2: ask the owner
-`empty` or `sample:<name>` from `samples/directives/` (`--list-samples` prints
-names), then run `--directives empty` (`--scaffold` alias) or
-`--directives sample:<name>`. `--set key=<value>` sets a probe key; `hm register`
-remembers bootstrap keys. See `state.md`, `verbs.md`, `owner-fixes.md`,
-`dashboard.md`, `proof.md`; exit 0 ok, 1 error, 2 setup/answer, 3 drift.
+When directives are missing, setup prints `ASK:` and exits 2: answer with
+`--directives empty` (`--scaffold` alias) or `--directives sample:<name>` from
+`samples/directives/` (`--list-samples` lists them). `--set key=<value>` sets a
+probe key; `runtime` defaults to `docker` on Linux, `native` elsewhere;
+`--set runtime=...` overrides it; `hm register` writes `os` and `runtime`.
+See `state.md`, `verbs.md`, `owner-fixes.md`, `dashboard.md`, `proof.md`; exit 0 ok, 1 error, 2 setup/answer, 3 drift.
 
 ## Independence
 
