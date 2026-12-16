@@ -8,7 +8,7 @@ written layout:
 | --- | --- | --- | --- |
 | drift card | `Host verify · drift` | number + caption + trend | `openbot.dashboard` refresh |
 | runs card | `Host verify · koşular` | chart block lines | `openbot.dashboard` refresh |
-| report page | `Host verify · son koşu` | markdown | explicit `dashboard_page write` |
+| report page | `Host verify · son koşu` | self-contained light HTML | explicit `dashboard_page write` |
 
 ## One generator, one command
 
@@ -17,12 +17,12 @@ Run from the installed skill folder:
 ```bash
 python3 scripts/dashboard.py drift    # output for the drift card refresh command
 python3 scripts/dashboard.py runs     # output for the runs card refresh command
-python3 scripts/dashboard.py page     # markdown for dashboard_page write
+python3 scripts/dashboard.py page     # HTML for dashboard_page write
 python3 scripts/dashboard.py all      # titles, drift, runs, page and fingerprint as JSON
 ```
 
 `all` is the single-command install view: one JSON object carrying the exact
-titles, the drift card payload, the runs chart block, the page markdown and the
+titles, the drift card payload, the runs chart block, the page HTML and the
 result fingerprint. The three individual modes print exactly the strings a card
 refresh or a page write needs. Every mode reads only `history.jsonl` under the
 skill state folder and the skill config; none writes to OpenBot's store and none
@@ -79,27 +79,30 @@ agent as the card owner; another agent cannot edit someone else's cards.
 
 ## Page template
 
-The page markdown has five pieces, in this order:
+The report page is a self-contained light HTML document. It uses fixed inline
+CSS with `color-scheme: light`, keeps outer padding on desktop and mobile, and
+loads no script or network resource. Its pieces, in order, are:
 
-1. A summary sentence with the local verify time, host, exit code and counts.
-2. A fenced `stats` block with three lines: `value | label | note | tone` for
-   open drift (`Açık fark`), clean checks (`Temiz kontrol`) and unexpected
-   records (`Beklenmeyen`).
-3. `## Açık fark`: a table with `Kontrol | Durum | Kapanış sahibi | Yapılacak`,
-   or `Açık fark yok.`
-4. `## Temiz kontroller`: the count and ids of clean declared checks.
-5. `## Son koşular`: the last `dashboard_runs` records, newest first, with
+1. A three-card stats grid: `Açık fark`, `Temiz kontrol` and `Beklenmeyen`.
+   Each card carries `data-stat`, `data-value` and a `good` or `bad` tone class.
+2. A short `Host verify:` intro note and a summary card with badges for the last
+   verify time, timezone, host, exit code, declared version and accepted version.
+3. `<h2>Açık fark</h2>`: a table with `Kontrol`, `Durum`, `Kapanış sahibi` and
+   `Yapılacak`, or `Açık fark yok.`
+4. `<h2>Temiz kontroller</h2>`: the count and ids of clean declared checks as
+   code pills.
+5. `<h2>Son koşular</h2>`: the last `dashboard_runs` records, newest first, with
    local time, exit, clean, drift and unexpected counts.
 
-The last line is the template marker:
+The last line before `</body>` is the template marker:
 
 ```html
-<!-- host-manager-dashboard v1 result=<16 hex result fingerprint> -->
+<!-- host-manager-dashboard v2 result=<16 hex result fingerprint> -->
 ```
 
-The generator produces the markdown; publishing is one `openbot.dashboard_page`
+The generator produces the HTML; publishing is one `openbot.dashboard_page`
 write on request, with the exact title `Host verify · son koşu`. With an
-existing page, list first and pass its `pageId` with the new `markdown`; other
+existing page, list first and pass its `pageId` with the new `html`; other
 fields stay as they are. Create with the exact title and icon when the page is
 absent. Never call the page `publish` action from here: that shares a public
 link and is a separate owner decision.
@@ -130,7 +133,7 @@ prints its `wakeAgent` decision and exits 0.
 
 The shipped routine `references/routines/dashboard-refresh.md` runs this gate,
 generates the page with `dashboard.py page` and calls `openbot.dashboard_page`
-`write`. Cards do not depend on this routine.
+`write` with the `html` field. Cards do not depend on this routine.
 
 ## When OpenBot adds page refresh
 
@@ -146,9 +149,9 @@ the template version and result id.
 
 The declared check `dashboard.content` reports one line under DRIFT when a card
 is missing, its refresh command does not point at `dashboard.py <mode>`, its
-body does not match the v1 template, its refresh failed, the page is missing,
-its stats or sections leave the template, or its marker fingerprint is behind
-the last verify result. A repeated clean verify with only new `recorded_at` or
+body does not match the v1 template, its refresh failed, the page is missing or
+leaves the v2 HTML template, or its marker fingerprint is behind the last
+verify result. A repeated clean verify with only new `recorded_at` or
 volatile `detail` text keeps the same fingerprint and stays current. A card
 still showing the previous result is tolerated only while the last record is
 younger than its refresh interval plus one minute.

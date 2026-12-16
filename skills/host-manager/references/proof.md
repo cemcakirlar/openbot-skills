@@ -474,7 +474,7 @@ run.
 ## 11. Dashboard template and page-refresh gate
 
 The live host after the fingerprint fix, with both cards refreshed from the
-latest history record and the page written with the generated markdown:
+latest history record and the page written with the generated HTML:
 
 ```text
 $ python3 scripts/dashboard.py all
@@ -491,12 +491,17 @@ title: Host verify · son 12 koşu farkı
 run,drift
 14.12 15:09:19,1
 
-$ python3 scripts/dashboard.py page | tail -4
-
-Kaynak: `history.jsonl` (38 kayıt). Kartlar kendi kendine tazelenir; bu sayfa sonuç değiştiğinde yenilenir.
-
-<!-- host-manager-dashboard v1 result=2a1b2ed3a620e371 -->
+$ python3 scripts/dashboard.py page | tail -5
+</div>
+<!-- host-manager-dashboard v2 result=2a1b2ed3a620e371 -->
+</body>
+</html>
 ```
+
+The HTML page is a self-contained light document with a three-card stats
+grid, an intro note, badges for the last run, the drift table or clean state,
+the clean-check pills and the recent-runs table; `html_preview` confirmed the
+desktop and mobile renders with no console errors.
 
 Two consecutive clean `hm verify` runs on this host kept the same fingerprint
 `2a1b2ed3a620e371` while their volatile details changed:
@@ -534,7 +539,7 @@ dashboard gate: page result 2a1b2ed3a620e371 current, updated 2026-12-14T20:40:5
 ```
 
 `scripts/selftest.py` exercises the new path on a throwaway OpenBot store:
-empty history output, Istanbul and UTC captions, all-in-one equality, page
+empty history output, Istanbul and UTC captions, all-in-one equality, v2 HTML
 template and stale-marker cases, missing and renamed surfaces, refresh-command
 and card-body drift, volatile-detail fingerprint stability, status and fix
 sensitivity, the refresh-window grace, and the gate's sleep/wake and stored

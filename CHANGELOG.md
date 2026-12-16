@@ -40,6 +40,13 @@ OpenBot's library and moves when that one skill is republished.
 ### Changed
 
 - **Breaking layout for setup skills:** every setup skill now keeps all its host data in its own folder `<Shared>/openbot-config/skills/<slug>/` (`config.json`, `state/`, `temp/`, and `manifest.json` written by setup). Host-wide files such as `directives.md` live under `<Shared>/openbot-config/host/`, and `host/temp/doctor/` holds the repository gate's scratch work. The retired flat paths `config/<slug>.json`, `state/<slug>/`, `temp/<slug>/` and root `directives.md` have no fallback. Updated skills: `agent-manager`, `comfyui-server-access`, `dokploy-resource-setup`, `host-manager`, `openbot-host-on-dokploy`. `scripts/doctor.py`, `scripts/new_skill.py`, the setup contract in `AGENTS.md`, and `tests/paths.fixtures` enforce and document the new layout.
+- `host-manager`: the `Host verify · son koşu` dashboard page is now a
+  self-contained light HTML report (v2 template marker) with stat cards, run
+  badges, drift and recent-run tables, and fixed padding on desktop and mobile.
+  `dashboard.py page` prints HTML for the `dashboard_page` `html` field;
+  `validate_page`, `dashboard_gate.py` and the `dashboard.content` probe read
+  and check the stored `html`. Docs and the refresh routine follow the new page
+  format; the two cards keep their existing v1 template.
 - `hindsight-memory` now names the boundary in its failure path: an agent with no Hindsight tools or no bank in `AGENTS.md` is not enrolled, reports the gap, points the operator to `hindsight-setup`, and never registers MCP, creates a bank or installs the skill itself.
 - `host-manager` now treats an `owner` lane as "not closed by `hm apply`", not
   as "leave it for the owner": the agent tries non-privileged fixes first

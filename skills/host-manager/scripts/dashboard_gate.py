@@ -4,7 +4,7 @@
 OpenBot runs this before each scheduled run of the dashboard refresh routine and
 skips the turn when the last printed line is {"wakeAgent": false}. The gate
 renders nothing into OpenBot's store: it compares the last verify result with
-the fingerprint marker in the stored page markdown and keeps the latest checked
+the fingerprint marker in the stored page HTML and keeps the latest checked
 fingerprint in `dashboard-gate.json` under the skill state folder.
 
     python3 scripts/dashboard_gate.py            # wake only when the page is stale
@@ -83,9 +83,9 @@ def main(argv):
                      "page_updated_at": "", "checked_at": journal.now()})
         return wake(error)
 
-    markdown = str(page.get("markdown") or "")
-    stored = dashboard.marker_fingerprint(markdown) or ""
-    problems = dashboard.validate_page(markdown, last, cfg)
+    html = str(page.get("html") or "")
+    stored = dashboard.marker_fingerprint(html) or ""
+    problems = dashboard.validate_page(html, last, cfg)
     state = {
         "fingerprint": current,
         "page_fingerprint": stored,
