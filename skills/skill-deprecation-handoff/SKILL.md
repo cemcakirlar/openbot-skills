@@ -47,14 +47,16 @@ no routine and no profile.
 6. **Repoint every live reference.** Routines, the directives file, note files,
    agent profiles, `AGENTS.md`. A routine whose target sits in the removed
    folder keeps running against an empty path, and it reports success.
-7. **Rehearse before writing real files.** Build a throwaway workspace in a
-   per-run folder under `<Shared>/openbot-config/skills/skill-deprecation-handoff/temp/<run>/`,
-   created by a script from the shared config root and removed in a `finally`
-   step; never use the operating system temp folder or a user cache folder. Run
-   the successor's scripts against it with an isolated `OPENBOT_SKILLS_HOME`
-   inside that run folder, and use the check mode of the write step so it
-   reports drift without writing. Real writes happen only with the owner's
-   approval.
+7. **Rehearse before writing real files.** Make the per-run folder with
+   `python3 scripts/scratch.py new` from this skill's folder; it creates
+   `<Shared>/openbot-config/skills/skill-deprecation-handoff/temp/<run>/` and
+   prints the path, and `python3 scripts/scratch.py clean <run-dir>` removes it
+   in a `finally` step. Never use the operating system temp folder or a user
+   cache folder; if the root is missing or ambiguous, answer with
+   `--shared-root <Shared path>`. Run the successor's scripts against that
+   folder with an isolated `OPENBOT_SKILLS_HOME` inside the run folder, and use
+   the check mode of the write step so it reports drift without writing. Real
+   writes happen only with the owner's approval.
 8. **Run the gate, do not adjust it.** `python3 scripts/doctor.py` must be
    green. Fixture cases must accept the new commands and still reject the
    forbidden paths; a gate with only one direction rots quietly.

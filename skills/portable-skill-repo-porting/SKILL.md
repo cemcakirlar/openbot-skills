@@ -164,13 +164,15 @@ cd skills/<slug> && OPENBOT_SKILLS_HOME=<run-dir>/config python3 scripts/setup.p
 OPENBOT_SKILLS_HOME=<run-dir>/config python3 scripts/<entry>.py <real arguments>
 ```
 
-`<run-dir>` is a per-run folder under
-`<Shared>/openbot-config/skills/portable-skill-repo-porting/temp/<run>/` created by a
-script and removed in a `finally` step, never an operating system temp folder or
-a fixed path outside the shared root. Testing in the source folder hides a
-missing file and an absolute path that happens to resolve there. Point the
-config at the isolated `OPENBOT_SKILLS_HOME` inside the run folder so the test
-never overwrites the real host config and leaves nothing behind.
+Make `<run-dir>` with `python3 scripts/scratch.py new` from this skill's folder;
+it creates `<Shared>/openbot-config/skills/portable-skill-repo-porting/temp/<run>/`
+and prints the path, and `python3 scripts/scratch.py clean <run-dir>` removes it
+in a `finally` step. It never uses an operating system temp folder or a fixed
+path outside the shared root; if the root is missing or ambiguous, answer with
+`--shared-root <Shared path>`. Testing in the source folder hides a missing file
+and an absolute path that happens to resolve there. Point the config at the
+isolated `OPENBOT_SKILLS_HOME` inside the run folder so the test never overwrites
+the real host config and leaves nothing behind.
 
 ## 10. Test the failure paths
 
