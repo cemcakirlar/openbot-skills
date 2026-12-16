@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "tools": [
     {
       "id": "tool.python3",
@@ -93,20 +93,6 @@
   ],
   "dashboard": [
     {
-      "id": "dashboard.card.drift",
-      "kind": "card",
-      "title": "Host verify · drift",
-      "lane": "owner",
-      "fix": "add the card with the openbot.dashboard tool, titled Host verify · drift"
-    },
-    {
-      "id": "dashboard.card.runs",
-      "kind": "card",
-      "title": "Host verify · koşular",
-      "lane": "owner",
-      "fix": "add the card with the openbot.dashboard tool, titled Host verify · koşular"
-    },
-    {
       "id": "dashboard.page.last_run",
       "kind": "page",
       "title": "Host verify · son koşu",
@@ -117,7 +103,7 @@
       "id": "dashboard.content",
       "kind": "content",
       "lane": "owner",
-      "fix": "run python3 scripts/dashboard.py all, update both cards with openbot.dashboard, and write the page with openbot.dashboard_page"
+      "fix": "run python3 scripts/dashboard.py page and write the page with openbot.dashboard_page"
     }
   ],
   "history": [

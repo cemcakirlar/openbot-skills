@@ -34,8 +34,8 @@ Ships with the skill, so every host reads the same standard.
   "directives": [{"id": "directives.workspaces", "lane": "owner", "fix": "fix the flagged AGENTS.md by hand, or run hm apply when safe"}],
   "openbot": [{"id": "openbot.chat_store", "kind": "chat_store", "lane": "owner", "fix": "..."}],
   "dashboard": [
-    {"id": "dashboard.card.drift", "kind": "card", "title": "Host verify · drift", "lane": "owner", "fix": "..."},
-    {"id": "dashboard.content", "kind": "content", "lane": "owner", "fix": "run python3 scripts/dashboard.py all and publish the surfaces"}
+    {"id": "dashboard.page.last_run", "kind": "page", "title": "Host verify · son koşu", "lane": "owner", "fix": "..."},
+    {"id": "dashboard.content", "kind": "content", "lane": "owner", "fix": "run python3 scripts/dashboard.py page and write the page"}
   ],
   "history": [{"id": "history.verify", "max_age_hours": 192, "lane": "owner", "fix": "run hm verify"}]
 }
@@ -51,15 +51,14 @@ Ships with the skill, so every host reads the same standard.
 - **`system_folders`** names a folder that OpenBot creates under the agents root
   itself, with the reason. Anything else that is not an agent workspace stays
   under `UNEXPECTED`, so a real stray folder still shows up.
-- **`dashboard`** names a card or a report page by its **exact title**, read from
-  the OpenBot dashboard store. `kind` is `card`, `page` or `content`. A title
-  that no longer exists is drift, so a rename shows up instead of passing
-  quietly. `content` is the separate `dashboard.content` line: both cards must
-  match the generator template and carry a refresh command for `dashboard.py`,
-  and the report page must carry the current result fingerprint and v2 HTML
-  layout described in `references/dashboard.md`. Cards may lag one refresh interval
-  behind the newest record; the page fingerprint ignores `recorded_at` and
+- **`dashboard`** names the report page by its **exact title**, read from
+  the OpenBot dashboard store. `kind` is `page` or `content`. A title that no
+  longer exists is drift, so a rename shows up instead of passing quietly.
+  `content` is the separate `dashboard.content` line: the report page must
+  carry the current result fingerprint and v2 HTML layout described in
+  `references/dashboard.md`. The page fingerprint ignores `recorded_at` and
   per-check `detail` text so a repeated clean verify does not stale it.
+  Dashboard cards are not declared or checked.
 - **`history`** names the last verify run and its `max_age_hours`. Set it a day
   above the routine interval: a weekly check that stops firing should surface
   before the second week.
@@ -134,10 +133,10 @@ Ships with the skill, so every host reads the same standard.
 - **`chat_db_path`** overrides the OpenBot chat store path. Empty means
   `<OpenBot config folder>/openbot.db`, where the OpenBot config folder is
   `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot`.
-- **`dashboard_timezone`** is the IANA timezone used by the dashboard card
-  captions, chart labels and page summary; default `Europe/Istanbul`.
-- **`dashboard_runs`** is how many recent runs feed the runs card, the drift
-  trend and the page's recent-runs table; default `12`, allowed range 1 to 60.
+- **`dashboard_timezone`** is the IANA timezone used by the report page's
+  timestamps, run labels and summary; default `Europe/Istanbul`.
+- **`dashboard_runs`** is how many recent runs feed the page's recent-runs
+  table; default `12`, allowed range 1 to 60.
 
 ## Fleet layout standard
 

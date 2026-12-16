@@ -63,11 +63,9 @@ DRIFT
                            fix: write the owner's rules or choose a sample with scripts/setup.py --directives sample:<name>, then run hm apply
   openbot.chat_store       no chat store at <empty dir>/.config/OpenBot/openbot.db  -> owner
                            fix: start OpenBot once so it creates openbot.db, or set chat_db_path in the host config with scripts/setup.py
-  dashboard.card.drift     no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
-  dashboard.card.runs      no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
   dashboard.page.last_run  no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
   dashboard.content        no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
-                           fix: start OpenBot once, then add the dashboard surfaces
+                           fix: start OpenBot once, then create the report page
   history.verify           no verify run recorded  -> owner
 UNEXPECTED
   none
@@ -104,8 +102,8 @@ exit 3
 `state_version` in the config went from 0 to 6 after the first run, which is the
 declared version this host now carries. The second run closes nothing and still
 exits 3 on a bare fixture, because the directives file, the chat store, the
-dashboard cards and page, the dashboard content check and the first history
-record need an owner choice or an agent-side fix outside `hm apply`. On this
+report page, the dashboard content check and the first history record need an
+owner choice or an agent-side fix outside `hm apply`. On this
 machine, where those exist, the same second run prints `no change` and exits 0;
 section 5 is that run.
 
@@ -154,10 +152,8 @@ DECLARED
   info.skills              210 installed skill copies
   directives.workspaces    one block b95a94cd across 6 workspace(s)
   openbot.chat_store       10371 messages at <openbot config folder>/openbot.db
-  dashboard.card.drift     card 6392e72e present
-  dashboard.card.runs      card 5c86166f present
   dashboard.page.last_run  page 62569a95 present
-  dashboard.content        2 cards follow the v1 template; page result 2a1b2ed3a620e371 is current
+  dashboard.content        page result 2a1b2ed3a620e371 is current
   history.verify           37 records, last 0.0h ago (exit 0)
   repo.openbot-skills      main
 DRIFT
@@ -251,12 +247,12 @@ Other paths, all run on this machine:
 history capped at 3, five appends         3 records kept, the newest three
 state folder made unwritable              "history not written: ...", exit unchanged
 record 1029h old                          history.verify  over 192h  -> owner
-no dashboard store on the host            dashboard.card.*  unverified, fix names the store
-card renamed by one word                  dashboard.card.drift  no card titled '...'
+no dashboard store on the host            dashboard.page.last_run and dashboard.content  unverified, fix names the store
+page renamed by one word                  dashboard.page.last_run  no page titled '...'
 ```
 
-The last two are why the title is matched exactly: a renamed card is drift, and a
-card that is simply absent is reported with the title somebody declared, not a
+The last two are why the title is matched exactly: a renamed page is drift, and a
+page that is simply absent is reported with the title somebody declared, not a
 guess at what it became.
 
 ## 9. `register`, on a throwaway repository
@@ -473,23 +469,15 @@ run.
 
 ## 11. Dashboard template and page-refresh gate
 
-The live host after the fingerprint fix, with both cards refreshed from the
-latest history record and the page written with the generated HTML:
+The live host with the report page written from the generated HTML:
 
 ```text
 $ python3 scripts/dashboard.py all
-['titles', 'drift', 'runs', 'page', 'fingerprint']
-{'drift': 'Host verify · drift', 'runs': 'Host verify · koşular', 'page': 'Host verify · son koşu'}
-2a1b2ed3a620e371
-
-$ python3 scripts/dashboard.py drift
-{"number": "0", "caption": "Son doğrulama 14 Ara 2026 23:41 (Europe/Istanbul) · 18 temiz · 0 beklenmeyen", "trend": [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]}
-
-$ python3 scripts/dashboard.py runs | head -4
-type: bar
-title: Host verify · son 12 koşu farkı
-run,drift
-14.12 15:09:19,1
+{
+  "title": "Host verify · son koşu",
+  "page": "<!doctype html>...",
+  "fingerprint": "2a1b2ed3a620e371"
+}
 
 $ python3 scripts/dashboard.py page | tail -5
 </div>
@@ -498,12 +486,12 @@ $ python3 scripts/dashboard.py page | tail -5
 </html>
 ```
 
-The HTML page is a self-contained light document with a three-card stats
-grid, an intro note, badges for the last run, the drift table or clean state,
-the clean-check pills and the recent-runs table; `html_preview` confirmed the
+The HTML page is a self-contained light document with a three-stat grid, an
+intro note, badges for the last run, the drift table or clean state, the
+clean-check pills and the recent-runs table; `html_preview` confirmed the
 desktop and mobile renders with no console errors.
 
-Two consecutive clean `hm verify` runs on this host kept the same fingerprint
+Two consecutive clean `hm verify` runs kept the same fingerprint
 `2a1b2ed3a620e371` while their volatile details changed:
 
 ```text
@@ -511,13 +499,12 @@ Two consecutive clean `hm verify` runs on this host kept the same fingerprint
 2026-12-14T20:41:01Z exit 0  10371 messages · 37 records  -> result 2a1b2ed3a620e371
 ```
 
-The cards carry the exact titles from `state/declared.json` and the model-free
-refresh commands `python3 .agents/skills/host-manager/scripts/dashboard.py drift`
-and `... runs` with `everySeconds: 600`; OpenBot runs those commands in the
-skill owner's workspace. `hm verify` reports the new separate line:
+The report page carries the exact title from `state/declared.json`; dashboard
+cards are not declared or checked by this skill. `hm verify` reports the
+separate content line:
 
 ```text
-  dashboard.content        2 cards follow the v1 template; page result 2a1b2ed3a620e371 is current
+  dashboard.content        page result 2a1b2ed3a620e371 is current
 exit 0
 ```
 
@@ -538,12 +525,12 @@ dashboard gate: page result 2a1b2ed3a620e371 current, updated 2026-12-14T20:40:5
 {"wakeAgent": false}
 ```
 
-`scripts/selftest.py` exercises the new path on a throwaway OpenBot store:
-empty history output, Istanbul and UTC captions, all-in-one equality, v2 HTML
-template and stale-marker cases, missing and renamed surfaces, refresh-command
-and card-body drift, volatile-detail fingerprint stability, status and fix
-sensitivity, the refresh-window grace, and the gate's sleep/wake and stored
-fingerprint. The `host-manager-dashboard-refresh` routine is installed with its
+`scripts/selftest.py` exercises the page path on a throwaway OpenBot store:
+empty history output, Istanbul and UTC page times, all-in-one output, v2 HTML
+template and stale-marker cases, missing and renamed page titles, verify
+working without a dashboard card store, volatile-detail fingerprint stability,
+status and fix sensitivity, and the gate's sleep/wake and stored fingerprint.
+The `host-manager-dashboard-refresh` routine is installed with its
 workspace launcher `host-manager-dashboard-gate.sh`; `routine_spec.py
 --check-all` reports `3 routine spec(s) match the live fleet`.
 
