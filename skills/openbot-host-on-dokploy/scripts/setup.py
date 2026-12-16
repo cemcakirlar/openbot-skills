@@ -4,9 +4,10 @@
 The environment is probed first: DOKPLOY_PANEL supplies the panel address when
 it is set, and an existing config keeps its values. Setup asks only for the
 three values that cannot be probed: the panel address, the Dokploy project and
-the GitHub template repository. Environment, provider, service name, branch,
-compose path and the container work folder have working defaults and optional
-flags. The panel API key is never stored here.
+the GitHub template repository. Environment, provider, service name, branch
+and the container work folder have working defaults and optional flags. The
+compose path is never a config value: `create` requires it as an argument. The
+panel API key is never stored here.
 
 The config is written outside the skill folder, inside this skill's own folder
 in the shared OpenBot config tree at
@@ -72,7 +73,6 @@ def main(argv):
     parser.add_argument("--template-owner", help="GitHub owner or organisation of the template repo")
     parser.add_argument("--template-repository", help="GitHub repository holding the Docker template")
     parser.add_argument("--branch", help="template branch, default main")
-    parser.add_argument("--compose-path", help="compose file path inside the template repo")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
@@ -106,7 +106,6 @@ def main(argv):
         "owner": args.template_owner,
         "repository": args.template_repository,
         "branch": args.branch,
-        "compose_path": args.compose_path,
     }
     for key, value in template_flags.items():
         if value is not None:
@@ -132,10 +131,11 @@ def main(argv):
         print("ASK: the GitHub owner and repository holding the Docker template, "
               "passed as --template-owner <owner> --template-repository <repository>")
         return 2
-    for key in ("owner", "repository", "branch", "compose_path", "compose_type"):
+    template.pop("compose_path", None)
+    for key in ("owner", "repository", "branch", "compose_type"):
         template[key] = str(template.get(key, "")).strip()
-    if not template["owner"] or not template["repository"] or not template["branch"] or not template["compose_path"]:
-        print("error: template owner, repository, branch and compose path must not be empty")
+    if not template["owner"] or not template["repository"] or not template["branch"]:
+        print("error: template owner, repository and branch must not be empty")
         return 1
     values["service_name"] = str(values.get("service_name") or "openbot").strip()
     work_dir = str(values.get("container_work_dir") or "").strip()

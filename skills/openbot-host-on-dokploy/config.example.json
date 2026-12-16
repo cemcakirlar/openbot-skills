@@ -9,7 +9,6 @@
     "owner": "owner",
     "repository": "docker-template",
     "branch": "main",
-    "compose_path": "./docker/docker-compose.yml",
     "compose_type": "docker-compose"
   }
 }

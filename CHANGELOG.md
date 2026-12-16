@@ -39,6 +39,19 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- `openbot-host-on-dokploy`: the compose path is no longer a config value and
+  there is no default docker folder. `create` requires `--compose-path` and
+  exits 1 with a usage message before touching the panel when it is missing;
+  `setup.py` drops its `--compose-path` flag and old configs ignore the retired
+  `template.compose_path` key. New hosts point their Dokploy app at their own
+  rendered `hosts/<name>/docker/` folder instead of a shared one.
+- `host-manager`: new `hm prepare --host <name>` writes the empty first-state
+  `hosts/<name>/host.json` and renders `hosts/<name>/docker/` from
+  `templates/docker/` in one commit, so a Docker host can be declared and
+  pointed at its own folder before it exists. `--dry-run`, `--push`, `--force`
+  and explicit `--os`, `--runtime`, `--agents-root`, `--shared-root`,
+  `--state-version` are supported; a second run is `already prepared, no
+  change`. `scripts/selftest.py` covers the new verb.
 - **Breaking layout for setup skills:** every setup skill now keeps all its host data in its own folder `<Shared>/openbot-config/skills/<slug>/` (`config.json`, `state/`, `temp/`, and `manifest.json` written by setup). Host-wide files such as `directives.md` live under `<Shared>/openbot-config/host/`, and `host/temp/doctor/` holds the repository gate's scratch work. The retired flat paths `config/<slug>.json`, `state/<slug>/`, `temp/<slug>/` and root `directives.md` have no fallback. Updated skills: `agent-manager`, `comfyui-server-access`, `dokploy-resource-setup`, `host-manager`, `openbot-host-on-dokploy`. `scripts/doctor.py`, `scripts/new_skill.py`, the setup contract in `AGENTS.md`, and `tests/paths.fixtures` enforce and document the new layout.
 - `host-manager`: the `Host verify · son koşu` dashboard page is now a
   self-contained light HTML report (v2 template marker) with stat cards, run

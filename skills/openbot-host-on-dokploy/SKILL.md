@@ -43,8 +43,9 @@ values it cannot know:
 
 Optional flags fill the rest when the defaults do not fit: `--environment`,
 `--provider`, `--service-name`, `--template-owner`, `--template-repository`,
-`--branch`, `--compose-path`, `--container-work-dir`. The panel API key is never
-stored in the config or in chat: resolve `DOKPLOY_API_KEY` from the OpenBot
+`--branch`, `--container-work-dir`. There is no `compose_path` config value and
+no default docker folder: `create` requires `--compose-path`. The panel API key
+is never stored in the config or in chat: resolve `DOKPLOY_API_KEY` from the OpenBot
 vault through `openbot.list_api_keys` first, then from the environment variable
 when it is already set, and only otherwise through `openbot.request_api_key`
 (the secure form saves it in the vault; a key pasted into chat is saved at once
@@ -62,10 +63,11 @@ Ask only for what changes the result:
 | --- | --- | --- |
 | display name | none | free text, 6 to 32 characters, spaces and Turkish letters are fine |
 | project | config `project` | an existing Dokploy project |
+| compose path | none, required | path of the compose file inside the template repository, for example `./hosts/<name>/docker/docker-compose.yml`; `create` exits 1 without touching the panel when it is missing |
 
 Everything else has a working default from the config: the template repository,
-branch, compose path, service name and container work folder. Do not ask about
-them.
+branch, service name and container work folder. Do not ask about them. The
+compose path is not a config value and has no default docker folder.
 
 Two steps need the owner: minting the claim (an approval card appears) and,
 if the host is meant to be used, a model provider on the host afterwards.
@@ -87,6 +89,12 @@ if the host is meant to be used, a model provider on the host afterwards.
    incomplete, stop and run `python3 scripts/setup.py`.
 3. Check the display name against the name rules below, and refuse early when it
    cannot work, before an app is created.
+4. Know the compose path before the first call: the host's own docker folder in
+   the template repository must exist and be pushed, for example
+   `./hosts/<name>/docker/docker-compose.yml` rendered by the host's Docker
+   template tooling. Never deploy a new host from a shared docker folder.
+   `create` has no default path and fails with a usage error when
+   `--compose-path` is missing.
 
 ## Procedure
 
@@ -94,14 +102,14 @@ Run from the folder that holds `scripts/`, with `DOKPLOY_API_KEY` set in the
 environment for that single command:
 
 ```bash
-python3 scripts/hostctl.py create --name "<display>"
+python3 scripts/hostctl.py create --name "<display>" --compose-path "<path in template repo>"
 ```
 
-1. **Create and deploy.** `create` adds the compose app, writes the git fields
-   again (the panel drops them on create), deploys, and waits for
-   `composeStatus: done`. It prints the composeId, app name, container and
-   volume. Stop here if the status is `error`: read the deploy log, do not
-   continue to the claim.
+1. **Create and deploy.** `create` adds the compose app from the given compose
+   path, writes the git fields again (the panel drops them on create), deploys,
+   and waits for `composeStatus: done`. It prints the composeId, app name,
+   container and volume. Stop here if the status is `error`: read the deploy
+   log, do not continue to the claim.
 2. **Mint one claim.** Call `openbot.create_server_install_command` with the
    slug (not the display text), which shows the owner an approval card. A claim
    is a ticket in the owner's account: it does nothing until a host spends it,
@@ -205,9 +213,10 @@ the same app; pass `--name`, `--slug` or `--compose-id`.
   stopped one.
 - A redeploy recreates the container and wipes its writable layer. The
   persistent container volume and the account session survive.
-- One build context serves every host: changing the template repo changes the
-  next deploy of every host in the project. Check who else is on that compose
-  path before editing it.
+- The template repository is shared, so a change under its template folder
+  reaches a host only after that host's docker folder is rendered again and its
+  app is redeployed. `create` takes the host's own compose path as a required
+  argument; never point two apps at one compose file.
 
 ## Files
 
@@ -215,7 +224,7 @@ the same app; pass `--name`, `--slug` or `--compose-id`.
 | --- | --- |
 | `config.example.json` | shape of the machine-local config and its defaults |
 | `scripts/setup.py` | probes, asks the three setup questions and writes the config outside the skill |
-| `scripts/config.py` | resolves the shared `openbot-config` root and reads `config/openbot-host-on-dokploy.json` |
+| `scripts/config.py` | resolves the shared `openbot-config` root and reads `skills/openbot-host-on-dokploy/config.json` |
 | `scripts/hostctl.py` | CLI: `create`, `register`, `status`, `rename`, `logout`, `delete` |
 | `scripts/dokploy_api.py` | panel client, project/environment/provider resolution |
 | `scripts/container_ops.py` | run a command inside a host container, read its output |
