@@ -48,11 +48,13 @@ Never reuse a path from another machine.
 4. Check earlier proposals against the live thing each names, using the ledger
    at `reports/transcript-healthcheck-ledger.md` in this workspace. Open the
    target artifact before writing any new proposal: a fix already present is a
-   closure, not a proposal. Report a capsule of at most 5 bullets, every earlier
-   proposal whose state changed with its proof, then new proposals tagged skill,
-   agent or routine, each with the quote and the approximate time that earned
-   it. Name the agents with no user message in the window, and update the
-   ledger.
+   closure, not a proposal. Report a capsule of at most 5 bullets, then one
+   table of changed and new rows with columns `# | Opened | Tag | Proposal |
+   How to fix | State | Proof`; every row starts with its stable ledger number
+   and opened date, and `How to fix` states a generalized remedy for the class
+   of friction with where it lands, not a patch for the quoted line alone. Give
+   the quote and approximate time for each new proposal. Name the agents with
+   no user message in the window, and update the ledger.
 5. After the report, save the time with `remember` as
    "agent chat healthcheck: last reply at <time>".
 

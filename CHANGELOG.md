@@ -22,6 +22,11 @@ OpenBot's library and moves when that one skill is republished.
   skill, script, note, routine or agent setting, reports state changes with
   proof, and opens the target artifact before writing a new proposal so a fix
   that already landed is recorded as closed instead of proposed again.
+- `agent-manager`: the transcript healthcheck report is one table with columns
+  `# | Opened | Tag | Proposal | How to fix | State | Proof`. Row numbers are
+  stable ledger ids and each row carries its opened date. `How to fix` is a
+  generalized recommendation for the class of friction, naming the reusable
+  rule or mechanism and where it lands, not a patch for the quoted line alone.
 
 ## [0.9.0] - 2026-12-16
 

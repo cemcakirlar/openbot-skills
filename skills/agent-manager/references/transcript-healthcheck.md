@@ -75,9 +75,30 @@ forward in a ledger kept in the auditing agent's workspace at
 `reports/transcript-healthcheck-ledger.md`. The ledger is agent data, not part
 of this skill.
 
+The ledger is one table with one row per proposal, numbered from 1. The number
+is the row's stable id: append new rows with the next number, never renumber or
+reuse one, because reports and later passes refer to rows by that number.
+
+    | # | Opened | Tag | Proposal | How to fix | State | Proof |
+
+`Opened` is the date the proposal first appeared. `Tag` is `skill`, `agent` or
+`routine`. `Proposal` states the finding for the class of problem, not only the
+single quoted line. `How to fix` is the generalized recommendation described
+below. `State` is `open`, `partial` or `closed`. `Proof` names the live file,
+script, note, setting or routine list and what it shows.
+
+Write `How to fix` for the class of friction, not for the one incident that
+earned the row. Name the reusable rule or mechanism, where it lands (skill, agent
+note, routine) and what behaviour changes, so the same correction also prevents
+the next instance in another task or skill. If someone could apply it only to
+the exact quoted line, it is still topic-specific and must be generalized. If it
+names no artefact and no observable behaviour, it is too vague and must be made
+concrete.
+
 1. Read the ledger before judging the window. If it is missing, rebuild it from
-   the earlier transcript healthcheck reports. One row per proposal: date, tag,
-   proposal, state (`open`, `partial` or `closed`), and proof.
+   the earlier transcript healthcheck reports. One row per proposal: number,
+   date opened, tag, proposal, generalized how-to-fix, state (`open`, `partial`
+   or `closed`), and proof.
 2. Check every `open` or `partial` row against the live thing it names: open the
    skill file, script, note, agent setting or `list_routines` answer. Never mark
    a row closed from a chat claim or a commit title alone. If the fix is there,
@@ -94,15 +115,24 @@ of this skill.
 ## Report
 
 1. A capsule of at most five bullets.
-2. Earlier proposals whose state changed, each with tag, old state, new state
-   and the file or live value that proves it. Say that no earlier proposal
-   changed state when the ledger has rows and none moved.
-3. Proposals, each tagged `skill`, `agent` or `routine`, with the quote and the
-   approximate time that earned it.
+2. One Markdown table of earlier rows whose state changed and new proposals,
+   with these columns in order: `# | Opened | Tag | Proposal | How to fix |
+   State | Proof`. Every row starts with its ledger number and then the date it
+   was opened. `How to fix` is the generalized recommendation: the reusable
+   rule or mechanism and where it lands, never a patch aimed only at the quoted
+   incident. For a new proposal, `State` is `open`; for an earlier row it is
+   `old -> new`, with the file or live value that proves it in `Proof`. Say that
+   no earlier proposal changed state when the ledger has rows and none moved.
+3. Each new proposal also carries the quote and approximate time that earned it,
+   either in the capsule or a short line under the table.
 4. One line naming the agents with no user message in the window: start from the
    script's `silent` list, add any agent that wrote only as a routine, and say in
    a sentence what the silence means (a quiet day, a broken routine, or a chat
    the owner left).
+
+When the owner asks for the full status of the ledger, report every row in the
+same table shape, including untouched open and closed rows, with the same
+numbers and dates.
 
 On a routine run with nothing to propose and no earlier proposal changed state,
 report nothing and stay silent. A closure alone is worth a short report, since

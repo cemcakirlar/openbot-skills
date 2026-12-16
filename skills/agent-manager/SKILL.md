@@ -204,8 +204,12 @@ python3 scripts/fleet_window.py --since 2026-12-09T04:44 --chars 200
   live file or setting; report rows whose state changed (`open` -> `partial` or
   `closed`) with proof. Open the target artifact before proposing, so a fix that
   already landed is reported as closed instead of proposed again.
-- Report a capsule of at most five bullets, earlier-proposal state changes, then
-  proposals tagged `skill`, `agent` or `routine` with the quote and approximate
+- Report a capsule of at most five bullets, then a table of changed rows and
+  new proposals with columns `# | Opened | Tag | Proposal | How to fix | State |
+  Proof`. Row numbers are stable ledger ids and `Opened` is the date first
+  proposed. `How to fix` is a generalized recommendation for the class of
+  friction, naming the rule or mechanism and where it lands, not a patch for
+  the quoted line alone. Each new proposal carries the quote and approximate
   time. When a routine run finds nothing to propose and no earlier proposal
   changed state, call `openbot.routine_no_update` and send no message.
 - Save the time with `remember` as "agent chat healthcheck: last reply at
