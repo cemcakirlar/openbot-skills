@@ -17,6 +17,12 @@ OpenBot's library and moves when that one skill is republished.
 
 Nothing yet.
 
+## [0.10.0] - 2026-12-16
+
+### Added
+
+- `hindsight-value-check`: a portable, read-only Hindsight measurement skill. `scripts/setup.py` probes the server URL and bank list, records the base URL and local session source paths in the shared config tree, and creates the host's golden question file with an empty entry per bank. `scripts/hindsight-value-report.py` reads cost, memory stock, mental models and runtime recall counts deterministically, then runs the curated golden questions and stale-claim scan with 0 LLM tokens and subtracts its own probes from cost totals. `SKILL.md` covers setup, the first-run instructions for drafting initial retrieval, freshness and stale-claim entries, run modes and exit codes. Host names, bank ids, questions and state stay outside the repository.
+
 ## [0.9.2] - 2026-12-16
 
 ### Changed

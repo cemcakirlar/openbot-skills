@@ -1,0 +1,6 @@
+{
+  "hindsight_url": "http://hindsight:8888",
+  "openbot_db": "~/.config/OpenBot/openbot.db",
+  "opencode_db": "~/.local/share/opencode/opencode.db",
+  "grok_sessions": "~/.grok/sessions"
+}
