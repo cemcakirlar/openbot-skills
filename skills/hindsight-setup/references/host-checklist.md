@@ -77,8 +77,25 @@ PUT  /v1/default/banks/<bank-id>
      {"name": "<Agent name> @ <host>"}
 ```
 
+For each newly created bank, apply `references/openbot-teammate-template.json`
+before enrolling the agent:
+
+```text
+POST /v1/default/banks/<bank-id>/import?dry_run=true
+POST /v1/default/banks/<bank-id>/import
+     Content-Type: application/json
+     (request body: the template manifest)
+```
+
+The dry run must report the expected config, three mental models and two
+directives, with no existing bank changed. The import creates them on the new
+bank; it does not write or remove memories, and the mental model content is
+generated asynchronously afterward.
+
 - [ ] List banks first.
-- [ ] Create only missing banks. Leave existing banks untouched.
+- [ ] Create only missing banks and import the template only into those new
+      banks. Leave existing banks untouched unless the owner asks to apply the
+      template to one.
 - [ ] Do not clear, reset, delete or rename an existing bank as part of setup.
 - [ ] Add a shared bank only when the owner explicitly requests one.
 
