@@ -83,6 +83,17 @@ beside the mirror check. Every gate prints the `wakeAgent` decision so an
 unchanged host costs no model turn.
 Run `--plan`, `--gate <slug> <workspace>`, `--check-all <live.json>` or `--selftest`.
 
+A new or rebuilt host also gets the `Skill config'leri` report page and its
+`host-manager-skill-configs-refresh` routine. The page's generator, gate and
+refresh definition live in the owning agent's workspace (`scripts/skill-configs-page.py`,
+`scripts/skill_configs_gate.py`, `scripts/skill-configs-gate.sh`,
+`scripts/skill-configs-dashboard.md` and `scripts/skill-configs-refresh.md`);
+make sure those five files are present on the new host before creating the page.
+The page is created once and linked to the routine, which runs daily at 08:40
+Europe/Istanbul and wakes only when the stored page is missing, outside the v1
+template, or its fingerprint changed. Follow `references/dashboard.md` for the
+exact titles, icons, write rule and done checks.
+
 ## What is declared
 
 Tools, folders, free disk, counters, standing directives, local OpenBot chat

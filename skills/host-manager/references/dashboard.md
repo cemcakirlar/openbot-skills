@@ -7,6 +7,7 @@ written layout. Dashboard cards are not declared or checked by this skill.
 | Surface | Exact title | Generated output | Refresh |
 | --- | --- | --- | --- |
 | report page | `Host verify · son koşu` | self-contained light HTML | explicit `dashboard_page write` |
+| skill inventory page | `Skill config'leri` | self-contained light HTML with v1 fingerprint marker | `host-manager-skill-configs-refresh` routine, explicit `dashboard_page write` |
 
 ## One generator, one command
 
@@ -109,3 +110,51 @@ page is missing, leaves the v2 HTML template, or its marker fingerprint is
 behind the last verify result. A repeated clean verify with only new
 `recorded_at` or volatile `detail` text keeps the same fingerprint and stays
 current. The check only reads OpenBot's store and never rewrites the page.
+
+## Skill config'leri page on a new host
+
+A new or rebuilt host must also install the `Skill config'leri` dashboard page
+and its `host-manager-skill-configs-refresh` routine. This page is owned by the
+agent that maintains the skill inventory, not by the host-manager page
+generator, so its five workspace files must be present in that agent's
+workspace on the new host before the page is created:
+
+- `scripts/skill-configs-page.py` renders the page HTML, `--fingerprint` prints
+  the current fingerprint and `--all` prints title, icon, HTML and fingerprint
+  as JSON.
+- `scripts/skill_configs_gate.py` and its launcher `scripts/skill-configs-gate.sh`
+  decide whether the stored page is current.
+- `scripts/skill-configs-dashboard.md` and `scripts/skill-configs-refresh.md`
+  hold the page definition and routine procedure.
+
+Create the page once with one `openbot.dashboard_page` write:
+
+1. List pages and look for the page whose title is exactly `Skill config'leri`.
+2. When it exists, write its `pageId` with the generated `html` only and leave
+   the other fields alone. When it is absent, write `title: "Skill config'leri"`,
+   `icon: "workflow"`, the generated `html` and `sources: ["openbot-skills repo",
+   "installed skills", "Shared/openbot-config", "Shared/ela-comfy/config.json"]`.
+3. Write the `html` from `python3 scripts/skill-configs-page.py` byte for byte.
+   The last line before `</body>` is
+   `<!-- skill-configs-dashboard v1 fingerprint=<16 hex fingerprint> -->`; the
+   fingerprint hashes the whole page with only the `Son tarama` scan clock
+   normalized, so unchanged content keeps the same fingerprint.
+4. Link the page to the `host-manager-skill-configs-refresh` routine with
+   `routineId` when writing the page. The routine runs in a thread, keeps
+   `limitPolicy` wait and `missedPolicy` skip, is scheduled daily at `08:40`
+   Europe/Istanbul, and uses check script `skill-configs-gate.sh`.
+5. Never call the page `publish` action from here.
+
+The routine gate runs `scripts/skill_configs_gate.py` before each scheduled run.
+It compares the current generator fingerprint with the marker in the stored
+page HTML and prints `{"wakeAgent": false}` while they match, so an unchanged
+host spends no model turn. It wakes the routine when the page is missing, lacks
+the v1 marker, carries an older fingerprint, or the generator or page store
+fails. On a wake, the routine regenerates the page, writes it with
+`openbot.dashboard_page`, calls `openbot.routine_no_update` and sends no
+message; on failure it reports one short Turkish sentence naming the error.
+Only the page write is allowed in a routine run.
+
+A new host is not done until the page exists with the v1 marker, is linked to
+the active `host-manager-skill-configs-refresh` routine, and
+`scripts/skill_configs_gate.py --status` reports `verdict: current`.
