@@ -55,8 +55,8 @@ tie there is a wrong pick, not a coin toss.
 The gates exist because a standing routine is only cheap when it can decide, with
 no model turn, that there is nothing to read. `routine_health.py` keeps the same
 read-only discipline for routine cost: it reports concrete frequency, quiet-case,
-long-chat, pause, duplicate and trigger findings, and the fleet audit translates
-them. `gates_selftest.py` proves every gate and routine-health branch on a
+long-chat, pause, duplicate and trigger findings, folds a flag shared by several
+routines of one agent into one line, and the fleet audit translates that line. `gates_selftest.py` proves every gate and routine-health branch on a
 temporary two-workspace fleet, so a check that only worked on one machine fails
 before it is published.
 

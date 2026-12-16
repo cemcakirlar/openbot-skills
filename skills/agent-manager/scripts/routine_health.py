@@ -6,7 +6,8 @@ model translates findings instead of guessing schedules or counts. It reports
 six kinds of finding:
 
 - too_frequent: an active schedule that runs more often than hourly (>24/day);
-- long_chat: an active routine lives on an agent whose main chat is already long;
+- long_chat: an agent's main chat is already long; one finding names every active
+  routine that shares it;
 - no_quiet_case: an active instruction never says to stay quiet when nothing
   changed;
 - paused_long: a routine paused for 30 days or more;
@@ -298,6 +299,49 @@ def finding(agent, routine, flag, detail, fix):
     }
 
 
+def fold_same_flag(findings):
+    """Report one line when several routines of one agent share a flag.
+
+    The fleet audit used to ask the model to group those copies. Two findings
+    for the same routine stay separate: one routine can have two fast schedules.
+    """
+    grouped = collections.OrderedDict()
+    for item in findings:
+        grouped.setdefault((item["agent_id"], item["flag"]), []).append(item)
+    folded = []
+    for group in grouped.values():
+        by_routine = collections.OrderedDict()
+        for item in group:
+            by_routine.setdefault(item["routine_id"], item)
+        if len(by_routine) < 2:
+            folded.extend(group)
+            continue
+        first = next(iter(by_routine.values()))
+        names = [item["routine"] for item in by_routine.values()]
+        n = len(names)
+        word = "routine" if n == 1 else "routines"
+        fixes = list(dict.fromkeys(item["fix"] for item in by_routine.values()))
+        details = list(dict.fromkeys(item["detail"] for item in by_routine.values()))
+        if len(details) == 1:
+            detail = (f"{n} active {word} ({', '.join(names)}): {details[0]}")
+        else:
+            detail = "; ".join(
+                f"{item['routine']}: {item['detail']}" for item in by_routine.values())
+        fix = fixes[0] if len(fixes) == 1 else " | ".join(fixes)
+        if first["flag"] == "long_chat":
+            fix = "give these routines their own short-chat agent"
+        folded.append({
+            "agent_id": first["agent_id"],
+            "agent": first["agent"],
+            "routine_id": "",
+            "routine": f"{n} {word}",
+            "flag": first["flag"],
+            "detail": detail,
+            "fix": fix,
+        })
+    return folded
+
+
 def analyse(snapshot, long_chat=DEFAULT_LONG_CHAT):
     agents, routines, triggers, webhooks = snapshot
     findings = []
@@ -385,7 +429,7 @@ def analyse(snapshot, long_chat=DEFAULT_LONG_CHAT):
             agent, routine, "duplicate", "; ".join(dict.fromkeys(reasons)),
             "keep one routine or give each a distinct job and name"))
 
-    return findings, rows
+    return fold_same_flag(findings), rows
 
 
 def _groups(items, key):

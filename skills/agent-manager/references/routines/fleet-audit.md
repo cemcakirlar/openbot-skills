@@ -80,8 +80,9 @@ and stays out of this list.
    sentence or a code span.
 5. A routine health finding from `routine_health.py --check`: too frequent, long
    chat, no quiet case, paused long, duplicate or no trigger. Keep the routine
-   name, the flag in plain words and the one-line fix. If several routines on one
-   agent share the same flag, group them on one line with the count and names.
+   name, the flag in plain words and the one-line fix. The script already groups
+   a flag shared by several routines of one agent onto one line. Report that
+   line as printed.
 
 ## Report
 

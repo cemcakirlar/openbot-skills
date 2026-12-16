@@ -331,6 +331,22 @@ def main():
     expect("routine health flags an active routine on a long chat",
            code == 3 and "long_chat" in text and "501 messages" in text, text)
 
+    second_quiet = quiet + " This one checks a different job."
+    db.execute(
+        "insert into projection_agent_routines values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("r6", "agent-a", "routine-second", second_quiet, 1, "Europe/Istanbul",
+         "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z", "b.sh"))
+    insert_trigger(db, "r6", {"kind": "daily", "time": "12:00"})
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    long_lines = [line for line in lines
+                  if "[long_chat]" in line and line.startswith("finding: A ")]
+    expect("routine health folds one long chat across that agent's routines",
+           code == 3 and len(long_lines) == 1
+           and "routine-a" in long_lines[0] and "routine-second" in long_lines[0]
+           and "2 active routines" in long_lines[0],
+           " | ".join(long_lines))
+
     old = (datetime.datetime.now(datetime.timezone.utc)
            - datetime.timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
     db.execute(
