@@ -39,6 +39,7 @@ configured <empty dir>/openbot-config/skills/host-manager/config.json
   agents root   <empty dir>/OpenBot/Agents
   shared root   <empty dir>/OpenBot/Shared
   chat store    not found; hm verify names the missing store
+  runtime       docker
   directives    not written yet at <empty dir>/openbot-config/host/directives.md
 ASK: standing directives are not written. Start with an empty scaffold or copy a sample (household)? Run `python3 scripts/setup.py --directives empty` or `python3 scripts/setup.py --directives sample:<name>`.
 exit 2
@@ -46,11 +47,12 @@ exit 2
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config python3 scripts/setup.py --directives empty
 configured <empty dir>/openbot-config/skills/host-manager/config.json
   ...
+  runtime       docker
   directives    created <empty dir>/openbot-config/host/directives.md (empty scaffold)
 next: bin/hm apply
 
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm verify
-host-manager verify: declared v6, this host accepted v0
+host-manager verify: declared v7, this host accepted v0
 DECLARED
   tool.python3      3.12.3
   ...
@@ -67,6 +69,7 @@ DRIFT
   dashboard.content        no OpenBot dashboard store at <empty dir>/.config/OpenBot/...  -> owner
                            fix: start OpenBot once, then create the report page
   history.verify           no verify run recorded  -> owner
+                           fix: run hm verify, or check that the weekly routine still fires
 UNEXPECTED
   none
 
@@ -74,11 +77,13 @@ recorded <empty dir>/openbot-config/skills/host-manager/state/history.jsonl
 exit 3
 ```
 
-The verify run wrote exactly one file, the history line under
-`<empty dir>/openbot-config/skills/host-manager/state/`, and setup wrote only its
-config and manifest under `<empty dir>/openbot-config/skills/host-manager/`.
-Nothing else appears, not even a `.pyc`. `bin/hm verify --no-record` on the same configured root wrote 0
-files.
+Besides the config and manifest it writes under
+`<empty dir>/openbot-config/skills/host-manager/`, `--directives empty` creates
+only `<empty dir>/openbot-config/host/directives.md` as the owner chose. The
+verify run wrote exactly one more file, the history line under
+`<empty dir>/openbot-config/skills/host-manager/state/`. Nothing else appears,
+not even a `.pyc`. `bin/hm verify --no-record` on the same configured root wrote
+0 files.
 
 ## 2. `apply` on a fixture, then `apply` again
 
@@ -87,7 +92,19 @@ $ bin/hm apply
 host-manager apply
   created <home>/OpenBot/Agents
   created <home>/OpenBot/Shared
-...
+
+DECLARED
+  ...
+  history.verify           1 records, last 0.0h ago (exit 3)
+DRIFT
+  directives.workspaces    empty directives scaffold at <home>/openbot-config/host/directives.md (no rules written)  -> owner
+  openbot.chat_store       no chat store at <home>/.config/OpenBot/openbot.db  -> owner
+  dashboard.page.last_run  no OpenBot dashboard store at <home>/.config/OpenBot/...  -> owner
+  dashboard.content        no OpenBot dashboard store at <home>/.config/OpenBot/...  -> owner
+UNEXPECTED
+  none
+4 item(s) need the owner, listed under DRIFT
+
 exit 3
 
 $ bin/hm apply
@@ -95,17 +112,16 @@ host-manager apply
   nothing to change
 ...
 no change
-7 item(s) need the owner, listed under DRIFT
+4 item(s) need the owner, listed under DRIFT
 exit 3
 ```
 
-`state_version` in the config went from 0 to 6 after the first run, which is the
+`state_version` in the config went from 0 to 7 after the first run, which is the
 declared version this host now carries. The second run closes nothing and still
 exits 3 on a bare fixture, because the directives file, the chat store, the
-report page, the dashboard content check and the first history record need an
-owner choice or an agent-side fix outside `hm apply`. On this
-machine, where those exist, the same second run prints `no change` and exits 0;
-section 5 is that run.
+report page and the dashboard content check need an owner choice or an
+agent-side fix outside `hm apply`. On this machine, where those exist, the same
+second run prints `no change` and exits 0; section 5 is that run.
 
 ## 3. A declared item disappears
 
@@ -138,7 +154,7 @@ not read as "the host is up to date".
 
 ```text
 $ bin/hm verify --no-record
-host-manager verify: declared v6, this host accepted v6
+host-manager verify: declared v7, this host accepted v7
 DECLARED
   tool.python3             3.12.3
   tool.node                26.15.0
@@ -147,14 +163,14 @@ DECLARED
   tool.gh                  present
   path.agents_root         <agents root>
   path.shared_root         <shared root>
-  disk.shared_root         123.1 GB free
+  disk.shared_root         128.3 GB free
   info.agents              6 agent workspaces
-  info.skills              210 installed skill copies
-  directives.workspaces    one block b95a94cd across 6 workspace(s)
-  openbot.chat_store       10371 messages at <openbot config folder>/openbot.db
+  info.skills              346 installed skill copies
+  directives.workspaces    one block 14e0669e across 6 workspace(s)
+  openbot.chat_store       12725 messages at <openbot config folder>/openbot.db
   dashboard.page.last_run  page 62569a95 present
-  dashboard.content        page result 2a1b2ed3a620e371 is current
-  history.verify           37 records, last 0.0h ago (exit 0)
+  dashboard.content        page result 32750c490802f8b8 is current
+  history.verify           51 records, last 0.0h ago (exit 0)
   repo.openbot-skills      main
 DRIFT
   none
@@ -220,10 +236,10 @@ $ python3 scripts/gate.py
 SHAPE OK
 
 $ python3 scripts/selftest.py
-selftest: 61 case(s) ok, directives, OpenBot and dashboard checks
+selftest: 86 case(s) ok, directives, OpenBot, dashboard, docker and prepare checks
 
 $ python3 scripts/routine_spec.py --selftest
-selftest: 8 case(s) ok, 3 spec(s), both shapes read
+selftest: 6 case(s) ok, 2 spec(s), both shapes read
 ```
 
 ## 8. The history, one line per run
@@ -265,11 +281,11 @@ repository was touched.
 
 ```text
 $ bin/hm register                      (no config in the isolated home)
-  no config on this machine: <home>/cfg/host-manager.json
+  no config on this machine: <home>/openbot-config/skills/host-manager/config.json
   run python3 scripts/setup.py once, then register again
 exit 2
 
-$ bin/hm register --name cennet --repo <absent>
+$ bin/hm register --name <host> --repo <absent>
 no hosts repository at <absent>
 clone it there, or pass --remote <url> and this command opens it
 exit 1
@@ -279,17 +295,17 @@ this machine is named 'e0f1f5f850ed', a container id rather than a host name.
 pass one: bin/hm register --name <name>
 exit 1
 
-$ bin/hm register --name 'Cennet!'
-  host: 'Cennet!' does not match ^[a-z0-9][a-z0-9-]{1,30}$
+$ bin/hm register --name '<host>!'
+  host: '<host>!' does not match ^[a-z0-9][a-z0-9-]{1,30}$
 nothing written
 exit 1
 
-$ bin/hm register --name cennet        (config repo id 'bad')
+$ bin/hm register --name <host>        (config repo id 'bad')
   repos[0].id: 'bad' does not match ^repo\.[a-z0-9][a-z0-9.-]*$
 nothing written
 exit 1
 
-$ bin/hm register --name cennet --repo <clone with schema removed>
+$ bin/hm register --name <host> --repo <clone with schema removed>
   no schema/host.schema.json in <clone>, so there is no shape to check against
 exit 1
 ```
@@ -297,37 +313,37 @@ exit 1
 ### What it writes, and what it leaves alone
 
 ```text
-$ bin/hm register --name cennet --dry-run
+$ bin/hm register --name <host> --dry-run
   exported   repos 1, accounts 0, parked 0, state_version 3
-would write  hosts/cennet/host.json
+would write  hosts/<host>/host.json
 exit 0
 files under the clone after the dry run: schema/host.schema.json
 
-$ bin/hm register --name cennet
+$ bin/hm register --name <host>
   exported   repos 1, accounts 0, parked 0, state_version 3
-  written    hosts/cennet/host.json
-  committed  hosts: register cennet
+  written    hosts/<host>/host.json
+  committed  hosts: register <host>
   pushed     no, the commit stays local; --push sends it
 exit 0
 
 $ git -C <clone> log --oneline -1
-0491a3d hosts: register cennet
+0491a3d hosts: register <host>
 
-$ bin/hm register --name cennet        (same config again)
+$ bin/hm register --name <host>        (same config again)
 already registered, no change
 exit 0
 
-$ bin/hm register --name cennet        (an account appeared in the config)
+$ bin/hm register --name <host>        (an account appeared in the config)
 this machine would change its registered host file
   accounts: [] -> [{"id": "account.github", "lane": "owner", "match": "github"}]
 refusing to overwrite: --force writes this version
 exit 1
 
-$ bin/hm register --name cennet --force
+$ bin/hm register --name <host> --force
 overwriting the registered host file
   accounts: [] -> [{"id": "account.github", "lane": "owner", "match": "github"}]
-  written    hosts/cennet/host.json
-  committed  hosts: register cennet
+  written    hosts/<host>/host.json
+  committed  hosts: register <host>
 exit 0
 ```
 
@@ -336,7 +352,7 @@ The file itself, from that run:
 ```json
 {
   "schema": 1,
-  "host": "cennet",
+  "host": "<host>",
   "paths": {
     "agents_root": "<home>/OpenBot/Agents",
     "shared_root": "<home>/OpenBot/Shared"
@@ -356,20 +372,20 @@ describes a rule for every machine rather than one machine's folder.
 ### Push, including a rejection
 
 ```text
-$ bin/hm register --name cennet --force --push
+$ bin/hm register --name <host> --force --push
   pushed     origin
 exit 0
 $ git -C <remote> log --oneline -1
-3ddf1ac hosts: register cennet
+3ddf1ac hosts: register <host>
 
 # another clone pushes a commit first, then this host registers again
-$ bin/hm register --name cennet --force --push
-  written    hosts/cennet/host.json
-  committed  hosts: register cennet
+$ bin/hm register --name <host> --force --push
+  written    hosts/<host>/host.json
+  committed  hosts: register <host>
   pushed     origin, after one rebase
 exit 0
 $ git -C <remote> log --oneline -2
-a1378c0 hosts: register cennet
+a1378c0 hosts: register <host>
 3d57128 other: a file
 ```
 
@@ -379,7 +395,7 @@ The first success writes three bootstrap keys into the config, so the next run
 needs none of them:
 
 ```text
-host_name     "cennet"
+host_name     "<host>"
 hosts_repo    "<home>/OpenBot/Shared/openbot-hosts"
 hosts_remote  ""
 
@@ -476,12 +492,12 @@ $ python3 scripts/dashboard.py all
 {
   "title": "Host verify · son koşu",
   "page": "<!doctype html>...",
-  "fingerprint": "2a1b2ed3a620e371"
+  "fingerprint": "32750c490802f8b8"
 }
 
-$ python3 scripts/dashboard.py page | tail -5
+$ python3 scripts/dashboard.py page | tail -4
 </div>
-<!-- host-manager-dashboard v2 result=2a1b2ed3a620e371 -->
+<!-- host-manager-dashboard v2 result=32750c490802f8b8 -->
 </body>
 </html>
 ```
@@ -492,11 +508,11 @@ clean-check pills and the recent-runs table; `html_preview` confirmed the
 desktop and mobile renders with no console errors.
 
 Two consecutive clean `hm verify` runs kept the same fingerprint
-`2a1b2ed3a620e371` while their volatile details changed:
+`32750c490802f8b8` while their volatile details changed:
 
 ```text
-2026-12-14T20:40:55Z exit 0  10370 messages · 36 records  -> result 2a1b2ed3a620e371
-2026-12-14T20:41:01Z exit 0  10371 messages · 37 records  -> result 2a1b2ed3a620e371
+2026-12-16T05:36:25Z exit 0  12725 messages, 49 prior records  -> result 32750c490802f8b8
+2026-12-16T05:36:26Z exit 0  12725 messages, 50 prior records  -> result 32750c490802f8b8
 ```
 
 The report page carries the exact title from `state/declared.json`; dashboard
@@ -504,7 +520,7 @@ cards are not declared or checked by this skill. `hm verify` reports the
 separate content line:
 
 ```text
-  dashboard.content        page result 2a1b2ed3a620e371 is current
+  dashboard.content        page result 32750c490802f8b8 is current
 exit 0
 ```
 
@@ -515,13 +531,13 @@ current:
 
 ```text
 $ python3 scripts/dashboard_gate.py --status
-fingerprint: 2a1b2ed3a620e371
-page:         2a1b2ed3a620e371
-updated:      2026-12-14T20:40:52.799Z
+fingerprint: 32750c490802f8b8
+page:         32750c490802f8b8
+updated:      2026-12-16T04:58:36.726Z
 verdict:      current
 
 $ python3 scripts/dashboard_gate.py
-dashboard gate: page result 2a1b2ed3a620e371 current, updated 2026-12-14T20:40:52.799Z
+dashboard gate: page result 32750c490802f8b8 current, updated 2026-12-16T04:58:36.726Z
 {"wakeAgent": false}
 ```
 
@@ -531,15 +547,16 @@ template and stale-marker cases, missing and renamed page titles, verify
 working without a dashboard card store, volatile-detail fingerprint stability,
 status and fix sensitivity, and the gate's sleep/wake and stored fingerprint.
 The `host-manager-dashboard-refresh` routine is installed with its
-workspace launcher `host-manager-dashboard-gate.sh`; `routine_spec.py
---check-all` reports `3 routine spec(s) match the live fleet`.
+workspace launcher `host-manager-dashboard-gate.sh`; the standalone verify
+routine spec is retired, so `routine_spec.py --selftest` reads the two remaining
+specs (`directives-sync` and `dashboard-refresh`).
 
 ## 12. Docker template render and drift check
 
 A throwaway clone of the hosts repository with two docker hosts and one native
-host, isolated config and home. `cennet` is registered through `hm register`,
+host, isolated config and home. `<host>` is registered through `hm register`,
 then `docker check` names what is missing without writing. Paths are trimmed to
-`<tmp>`.
+`<tmp>` and host names are placeholders.
 
 ```text
 $ bin/hm docker check
@@ -551,51 +568,51 @@ OK
   hosts/win-box: native host, no docker folder
 
 DRIFT
-  hosts/cennet: missing docker folder (2 files expected); run bin/hm docker render --host cennet
-  hosts/home-office: missing docker folder (2 files expected); run bin/hm docker render --host home-office
+  hosts/<host>: missing docker folder (2 files expected); run bin/hm docker render --host <host>
+  hosts/<second-host>: missing docker folder (2 files expected); run bin/hm docker render --host <second-host>
 
 2 drift line(s); render each docker host to close it
 
 exit 3
 
-$ bin/hm docker render --host cennet --dry-run
+$ bin/hm docker render --host <host> --dry-run
 host-manager docker render (dry run)
   repo       <tmp>/hosts-repo
   template   templates/docker
-  host       cennet
+  host       <host>
   runtime    docker
-  folder     hosts/cennet/docker
+  folder     hosts/<host>/docker
 
-  write      hosts/cennet/docker/Dockerfile
-  write      hosts/cennet/docker/docker-compose.yml
+  write      hosts/<host>/docker/Dockerfile
+  write      hosts/<host>/docker/docker-compose.yml
 
 would touch 2 file(s), nothing written
 
 exit 0
 
-$ bin/hm docker render --host cennet
+$ bin/hm docker render --host <host>
 ...
-  write      hosts/cennet/docker/Dockerfile
-  write      hosts/cennet/docker/docker-compose.yml
+  write      hosts/<host>/docker/Dockerfile
+  write      hosts/<host>/docker/docker-compose.yml
 
-  committed  hosts: render docker for cennet
+  committed  hosts: render docker for <host>
   pushed     no, the commit stays local; --push sends it
 
 exit 0
 
-$ bin/hm docker render --host cennet
+$ bin/hm docker render --host <host>
 ...
 already rendered, no change
 
 exit 0
 
-$ head -3 hosts/cennet/docker/docker-compose.yml
-# Generated by `hm docker render --host cennet` from templates/docker/docker-compose.yml.
+$ head -3 hosts/<host>/docker/docker-compose.yml
+# Generated by `hm docker render --host <host>` from templates/docker/docker-compose.yml.
 # Do not edit by hand: change the template and render again.
 
 $ git -C hosts-repo log --oneline -2
-971cce6 hosts: render docker for cennet
-64e1799 fixture cennet
+971cce6 hosts: render docker for <host>
+64e1799 fixture <host>
 
 $ bin/hm docker render --host win-box
 host-manager docker render
@@ -603,10 +620,10 @@ host-manager docker render
 
 exit 1
 
-$ bin/hm docker check --host cennet
+$ bin/hm docker check --host <host>
 ...
 OK
-  hosts/cennet: matches fresh render (2 files)
+  hosts/<host>: matches fresh render (2 files)
 
 DRIFT
   none
@@ -614,7 +631,7 @@ DRIFT
 exit 0
 ```
 
-On this machine, against the real `developer/openbot-hosts` clone, `docker check`
-names `hosts/home-office: missing docker folder (2 files expected)` and exits 3;
+On this machine, against the real `<hosts-repo>` clone, `docker check`
+names `hosts/<second-host>: missing docker folder (2 files expected)` and exits 3;
 its `render --dry-run` plans only the two files and exits 0. Nothing in the real
 clone was written.

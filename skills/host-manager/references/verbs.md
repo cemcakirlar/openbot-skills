@@ -182,7 +182,7 @@ commands.
 ```bash
 bin/hm register                      # export this host, commit one file, keep it local
 bin/hm register --push               # the same, then send the commit to origin
-bin/hm register --name cennet        # the slug to write, when the hostname is no name
+bin/hm register --name demo-host        # the slug to write, when the hostname is no name
 bin/hm register --repo <path>        # the clone to write into
 bin/hm register --remote <url>       # open that clone from this remote, when it is absent
 bin/hm register --dry-run            # print the file, write nothing
@@ -238,11 +238,11 @@ nothing is written, because a record nobody can check is not a record.
 ## `hm docker render` and `hm docker check`
 
 ```bash
-bin/hm docker render --host cennet          # write hosts/cennet/docker/ from templates/docker
-bin/hm docker render --host cennet --dry-run
-bin/hm docker render --host cennet --push
+bin/hm docker render --host demo-host          # write hosts/demo-host/docker/ from templates/docker
+bin/hm docker render --host demo-host --dry-run
+bin/hm docker render --host demo-host --push
 bin/hm docker check                         # every host in the clone
-bin/hm docker check --host cennet
+bin/hm docker check --host demo-host
 ```
 
 `render` reads `templates/docker/` from the clone (`--repo`, else `hosts_repo` in

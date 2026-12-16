@@ -1,6 +1,6 @@
 ---
 name: host-manager
-description: "Takes a bare machine to a fleet-ready host and keeps it there from a declared state: update what is declared, verify the machine, apply the difference, carry the owner's standing directives into every agent workspace, declare a host before it exists and render its docker folder, then register the host into a hosts repository as one file. Use on a new host, after drift, when a host requirement changes, or when a host enters the fleet's record."
+description: "Takes a bare machine to a fleet-ready host and keeps it there from a declared state: update what is declared, verify the machine, apply the difference, carry standing directives into every agent workspace, declare a new host and render its docker folder, and register the host as one file in a hosts repository. Use on a new host, after drift, or when a requirement changes."
 ---
 
 # Host manager
@@ -39,23 +39,9 @@ bin/hm docker render|check  # fill hosts/<name>/docker/ from templates/docker/, 
    `hm apply --only directives` closes that group alone.
 4. After `hm apply`, try the remaining owner fixes in `references/owner-fixes.md`
    and re-run `hm verify`; send only genuine blockers with the failing command.
-5. `hm prepare --host <name>` declares a host before it exists: it writes the
-   empty first-state `hosts/<name>/host.json` and, for a docker host, renders
-   `hosts/<name>/docker/` from `templates/docker/`, checking the file against
-   the clone's schema and committing the host folder once (`--push` sends it).
-   Use it before a new Docker host is deployed so its app can point at
-   `./hosts/<name>/docker/docker-compose.yml` from the first deploy. `--os`,
-   `--runtime`, `--agents-root`, `--shared-root` and `--state-version` override
-   the defaults taken from this machine's config and the shipped state;
-   `--dry-run` writes nothing, `--force` overwrites a differing host file.
-   Once the host is up, its own `hm register` confirms the declaration.
-6. `hm register` runs only when the owner asks, on a clean host: it writes
-   `hosts/<name>/host.json` from this host's config, checks it against the clone's
-   schema, commits one file, and pushes only with `--push`. A differing file is
-   shown as a diff until `--force`; it reads no other host's file.
-7. `hm docker render --host <name>` fills `templates/docker` for one host whose
-   `host.json` declares `runtime: docker`, commits `hosts/<name>/docker`, and
-   pushes only with `--push`. `hm docker check` writes nothing and exits 3 on drift.
+5. `hm prepare --host <name>` declares a host before it exists: it writes the empty first-state `hosts/<name>/host.json`, renders its docker folder from `templates/docker` for a docker host, checks the file against the clone's schema and commits once (`--push` sends it); flags and overrides are in `references/verbs.md`. The host's own `hm register` confirms the declaration once it is up.
+6. `hm register` runs only when the owner asks, on a clean host: it exports this host's config into one `hosts/<name>/host.json`, checks it against the clone's schema, commits that one file and pushes only with `--push`. A differing file is shown as a diff until `--force`; it reads no other host's file.
+7. `hm docker render --host <name>` fills the docker folder for one docker host from `templates/docker`, commits it and pushes only with `--push`; `hm docker check` writes nothing and exits 3 on drift.
 
 ## Setup
 
@@ -91,9 +77,10 @@ by `hm apply`; a split or broken boundary is `owner` lane. Format and fixes:
 Definitions ship in `references/routines/` (`directives-sync`, `dashboard-refresh`).
 `scripts/routine_spec.py` renders their tool arguments, writes a workspace check
 launcher, and checks a saved `list_routines` answer against the specs. The
-launchers run `directives_gate.py` and `dashboard_gate.py`; `verify_gate.py` is
-the wake gate the agent's evening routine calls beside the mirror check. Every
-gate prints the `wakeAgent` decision so an unchanged host costs no model turn.
+launchers run `scripts/directives_gate.py` and `scripts/dashboard_gate.py`;
+`scripts/verify_gate.py` is the wake gate the agent's evening routine calls
+beside the mirror check. Every gate prints the `wakeAgent` decision so an
+unchanged host costs no model turn.
 Run `--plan`, `--gate <slug> <workspace>`, `--check-all <live.json>` or `--selftest`.
 
 ## What is declared
