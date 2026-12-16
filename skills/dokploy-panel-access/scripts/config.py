@@ -1,0 +1,165 @@
+"""Per-host configuration for Dokploy panel access.
+
+The config file lives outside the skill folder, in this skill's own folder in
+the shared OpenBot config tree:
+
+    <Shared>/openbot-config/skills/dokploy-panel-access/config.json
+
+State, scratch work and the ownership manifest live beside it in that same
+skill folder; host-wide files stay under `<Shared>/openbot-config/host/`.
+The root resolves from OPENBOT_SKILLS_HOME, OPENBOT_SHARED_DIR, OPENBOT_HOME,
+walking up from the working directory and the running script for an OpenBot root
+with Agents and Shared, then ~/OpenBot/Shared/openbot-config when it exists.
+OPENBOT_SKILLS_CONFIG overrides the file path explicit for tests and
+maintenance. The panel address is the only value stored here; the API key lives
+in the OpenBot vault as DOKPLOY_API_KEY and reaches the command through the
+environment on every call.
+"""
+
+import json
+import os
+import pathlib
+
+SLUG = "dokploy-panel-access"
+CONFIG_HOME_NAME = "openbot-config"
+
+DEFAULTS = {
+    "panel_url": "",
+}
+
+
+class ConfigMissing(Exception):
+    pass
+
+
+def _openbot_root(start):
+    try:
+        current = pathlib.Path(start).resolve()
+    except OSError:
+        return None
+    for folder in (current, *current.parents):
+        if (folder / "Agents").is_dir() and (folder / "Shared").is_dir():
+            return folder
+    return None
+
+
+def _config_candidates():
+    out = []
+    shared = os.environ.get("OPENBOT_SHARED_DIR")
+    if shared:
+        out.append(pathlib.Path(shared).expanduser() / CONFIG_HOME_NAME)
+    openbot_home = os.environ.get("OPENBOT_HOME")
+    if openbot_home:
+        out.append(pathlib.Path(openbot_home).expanduser() / "Shared" / CONFIG_HOME_NAME)
+    for start in (pathlib.Path.cwd(), pathlib.Path(__file__).resolve().parent):
+        root = _openbot_root(start)
+        if root:
+            out.append(root / "Shared" / CONFIG_HOME_NAME)
+    home = pathlib.Path.home()
+    fallback = home / "OpenBot" / "Shared" / CONFIG_HOME_NAME
+    if fallback.exists() or ((home / "OpenBot" / "Agents").is_dir()
+                             and (home / "OpenBot" / "Shared").is_dir()):
+        out.append(fallback)
+    unique = []
+    seen = set()
+    for path in out:
+        key = str(path.resolve())
+        if key not in seen:
+            seen.add(key)
+            unique.append(path)
+    return unique
+
+
+def config_home():
+    override = os.environ.get("OPENBOT_SKILLS_HOME")
+    if override:
+        return pathlib.Path(override).expanduser()
+    candidates = _config_candidates()
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        raise ConfigMissing(
+            "no OpenBot root found with Agents and Shared folders; "
+            "run scripts/setup.py --shared-root <Shared path>"
+        )
+    listing = ", ".join(str(path) for path in candidates)
+    raise ConfigMissing(
+        f"more than one OpenBot Shared folder found ({listing}); "
+        "run scripts/setup.py --shared-root <Shared path>"
+    )
+
+
+def skill_root():
+    """This skill's own folder under the shared openbot-config root."""
+    return config_home() / "skills" / SLUG
+
+
+def host_dir():
+    """Host-wide data shared by every skill; never owned by one skill."""
+    return config_home() / "host"
+
+
+def config_path():
+    override = os.environ.get("OPENBOT_SKILLS_CONFIG")
+    if override:
+        return pathlib.Path(override).expanduser()
+    return skill_root() / "config.json"
+
+
+def state_dir():
+    override = os.environ.get("OPENBOT_SKILLS_STATE")
+    if override:
+        return pathlib.Path(override).expanduser()
+    return skill_root() / "state"
+
+
+def temp_root():
+    return skill_root() / "temp"
+
+
+def manifest_path():
+    return skill_root() / "manifest.json"
+
+
+def write_manifest(shared_refs=()):
+    """Record what setup owns so uninstall needs no guessing."""
+    from datetime import datetime, timezone
+    root = skill_root()
+    root.mkdir(parents=True, exist_ok=True)
+    data = {
+        "schema_version": 1,
+        "slug": SLUG,
+        "registered_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "owned": ["config.json", "state", "temp"],
+        "shared_refs": list(shared_refs),
+        "routine_patterns": [SLUG],
+    }
+    path = manifest_path()
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def load():
+    """Return the config with the panel address resolved, or raise."""
+    path = config_path()
+    values = dict(DEFAULTS)
+    if path.is_file():
+        try:
+            values.update({k: v for k, v in json.loads(
+                path.read_text(encoding="utf-8")).items() if v})
+        except ValueError as exc:
+            raise ConfigMissing(f"{path} is not valid JSON: {exc}")
+    env = os.environ.get("DOKPLOY_URL")
+    if env:
+        values["panel_url"] = env
+    values["panel_url"] = values["panel_url"].rstrip("/")
+    if not values["panel_url"]:
+        raise ConfigMissing(str(path))
+    return values
+
+
+def save(values):
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(values, indent=2) + "\n", encoding="utf-8")
+    return path

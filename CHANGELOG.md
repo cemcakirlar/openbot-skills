@@ -15,6 +15,10 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+### Added
+
+- `dokploy-panel-access`: an access-only Dokploy skill. `scripts/setup.py` saves the panel address in the shared config tree, `scripts/panel.py` calls panel endpoints (`get` with repeatable `--param`, `post` with `--json`, `--json-file` or stdin) through the thin `scripts/dokploy_api.py` client, and the `DOKPLOY_API_KEY` stays in the OpenBot vault or environment. Missing config or key exits 2, HTTP or network errors exit 1, and create, update, deploy or delete calls need the owner's explicit request.
+
 ### Changed
 
 - `host-manager`: ships the `Skill config'leri` dashboard page tooling inside the skill itself. `scripts/skill_configs_page.py` renders the page from repo and installed skills plus live configs (masking secrets), `scripts/skill_configs_gate.py` wakes only when the stored v1 page is missing or its fingerprint changed, and `references/routines/skill-configs-refresh.md` is now the fourth routine spec (`host-manager-skill-configs-refresh`, daily 08:40 Europe/Istanbul, check launcher `host-manager-skill-configs-gate.sh`). The generator resolves the OpenBot root and agent workspace from the host layout instead of one workspace path, so any host that installs the skill can create and refresh the page.
