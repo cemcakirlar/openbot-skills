@@ -51,15 +51,12 @@ the app, a disabled skill, or a paused routine, so this half is not optional.
 
     python3 {{skill_dir}}/scripts/routine_health.py --check
 
-It reads the local OpenBot store read-only and prints one finding per routine
-problem: a schedule that runs more often than hourly (over 24 runs a day), an
-active routine on an agent whose main chat has 500 or more messages, an active
-instruction with no quiet case, a routine paused for 30 days or more, duplicate
-active routines (same name or same instruction), or an active routine with no
-schedule or webhook. Exit 3 means there are findings to add to the report; exit
-0 means there are none; exit 2 means the chat store is missing or not configured,
-so report that setup problem instead of guessing. Translate each finding into
-plain Turkish and keep its one-line fix. Never change a routine from this pass.
+It reads the local OpenBot store read-only. `{{skill_dir}}/references/routine-health.md`
+lists the findings, their thresholds and the exit codes; exit 3 means there are
+findings to add to the report, exit 0 means there are none, exit 2 means the
+chat store is missing or not configured, so report that setup problem instead
+of guessing. Translate each finding into plain Turkish and keep its one-line
+fix. Never change a routine from this pass.
 
 ## The five things worth reporting
 

@@ -32,34 +32,8 @@ Never reuse a path from another machine.
 
 ## Run
 
-1. Window: since the memory "agent chat healthcheck: last reply at <time>",
-   else the last 24 hours. Call `list_agents`, keep agents active in the
-   window, and include your own chat.
-2. Collect read-only; never message another agent for this audit:
-
-       python3 {{skill_dir}}/scripts/fleet_window.py --since <window start, ISO UTC> --chars 200
-
-   Exit 2 means the chat store is missing or not configured: run
-   `python3 {{skill_dir}}/scripts/setup.py --db <path>` once. Exit 3 means no
-   agent wrote in the window: report the silent line and stop.
-3. Judge the friction yourself from the collected text: frustration, stop or
-   undo, the same instruction restated with tighter conditions, work the owner
-   had to do, a claim that had to be corrected, a quiet failure.
-4. Check earlier proposals against the live thing each names, using the ledger
-   at `reports/transcript-healthcheck-ledger.md` in this workspace. Open the
-   target artifact before writing any new proposal: a fix already present is a
-   closure, not a proposal. Report a capsule of at most 5 bullets, then one
-   table of changed and new rows with columns `# | Opened | Tag | Proposal |
-   How to fix | State | Proof`; every row starts with its stable ledger number
-   and opened date, and `How to fix` states a generalized remedy for the class
-   of friction with where it lands, not a patch for the quoted line alone. Give
-   the quote and approximate time for each new proposal. Name the agents with
-   no user message in the window, and update the ledger.
-5. After the report, save the time with `remember` as
-   "agent chat healthcheck: last reply at <time>".
-
-Read-only on the fleet: edit no profile, skill, routine or other agent's file.
-The only write this pass may make is its own proposal ledger,
-`reports/transcript-healthcheck-ledger.md` in its workspace. When nothing is
-worth proposing and no earlier proposal changed state, call
-`openbot.routine_no_update` and send no message.
+Run the procedure in `{{skill_dir}}/references/transcript-healthcheck.md` from
+the top: the window, the read-only collector command, the judgement list, the
+earlier-proposal ledger, the report shape and the quiet case are all written
+there. Fill its skill folder with `{{skill_dir}}` and its chat store with
+`{{chat_db_path}}`; never reuse a path from another machine.
