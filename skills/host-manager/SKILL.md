@@ -18,7 +18,7 @@ Not for: creating repositories or deploys, installing OpenBot, or editing a host
 
 ## Procedure
 
-Seven commands, and no question inside any of them. Flags, gates and exit codes for
+Eight commands, and no question inside any of them. Flags, gates and exit codes for
 every verb are in `references/verbs.md`; what each routine runs is under Routines below.
 
 ```bash
@@ -29,6 +29,7 @@ bin/hm register   # export this host into the hosts repository, one file
 bin/hm agents sync|check  # copy this host's agent workspaces into hosts/<name>/agents
 bin/hm prepare --host <name>  # declare a host that does not exist yet and render its docker folder
 bin/hm docker render|check  # fill hosts/<name>/docker from templates/docker, or check its drift
+bin/hm onboard --host <name>  # print the new-host onboarding prompt from the template and live config
 ```
 
 1. `hm update` then `hm verify`: verify prints DECLARED, DRIFT and UNEXPECTED, exits 0 when clean and 3 on drift. Each drift line names its lane: `host` is closed by `hm apply`; `owner` is tried by the agent when it needs no `sudo`, secret or decision (`references/owner-fixes.md`), then verified again. `--no-record` skips history.
@@ -41,7 +42,7 @@ bin/hm docker render|check  # fill hosts/<name>/docker from templates/docker, or
 
 ## Setup
 
-Run `python3 scripts/setup.py` once; it probes the two folders and OpenBot chat store and writes `<Shared>/openbot-config/skills/host-manager/config.json`, keeping state, scratch work and the ownership manifest beside it. Resolver order and overrides are in `references/state.md`; a missing root prints `ASK:` and exits 2, old per-user folders are never used, and every command exits 2 with the setup command when config is missing. Missing directives: answer with `--directives empty` or `--directives sample:<name>` from `samples/directives/` (`--list-samples` lists them). `--set key=<value>` sets a probe key; runtime defaults to `docker` on Linux, `native` elsewhere; `hm register` writes os and runtime. See `state.md`, `verbs.md`, `owner-fixes.md`, `dashboard.md`, `proof.md`; exit 0 ok, 1 error, 2 setup/answer, 3 drift.
+Run `python3 scripts/setup.py` once; it probes the two folders and OpenBot chat store and writes `<Shared>/openbot-config/skills/host-manager/config.json`, keeping state, scratch work and the ownership manifest beside it. Resolver order and overrides are in `references/state.md`; a missing root prints `ASK:` and exits 2, old per-user folders are never used, and every command exits 2 with the setup command when config is missing. Missing directives: answer with `--directives empty` or `--directives sample:<name>` from `samples/directives/` (`--list-samples` lists them). `--set key=<value>` sets a probe key; runtime defaults to `docker` on Linux, `native` elsewhere; `hm register` writes os and runtime. See `state.md`, `verbs.md`, `owner-fixes.md`, `dashboard.md`, `onboarding-prompt.md`, `proof.md`; exit 0 ok, 1 error, 2 setup/answer, 3 drift.
 
 ## Independence
 

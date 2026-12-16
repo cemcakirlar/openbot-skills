@@ -23,6 +23,10 @@ The field is injected on every turn, the same as `AGENTS.md`, and it is capped a
 
 The section at the end of `AGENTS.md`, written per agent.
 
+- Only this section belongs to the agent and is the one part of `AGENTS.md`
+  the agent may edit. Every other section of the file, including the shared
+  directives block above it, is read-only for the agent and changes through
+  the host or the owner.
 - Opens with `## Work mode`: the one job, the first input to collect, and the
   decision this agent may not take alone.
 - Then one section per craft area, named after the work itself, for example

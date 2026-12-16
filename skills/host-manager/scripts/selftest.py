@@ -34,6 +34,7 @@ import directives  # noqa: E402
 import directives_gate  # noqa: E402
 import docker  # noqa: E402
 import journal  # noqa: E402
+import onboard  # noqa: E402
 import prepare  # noqa: E402
 import probe  # noqa: E402
 import setup as setup_script  # noqa: E402
@@ -602,6 +603,45 @@ def main():
     expect("docker check ignores README.md as a template",
            code == 0 and "matches fresh render (2 files)" in body, body)
 
+    original_template = (template_dir / "docker-compose.yml").read_text(encoding="utf-8")
+    original_dockerfile_template = (template_dir / "Dockerfile").read_text(encoding="utf-8")
+    (template_dir / "docker-compose.yml").write_text(
+        original_template.replace('container_name: "{{container}}"',
+                                  "container_name: openbot-cennet"), encoding="utf-8")
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="demo-host")
+    expect("docker check refuses a fixed container_name and names file and token",
+           code == 1 and "templates/docker/docker-compose.yml" in body
+           and "container_name" in body and "DRIFT" not in body, body)
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="demo-host")
+    expect("docker render refuses a fixed container_name before writing",
+           code == 1 and "container_name" in body, body)
+    (template_dir / "docker-compose.yml").write_text(original_template, encoding="utf-8")
+
+    trigger_file = template_dir / "extra.yml"
+    trigger_file.write_text("services:\n  openbot:\n    trigger:\n      watch: docker\n",
+                            encoding="utf-8")
+    code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="demo-host")
+    expect("docker render refuses a trigger block and names file and token",
+           code == 1 and "templates/docker/extra.yml" in body and "trigger" in body, body)
+    trigger_file.unlink()
+    (template_dir / ".openbot-trigger").write_text("redeploy\n", encoding="utf-8")
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo))
+    expect("docker check refuses a retired trigger file",
+           code == 1 and "templates/docker/.openbot-trigger" in body and "trigger" in body, body)
+    (template_dir / ".openbot-trigger").unlink()
+
+    (template_dir / "Dockerfile").write_text(
+        original_dockerfile_template + "RUN test -x desk/serve.sh\n", encoding="utf-8")
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="demo-host")
+    expect("docker check refuses a desk/serve.sh hook and names file and token",
+           code == 1 and "templates/docker/Dockerfile" in body
+           and "desk/serve.sh" in body, body)
+    (template_dir / "Dockerfile").write_text(original_dockerfile_template, encoding="utf-8")
+
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="demo-host")
+    expect("clean template passes again after retired artifacts are removed",
+           code == 0 and "matches fresh render (2 files)" in body, body)
+
     def prepare_call(**opts):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -745,6 +785,49 @@ def main():
            code == 1 and "credential" in body, body)
     (workspace_a / "scripts" / ".env").unlink()
 
+    # Onboarding prompt: rendered from the template and live config, writes nothing.
+    onboard_cfg = dict(agents_cfg, hosts_remote="https://example.com/example-hosts.git")
+    config.save(onboard_cfg)
+
+    def onboard_call(**opts):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = onboard.run(opts)
+        return code, out.getvalue()
+
+    before_files = sorted(str(path) for path in tmp.rglob("*"))
+    code, body = onboard_call(host="home-office")
+    expect("onboard fills the host name, config path and hosts remote from live state",
+           code == 0 and "Sen `home-office` hostundaki OpenBot ajanısın." in body
+           and str(config.config_path()) in body
+           and "https://example.com/example-hosts.git" in body
+           and "example-hosts" in body and "{{" not in body
+           and "scripts/setup.py" in body and "bin/hm register --name home-office" in body,
+           body[:400])
+    expect("onboard renders nothing hardcoded and writes no files",
+           sorted(str(path) for path in tmp.rglob("*")) == before_files
+           and "home-office" not in onboard.TEMPLATE.read_text(encoding="utf-8")
+           and "cennet" not in onboard.TEMPLATE.read_text(encoding="utf-8"), "")
+    code, body = onboard_call()
+    expect("onboard defaults the host name to host_name in the config",
+           code == 0 and "Sen `demo-host` hostundaki" in body, body[:200])
+    code, body = onboard_call(host="a")
+    expect("onboard refuses a slug that is too short", code == 1 and "host slug" in body, body)
+    code, body = onboard_call(host="abcdef123456")
+    expect("onboard refuses a container id as a host name",
+           code == 1 and "container id" in body, body)
+    config.save(dict(onboard_cfg, host_name="", hosts_remote=""))
+    code, body = onboard_call()
+    expect("onboard asks for a host name when none is set",
+           code == 2 and "ASK:" in body, body)
+    code, body = onboard_call(host="home-office")
+    expect("onboard refuses an empty hosts remote",
+           code == 1 and "hosts_remote is empty" in body, body)
+    config.config_path().unlink()
+    code, body = onboard_call(host="home-office")
+    expect("onboard without config exits 2 with the setup command",
+           code == 2 and "scripts/setup.py" in body, body)
+
     shutil.rmtree(tmp, ignore_errors=True)
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
@@ -752,7 +835,7 @@ def main():
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker, prepare and agents checks")
+    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker, prepare, onboard and agents checks")
     return 0
 
 

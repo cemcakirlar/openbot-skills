@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""host-manager: six commands over one declared state.
+"""host-manager: eight commands over one declared state.
 
     hm update     refresh what is declared; only the clones are touched
     hm verify     compare this host with the declared state; records the answer
@@ -8,6 +8,7 @@
     hm agents     copy this host's agent workspaces into hosts/<name>/agents/
     hm prepare    declare a host that does not exist yet and render its docker folder
     hm docker render|check   render hosts/<name>/docker/ and check its drift
+    hm onboard    print the new-host onboarding prompt from live config values
 
 Exit codes: 0 the host matches, 1 error, failed action or bad usage, 2 setup
 required (missing or incomplete config; run `python3 scripts/setup.py`), 3 drift
@@ -29,6 +30,7 @@ sys.path.insert(0, str(HERE / "verbs"))
 import agents  # noqa: E402
 import apply  # noqa: E402
 import docker  # noqa: E402
+import onboard  # noqa: E402
 import prepare  # noqa: E402
 import register  # noqa: E402
 import update  # noqa: E402
@@ -45,6 +47,7 @@ COMMANDS = {
     "agents": agents,
     "prepare": prepare,
     "docker": docker,
+    "onboard": onboard,
 }
 
 
@@ -69,6 +72,7 @@ def main(argv):
                         help="prepare/docker: the host slug (docker defaults to this host; prepare requires it)")
     parser.add_argument("--repo", metavar="PATH", help="prepare/register/docker: the hosts repository clone")
     parser.add_argument("--remote", metavar="URL", help="register: open the clone from this URL")
+    parser.add_argument("--hosts-remote", metavar="URL", help="onboard: hosts repository remote shown in the prompt")
     parser.add_argument("--push", action="store_true", help="prepare/register/docker render: send the commit to origin")
     parser.add_argument("--force", action="store_true", help="prepare/register: overwrite a differing file")
     parser.add_argument("--message", metavar="TEXT", help="agents sync: commit message override")
@@ -95,7 +99,7 @@ def main(argv):
 
     opts = {"json": args.json, "dry_run": args.dry_run, "no_record": args.no_record,
             "name": args.name, "host": args.host, "sub": args.sub, "repo": args.repo,
-            "remote": args.remote, "push": args.push, "force": args.force, "only": args.only, "message": args.message,
+            "remote": args.remote, "hosts_remote": args.hosts_remote, "push": args.push, "force": args.force, "only": args.only, "message": args.message,
             "os_code": args.os_code, "runtime": args.runtime, "agents_root": args.agents_root,
             "shared_root": args.shared_root, "state_version": args.state_version}
     return COMMANDS[args.command].run(opts)

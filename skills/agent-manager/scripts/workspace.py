@@ -33,8 +33,19 @@ def stray_sheets(workspace):
     return hits
 
 
+OWNERSHIP_NOTE = (
+    "# Agent rules for {name}\n\n"
+    "Only the `{role}: {name}` section below belongs to you and may be edited by you.\n"
+    "Every other section of this file is read-only for you and owned by the host or the owner.\n\n"
+)
+
+
 def ensure_role_stub(name, text, role_heading):
     return text.rstrip("\n") + f"\n\n{role_heading}: {name}\n"
+
+
+def new_agents_text(name, role_heading):
+    return OWNERSHIP_NOTE.format(name=name, role=role_heading) + f"{role_heading}: {name}\n"
 
 
 def ensure_notes(workspace, name, cfg):
@@ -99,7 +110,7 @@ def main(argv):
         if args.check:
             print(f"missing: {target} does not exist")
             return 5
-        target.write_text(f"{role_heading}: {name}\n", encoding="utf-8")
+        target.write_text(new_agents_text(name, role_heading), encoding="utf-8")
         print(f"created: {target}")
 
     note = workspace / fleet.NOTES_NAME
