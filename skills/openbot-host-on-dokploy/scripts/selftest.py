@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Offline selftest for helper cleanup and command quoting.
+
+    python3 scripts/selftest.py
+
+No panel, container or network is touched: the API calls are replaced with
+in-memory stubs. Exit 0 passed, 1 failed.
+"""
+
+import contextlib
+import io
+import pathlib
+import shlex
+import sys
+from types import SimpleNamespace
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import container_ops as ops  # noqa: E402
+import hostctl  # noqa: E402
+
+
+def check(label, condition, detail=""):
+    if condition:
+        print(f"ok   {label}")
+        return True
+    print(f"FAIL {label}: {detail}")
+    return False
+
+
+def quoting_cases():
+    calls = {"written": [], "exec": []}
+    original_write, original_exec = ops.write_file, ops.exec_sync
+    ops.write_file = lambda api, cid, path, content: calls["written"].append((cid, path, content))
+    ops.exec_sync = lambda api, cid, compose_id, service, command, out_path, timeout: (
+        calls["exec"].append((cid, compose_id, service, command, out_path, timeout)) or "done\n")
+
+    results = []
+    try:
+        ops.run_script("api", "cid", "compose", "svc", "echo hi\n", "/work",
+                       args=["two words", "it's $HOME"], timeout=12)
+        command = calls["exec"][-1][3]
+        script_arg = shlex.quote("/work/hostctl-run.sh")
+        spaced_arg = shlex.quote("two words")
+        quoted_arg = shlex.quote("it's $HOME")
+        out_arg = shlex.quote("/work/hostctl-out.txt")
+        expected = (f"bash {script_arg} {spaced_arg} {quoted_arg} "
+                    f"> {out_arg} 2>&1; echo '== done ==' >> {out_arg}")
+        results.append(check("run_script quotes each argument value",
+                             command == expected, f"got: {command!r}"))
+        results.append(check("quoted values stay one word each",
+                             shlex.split(command)[1:4] == [
+                                 "/work/hostctl-run.sh", "two words", "it's $HOME"],
+                             f"got: {shlex.split(command)!r}"))
+
+        calls["exec"].clear()
+        ops.run_script("api", "cid", "compose", "svc", "echo hi\n", "/work")
+        command = calls["exec"][-1][3]
+        results.append(check("no arguments leaves one space before redirect",
+                             command.startswith(f"bash {script_arg} > "),
+                             f"got: {command!r}"))
+
+        try:
+            ops.run_script("api", "cid", "compose", "svc", "echo hi\n", "/work", args="raw string")
+            results.append(check("a shell string is refused", False, "no TypeError raised"))
+        except TypeError:
+            results.append(check("a shell string is refused", True))
+    finally:
+        ops.write_file, ops.exec_sync = original_write, original_exec
+    return results
+
+
+def status_cases():
+    results = []
+    original = (hostctl.load_cfg, hostctl.Api, hostctl.resolve_target,
+                hostctl.ops.run_script, hostctl.blank_helpers)
+    blanks = []
+    calls = []
+
+    class FakeApi:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    def fake_target(api, cfg, slug, compose_id):
+        return ({"composeId": "compose-1", "appName": "app"},
+                {"containerId": "container-1", "state": "running"})
+
+    def fake_blank(api, container_id, work_dir):
+        blanks.append((container_id, work_dir))
+
+    hostctl.load_cfg = lambda: {"panel_url": "https://panel.invalid",
+                                "service_name": "svc", "container_work_dir": "/work"}
+    hostctl.Api = FakeApi
+    hostctl.resolve_target = fake_target
+    hostctl.blank_helpers = fake_blank
+    args = SimpleNamespace(slug="demo", name=None, compose_id=None,
+                           service_name=None, timeout=5)
+    try:
+        def failing_run(*call_args, **call_kwargs):
+            calls.append(call_args)
+            raise SystemExit("command did not finish within 5s")
+
+        hostctl.ops.run_script = failing_run
+        raised = False
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                hostctl.cmd_status(args)
+        except SystemExit:
+            raised = True
+        results.append(check("status timeout propagates", raised))
+        results.append(check("status timeout still blanks helpers",
+                             blanks == [("container-1", "/work")], f"got: {blanks!r}"))
+
+        blanks.clear()
+
+        def working_run(*call_args, **call_kwargs):
+            calls.append(call_args)
+            return "Account: ok\n== done ==\n"
+
+        hostctl.ops.run_script = working_run
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            ok = hostctl.cmd_status(args)
+        results.append(check("status success returns True and prints output",
+                             ok is True and "Account: ok" in captured.getvalue(),
+                             captured.getvalue()))
+        results.append(check("status success blanks helpers",
+                             blanks == [("container-1", "/work")], f"got: {blanks!r}"))
+
+        blanks.clear()
+        seen_args = []
+
+        def capture_run(api, container_id, compose_id, service_name, script, work_dir,
+                        args=None, timeout=None):
+            seen_args.append(args)
+            raise RuntimeError("run failed")
+
+        hostctl.ops.run_script = capture_run
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                hostctl.apply_display_name("api", "container-1", "compose-1", "svc",
+                                           "Deniz's Host", 7, "/work")
+        except RuntimeError:
+            pass
+        results.append(check("display name reaches run_script as one argument value",
+                             seen_args == [["Deniz's Host"]], f"got: {seen_args!r}"))
+        results.append(check("display name failure still blanks helpers",
+                             blanks == [("container-1", "/work")], f"got: {blanks!r}"))
+    finally:
+        (hostctl.load_cfg, hostctl.Api, hostctl.resolve_target,
+         hostctl.ops.run_script, hostctl.blank_helpers) = original
+    return results
+
+
+def main():
+    results = quoting_cases() + status_cases()
+    failed = [item for item in results if not item]
+    print(f"selftest: {len(results) - len(failed)}/{len(results)} case(s) ok")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

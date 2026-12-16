@@ -17,6 +17,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- `openbot-host-on-dokploy`: `status` and the display-name step now blank the container helper files in a `finally`, so a failed or timed-out run leaves nothing behind. `run_script` takes a list of argument values and quotes each one itself; a shell string is refused. Added `scripts/selftest.py` with offline cases for timeout cleanup and values containing spaces or quotes.
 - `agent-manager`: the transcript healthcheck now closes the loop on earlier
   proposals. Each run checks open rows in its workspace ledger against the live
   skill, script, note, routine or agent setting, reports state changes with

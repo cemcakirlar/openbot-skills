@@ -105,11 +105,19 @@ def exec_sync(api, container_id, compose_id, service_name, command, out_path,
 
 
 def run_script(api, container_id, compose_id, service_name, script, work_dir,
-               args="", timeout=180):
-    """Write a script into the container work folder, run it, return its output."""
+               args=(), timeout=180):
+    """Write a script into the container work folder, run it, return its output.
+
+    ``args`` is a sequence of argument values, never a shell fragment. Each
+    value is quoted here so a space, quote or dollar sign in a name or path
+    cannot change the command.
+    """
+    if isinstance(args, (str, bytes)):
+        raise TypeError("args must be a sequence of argument values, not a shell string")
     paths = helper_paths(work_dir)
     write_file(api, container_id, paths["run"], script)
-    command = (f"bash {shlex.quote(paths['run'])} {args} > {shlex.quote(paths['out'])} 2>&1; "
+    parts = [shlex.quote(paths["run"])] + [shlex.quote(str(value)) for value in args]
+    command = (f"bash {' '.join(parts)} > {shlex.quote(paths['out'])} 2>&1; "
                f"echo '== done ==' >> {shlex.quote(paths['out'])}")
     return exec_sync(api, container_id, compose_id, service_name, command,
                      out_path=paths["out"], timeout=timeout)

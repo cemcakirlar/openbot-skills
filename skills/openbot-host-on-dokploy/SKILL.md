@@ -228,6 +228,7 @@ the same app; pass `--name`, `--slug` or `--compose-id`.
 | `scripts/hostctl.py` | CLI: `create`, `register`, `status`, `rename`, `logout`, `delete` |
 | `scripts/dokploy_api.py` | panel client, project/environment/provider resolution |
 | `scripts/container_ops.py` | run a command inside a host container, read its output |
+| `scripts/selftest.py` | offline checks for helper cleanup and argument quoting |
 | `scripts/register.sh` | runs inside the container: spends the claim, prints status |
 | `references/panel-api.md` | endpoints in use, what is proven, failure paths |
 | `references/host-paths.md` | the one container folder this skill writes into and its config key |
