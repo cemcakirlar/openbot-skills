@@ -12,8 +12,8 @@ pointer: |
   Read {{spec_path}} and follow it exactly: the window, the read-only collector,
   the report shape and the quiet case are all written there.
 
-  When nothing is worth proposing, call openbot.routine_no_update and send no
-  message.
+  When nothing is worth proposing and no earlier proposal changed state, call
+  openbot.routine_no_update and send no message.
 ---
 
 # Procedure: transcript healthcheck
@@ -45,11 +45,19 @@ Never reuse a path from another machine.
 3. Judge the friction yourself from the collected text: frustration, stop or
    undo, the same instruction restated with tighter conditions, work the owner
    had to do, a claim that had to be corrected, a quiet failure.
-4. Report a capsule of at most 5 bullets, then proposals tagged skill, agent or
-   routine, each with the quote and the approximate time that earned it. Name
-   the agents with no user message in the window.
+4. Check earlier proposals against the live thing each names, using the ledger
+   at `reports/transcript-healthcheck-ledger.md` in this workspace. Open the
+   target artifact before writing any new proposal: a fix already present is a
+   closure, not a proposal. Report a capsule of at most 5 bullets, every earlier
+   proposal whose state changed with its proof, then new proposals tagged skill,
+   agent or routine, each with the quote and the approximate time that earned
+   it. Name the agents with no user message in the window, and update the
+   ledger.
 5. After the report, save the time with `remember` as
    "agent chat healthcheck: last reply at <time>".
 
-Read-only: edit no file, profile, skill or routine. When nothing is worth
-proposing, call `openbot.routine_no_update` and send no message.
+Read-only on the fleet: edit no profile, skill, routine or other agent's file.
+The only write this pass may make is its own proposal ledger,
+`reports/transcript-healthcheck-ledger.md` in its workspace. When nothing is
+worth proposing and no earlier proposal changed state, call
+`openbot.routine_no_update` and send no message.
