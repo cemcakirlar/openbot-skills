@@ -8,7 +8,7 @@ needs it. DOKPLOY_URL overrides the stored value at read time and is never
 written to the config file.
 
     python3 scripts/setup.py                      # read back, or ask
-    python3 scripts/setup.py --url https://panel  # write a known address
+    python3 scripts/setup.py --url https://panel.example.com  # write a known address
     python3 scripts/setup.py --shared-root PATH   # answer the ASK line for Shared
     python3 scripts/setup.py --json               # machine-readable result
 
