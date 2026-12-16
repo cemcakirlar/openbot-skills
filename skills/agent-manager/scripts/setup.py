@@ -12,10 +12,10 @@ usual store locations and asks for `--db` only when none works.
     python3 scripts/setup.py --db PATH             # point at openbot.db
     python3 scripts/setup.py --json                # machine-readable result
 
-The config is written to <Shared>/openbot-config/config/agent-manager.json;
-state goes to <Shared>/openbot-config/state/agent-manager and scratch work to
-<Shared>/openbot-config/temp/agent-manager. Nothing is written under the old
-per-user config or state folders.
+The config is written to
+<Shared>/openbot-config/skills/agent-manager/config.json; state and temporary
+work live beside it in that same skill folder, with the ownership manifest in
+`manifest.json`. Nothing is written under per-user config or state folders.
 
 Exit 0 configured, 2 one answer needed from the owner, 1 error or bad usage.
 """
@@ -275,6 +275,7 @@ def main(argv):
         cfg["chat_db_path"] = chat_path
 
     written = config.save(cfg)
+    config.write_manifest(shared_refs=("host/directives.md",))
 
     if not chat_path:
         ask = ("ASK: where is the local OpenBot chat store (openbot.db) on this "

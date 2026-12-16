@@ -29,7 +29,7 @@ python3 scripts/setup.py
 
 Exit codes: 0 configured or done, 2 config or vault key needed (run setup or
 save the key), 1 error or bad usage. The config is written to
-`<Shared>/openbot-config/config/dokploy-resource-setup.json`, never inside this
+`<Shared>/openbot-config/skills/dokploy-resource-setup/config.json`, never inside this
 folder. The root resolves from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
 `OPENBOT_HOME`, walking up to an OpenBot root with `Agents` and `Shared`, then
 `~/OpenBot/Shared/openbot-config` when it exists; an ambiguous or missing root

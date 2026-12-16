@@ -4,9 +4,9 @@
 The probe looks for the two folders a host is expected to carry, and for the
 local OpenBot chat store. It asks only when it finds more than one candidate,
 and writes nothing inside the skill folder: the config belongs at
-<Shared>/openbot-config/config/host-manager.json. State goes to
-<Shared>/openbot-config/state/host-manager and scratch work to
-<Shared>/openbot-config/temp/host-manager.
+<Shared>/openbot-config/skills/host-manager/config.json. State, scratch work
+and the ownership manifest sit beside it in that same skill folder; host-wide
+files such as the standing directives stay under <Shared>/openbot-config/host/.
 
     python3 scripts/setup.py
     python3 scripts/setup.py --shared-root PATH
@@ -329,6 +329,7 @@ def main(argv):
                 data["chat_db_path"] = candidate
                 break
     path = config.save(data)
+    config.write_manifest(shared_refs=("host/directives.md",))
 
     directive_file = pathlib.Path(data["directives_path"])
     directives_note = None

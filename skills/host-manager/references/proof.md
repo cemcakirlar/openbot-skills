@@ -13,18 +13,18 @@ the setup gate before it probes or writes anything:
 ```text
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm verify --no-record
 host-manager verify
-  no config on this machine: <empty dir>/openbot-config/config/host-manager.json
+  no config on this machine: <empty dir>/openbot-config/skills/host-manager/config.json
   run python3 scripts/setup.py once, then verify again
 
 exit 2
 
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm update
-update: no config at <empty dir>/openbot-config/config/host-manager.json; run: python3 scripts/setup.py once
+update: no config at <empty dir>/openbot-config/skills/host-manager/config.json; run: python3 scripts/setup.py once
 exit 2
 
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm apply --dry-run
 host-manager apply
-  no config on this machine: <empty dir>/openbot-config/config/host-manager.json
+  no config on this machine: <empty dir>/openbot-config/skills/host-manager/config.json
   run python3 scripts/setup.py once, then apply again
 
 exit 2
@@ -35,18 +35,18 @@ fixture as drift:
 
 ```text
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config python3 scripts/setup.py
-configured <empty dir>/openbot-config/config/host-manager.json
+configured <empty dir>/openbot-config/skills/host-manager/config.json
   agents root   <empty dir>/OpenBot/Agents
   shared root   <empty dir>/OpenBot/Shared
   chat store    not found; hm verify names the missing store
-  directives    not written yet at <empty dir>/openbot-config/directives.md
+  directives    not written yet at <empty dir>/openbot-config/host/directives.md
 ASK: standing directives are not written. Start with an empty scaffold or copy a sample (household)? Run `python3 scripts/setup.py --directives empty` or `python3 scripts/setup.py --directives sample:<name>`.
 exit 2
 
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config python3 scripts/setup.py --directives empty
-configured <empty dir>/openbot-config/config/host-manager.json
+configured <empty dir>/openbot-config/skills/host-manager/config.json
   ...
-  directives    created <empty dir>/openbot-config/directives.md (empty scaffold)
+  directives    created <empty dir>/openbot-config/host/directives.md (empty scaffold)
 next: bin/hm apply
 
 $ HOME=<empty dir> OPENBOT_SKILLS_HOME=<empty dir>/openbot-config bin/hm verify
@@ -59,7 +59,7 @@ DRIFT
                            fix: hm apply creates the folder, or set it in the config
   path.shared_root         <empty dir>/OpenBot/Shared    -> host
                            fix: hm apply creates the folder, or set it in the config
-  directives.workspaces    empty directives scaffold at <empty dir>/openbot-config/directives.md (no rules written)  -> owner
+  directives.workspaces    empty directives scaffold at <empty dir>/openbot-config/host/directives.md (no rules written)  -> owner
                            fix: write the owner's rules or choose a sample with scripts/setup.py --directives sample:<name>, then run hm apply
   openbot.chat_store       no chat store at <empty dir>/.config/OpenBot/openbot.db  -> owner
                            fix: start OpenBot once so it creates openbot.db, or set chat_db_path in the host config with scripts/setup.py
@@ -72,14 +72,14 @@ DRIFT
 UNEXPECTED
   none
 
-recorded <empty dir>/openbot-config/state/host-manager/history.jsonl
+recorded <empty dir>/openbot-config/skills/host-manager/state/history.jsonl
 exit 3
 ```
 
 The verify run wrote exactly one file, the history line under
-`<empty dir>/openbot-config/state/host-manager/`, and setup wrote only its
-config under `<empty dir>/openbot-config/config/`. Nothing else appears, not
-even a `.pyc`. `bin/hm verify --no-record` on the same configured root wrote 0
+`<empty dir>/openbot-config/skills/host-manager/state/`, and setup wrote only its
+config and manifest under `<empty dir>/openbot-config/skills/host-manager/`.
+Nothing else appears, not even a `.pyc`. `bin/hm verify --no-record` on the same configured root wrote 0
 files.
 
 ## 2. `apply` on a fixture, then `apply` again

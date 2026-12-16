@@ -3,7 +3,7 @@
 verify never changes the host. It does record what it saw, so a dashboard, a
 routine or the owner can read the last answer without running the probe again.
 
-    <Shared>/openbot-config/state/host-manager/history.jsonl
+    <Shared>/openbot-config/skills/host-manager/state/history.jsonl
 
 The folder comes from the skill's shared config resolver; OPENBOT_SKILLS_STATE
 overrides it explicit for tests and maintenance. One record is the `--json`

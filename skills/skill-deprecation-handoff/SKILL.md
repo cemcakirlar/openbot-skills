@@ -48,7 +48,7 @@ no routine and no profile.
    agent profiles, `AGENTS.md`. A routine whose target sits in the removed
    folder keeps running against an empty path, and it reports success.
 7. **Rehearse before writing real files.** Build a throwaway workspace in a
-   per-run folder under `<Shared>/openbot-config/temp/skill-deprecation-handoff/<run>/`,
+   per-run folder under `<Shared>/openbot-config/skills/skill-deprecation-handoff/temp/<run>/`,
    created by a script from the shared config root and removed in a `finally`
    step; never use the operating system temp folder or a user cache folder. Run
    the successor's scripts against it with an isolated `OPENBOT_SKILLS_HOME`

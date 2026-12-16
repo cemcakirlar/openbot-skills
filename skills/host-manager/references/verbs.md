@@ -92,7 +92,7 @@ The host is not touched, not even a `.pyc`. The answer is appended to one
 history file, so the last run can be read later without probing again:
 
 ```text
-<Shared>/openbot-config/state/host-manager/history.jsonl
+<Shared>/openbot-config/skills/host-manager/state/history.jsonl
 ```
 
 One line per run, and one record is the `--json` payload plus two fields:

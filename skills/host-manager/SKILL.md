@@ -49,7 +49,7 @@ bin/hm docker render|check  # fill hosts/<name>/docker/ from templates/docker/, 
 ## Setup
 
 Run `python3 scripts/setup.py` once; it probes the two folders and OpenBot chat store,
-writes `<Shared>/openbot-config/config/host-manager.json`, and keeps state under that root.
+writes `<Shared>/openbot-config/skills/host-manager/config.json`, and keeps state, scratch work and the ownership manifest beside it in that skill folder.
 Resolver order and `--shared-root` / `OPENBOT_SKILLS_HOME` overrides are in `references/state.md`;
 a missing root prints `ASK:` and exits 2, old per-user folders are never used, and every command
 exits 2 with the setup command when config is missing. When directives are missing, setup prints
@@ -68,7 +68,7 @@ repository clone, and every other command answers from this machine alone.
 ## Standing directives
 
 The active rules live on the host at `directives_path` (empty means
-`<Shared>/openbot-config/directives.md`), never edited in this repo. Optional
+`<Shared>/openbot-config/host/directives.md`), never edited in this repo. Optional
 samples ship under `samples/directives/`; setup copies only the owner's choice.
 `hm verify` compares each workspace `AGENTS.md` block: `in-sync` is clean; one
 older block or a fresh workspace with a clear role section is `host` lane closed

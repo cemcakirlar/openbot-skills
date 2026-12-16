@@ -38,15 +38,15 @@ python3 scripts/setup.py --shared-root <Shared path>
 
 Exit codes: `0` configured, `2` one answer or a missing secret needed (run setup
 or provide the named environment variable), `1` error or bad usage. The config
-is written to `<Shared>/openbot-config/config/comfyui-server-access.json`, never
+is written to `<Shared>/openbot-config/skills/comfyui-server-access/config.json`, never
 inside this folder. The root resolves from `OPENBOT_SKILLS_HOME`,
 `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, walking up to an OpenBot root with `Agents`
 and `Shared`, then `~/OpenBot/Shared/openbot-config` when it exists; an ambiguous
 or missing root prints `ASK:` and needs `--shared-root`. `OPENBOT_SKILLS_CONFIG`
 overrides the config path and `OPENBOT_SKILLS_STATE` the state folder for tests
-and maintenance. State and scratch work stay under the same
-`openbot-config` root (`state/comfyui-server-access/`,
-`temp/comfyui-server-access/`).
+and maintenance. State, scratch work and the ownership manifest stay beside
+the config in `skills/comfyui-server-access/` (`state/`, `temp/`,
+`manifest.json`).
 
 `headers_from_keys` in each target maps a header name to the name of an
 environment variable. The value itself is never stored in the config or chat:

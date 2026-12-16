@@ -13,8 +13,10 @@ to the name of an environment variable that holds its value at call time.
     python3 scripts/setup.py --shared-root PATH
     python3 scripts/setup.py --json
 
-The config is written to <Shared>/openbot-config/config/comfyui-server-access.json.
-Exit 0 configured, 2 one answer needed, 1 error or bad usage.
+The config is written to
+<Shared>/openbot-config/skills/comfyui-server-access/config.json and the
+ownership manifest beside it. Exit 0 configured, 2 one answer needed, 1 error
+or bad usage.
 """
 
 from __future__ import annotations
@@ -151,6 +153,7 @@ def main(argv):
             print(f"error: {exc}")
             return 1
         written = config.save(values)
+        config.write_manifest()
         result = {
             "status": "written",
             "target": name,
@@ -200,6 +203,7 @@ def main(argv):
         print(f"error: {exc}")
         return 1
     written = config.save(values)
+    config.write_manifest()
     result = {
         "status": "written",
         "target": name,

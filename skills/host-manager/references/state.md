@@ -5,9 +5,9 @@ Two places, and no fact lives in both of them.
 | Place | Lives | Holds | Written by |
 |---|---|---|---|
 | `state/declared.json` | inside the skill | the standard: kinds, thresholds, lanes, a version | the skill's revision |
-| `<Shared>/openbot-config/config/host-manager.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
-| `<Shared>/openbot-config/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --directives empty` writes an empty skeleton, `--directives sample:<name>` copies a sample from `samples/directives/` |
-| `<Shared>/openbot-config/state/host-manager/` | the host | verify history and routine gate fingerprints | `hm verify` and the gate scripts |
+| `<Shared>/openbot-config/skills/host-manager/config.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
+| `<Shared>/openbot-config/host/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --directives empty` writes an empty skeleton, `--directives sample:<name>` copies a sample from `samples/directives/` |
+| `<Shared>/openbot-config/skills/host-manager/state/` | the host | verify history and routine gate fingerprints | `hm verify` and the gate scripts |
 | `~/.config/OpenBot/` | the host | OpenBot's own store: `openbot.db` and the dashboard JSON files, read-only for this skill | OpenBot itself, never this skill |
 
 `<Shared>` is the host's Shared folder, found beside its Agents folder. The
@@ -122,7 +122,7 @@ Ships with the skill, so every host reads the same standard.
   `hm register` writes it to `host.json` so a reader knows whether a rendered
   `hosts/<name>/docker/` folder is expected without inspecting the folder.
 - **`directives_path`** points at the owner's standing rules; empty means
-  `<Shared>/openbot-config/directives.md`, never inside a skill folder. The file
+  `<Shared>/openbot-config/host/directives.md`, never inside a skill folder. The file
   format is in `references/directives-schema.md`.
 - **`header_note`** and **`role_heading`** frame a workspace `AGENTS.md`: the
   header note sits under the `# Standing Directives (<Name>)` heading, and the
@@ -152,8 +152,8 @@ from the config or probes the machine, never from hard-coded text in a procedure
 | shared config root | `<Shared>/openbot-config` (resolver order in the overview above) | every skill config, state and temp file |
 | OpenBot config folder | `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot` | dashboard checks, `dashboard.content`, `openbot.chat_store` |
 | dashboard template | `references/dashboard.md`, rendered by `scripts/dashboard.py` | `dashboard.content`; gate `scripts/dashboard_gate.py` |
-| standing directives | `directives_path` (empty means `<Shared>/openbot-config/directives.md`) | `directives.workspaces` |
-| host verify history | `<Shared>/openbot-config/state/host-manager/history.jsonl` (or `OPENBOT_SKILLS_STATE`) | `history.verify` |
+| standing directives | `directives_path` (empty means `<Shared>/openbot-config/host/directives.md`) | `directives.workspaces` |
+| host verify history | `<Shared>/openbot-config/skills/host-manager/state/history.jsonl` (or `OPENBOT_SKILLS_STATE`) | `history.verify` |
 | routine gate fingerprints | the same state folder | routine gate scripts |
 
 ### Bootstrap keys

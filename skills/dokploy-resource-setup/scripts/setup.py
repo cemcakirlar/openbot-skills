@@ -12,8 +12,10 @@ written to the config file.
     python3 scripts/setup.py --shared-root PATH   # answer the ASK line for Shared
     python3 scripts/setup.py --json               # machine-readable result
 
-The config is written to <Shared>/openbot-config/config/dokploy-resource-setup.json.
-Exit 0 configured, 2 needs one answer from the owner, 1 error or bad usage.
+The config is written to
+<Shared>/openbot-config/skills/dokploy-resource-setup/config.json and the
+ownership manifest beside it. Exit 0 configured, 2 needs one answer from the
+owner, 1 error or bad usage.
 """
 
 import argparse
@@ -77,6 +79,7 @@ def main(argv):
 
     if explicit:
         written = config.save({"panel_url": explicit})
+        config.write_manifest()
         emit(args, {"status": "written", "panel_url": explicit, "config": str(written)},
              f"written: {explicit}  ({written})")
         return 0

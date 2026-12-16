@@ -102,15 +102,17 @@ Every skill that needs a machine value ships `config.example.json` and
 5. Ask at most three questions, and only for what cannot be probed.
 
 Store the config outside the skill folder in the shared standard:
-`<OpenBot>/Shared/openbot-config/config/<slug>.json` with the resolver and
-`OPENBOT_SKILLS_CONFIG` override described in step 6. A config inside the folder
-is erased by the next update, which turns one broken install into a silent one.
+`<OpenBot>/Shared/openbot-config/skills/<slug>/config.json` with the resolver
+and `OPENBOT_SKILLS_CONFIG` override described in step 6. A config inside the
+folder is erased by the next update, which turns one broken install into a
+silent one.
 
 ## 6. Scripts read the config every run
 
 - Every skill stores its config, state and scratch work under one shared tree:
-  `<Shared>/openbot-config/` (`config/<slug>.json`, `state/<slug>/`,
-  `temp/<slug>/`). The root resolves from `OPENBOT_SKILLS_HOME`, then
+  `<Shared>/openbot-config/skills/<slug>/` (`config.json`, `state/`, `temp/`,
+  `manifest.json`). Host-wide files live under `<Shared>/openbot-config/host/`
+  and are never owned by one skill. The root resolves from `OPENBOT_SKILLS_HOME`, then
   `OPENBOT_SHARED_DIR`, then `OPENBOT_HOME`, then walking up from the working
   directory and the running script to an OpenBot root with `Agents` and `Shared`,
   then `~/OpenBot/Shared/openbot-config` when it exists. An ambiguous or missing
@@ -161,7 +163,7 @@ OPENBOT_SKILLS_HOME=<run-dir>/config python3 scripts/<entry>.py <real arguments>
 ```
 
 `<run-dir>` is a per-run folder under
-`<Shared>/openbot-config/temp/portable-skill-repo-porting/<run>/` created by a
+`<Shared>/openbot-config/skills/portable-skill-repo-porting/temp/<run>/` created by a
 script and removed in a `finally` step, never an operating system temp folder or
 a fixed path outside the shared root. Testing in the source folder hides a
 missing file and an absolute path that happens to resolve there. Point the

@@ -20,7 +20,7 @@ release can be restored with one command.
 ## Procedure
 
 1. **Prepare a scratch clone.** Clone the repository into a per-run folder under
-   `<Shared>/openbot-config/temp/cloudflare-worker-site-releases/<run>/`, created
+   `<Shared>/openbot-config/skills/cloudflare-worker-site-releases/temp/<run>/`, created
    by a script from the shared config root (never the operating system temp
    folder, a user cache folder or a fixed path outside the shared root), install
    the dependencies there, and check that the branch is clean. A dirty tree hides
