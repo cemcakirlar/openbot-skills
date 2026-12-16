@@ -91,9 +91,11 @@ the identifying detail. Anonymizing is editing, not deleting.
 Every skill that needs a machine value ships `config.example.json` and
 `scripts/setup.py`.
 
-1. Probe: environment variable, then existing config, then per-OS candidate
-   paths, then a scan for the shape the value has (a folder whose children match
-   the expected pattern).
+1. Probe: environment variable, then existing config, then the shared root
+   resolved from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, a
+   walk up to an OpenBot root with `Agents` and `Shared`, and
+   `~/OpenBot/Shared/openbot-config` when it exists, then a scan for the shape
+   the value has (a folder whose children match the expected pattern).
 2. Exactly one candidate means write the config and continue.
 3. Zero or several candidates print one `ASK:` line with the command to supply
    the value, and exit `2` (setup required).
