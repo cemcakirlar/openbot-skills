@@ -112,7 +112,7 @@ skill uses the same lookup order and names the variable in uppercase:
 - The skill was run at least once on a real machine after the last edit, and the
   result is written in the pull request.
 - The catalog row in `README.md` names the skill and says whether it needs setup.
-- A released change is noted in `CHANGELOG.md` and, at a version boundary, tagged.
+- A released change is noted in `CHANGELOG.md`. At a version boundary, close the `[Unreleased]` section under a dated `[MAJOR.MINOR.PATCH]` heading, leave `Nothing yet.` under `[Unreleased]`, and update the current version in `README.md`. Versions live in the changelog only; no git tag or GitHub release is created.
 
 ## What the gate cannot see
 

@@ -1,7 +1,7 @@
 # Changelog
 
 Notable changes to this repository. The format follows Keep a Changelog, and a
-released version is a git tag `vMAJOR.MINOR.PATCH` on `main`.
+released version is a dated heading `[MAJOR.MINOR.PATCH]` on `main`.
 
 Version meaning here:
 
@@ -14,6 +14,10 @@ A skill's own revision number is separate: it lives in the skill name in
 OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
+
+Nothing yet.
+
+## [0.9.2] - 2026-12-16
 
 ### Changed
 
