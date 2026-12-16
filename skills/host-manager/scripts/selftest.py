@@ -25,6 +25,8 @@ import uuid
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "verbs"))
+import agents  # noqa: E402
+import agents_gate  # noqa: E402
 import config  # noqa: E402
 import dashboard  # noqa: E402
 import dashboard_gate  # noqa: E402
@@ -214,7 +216,7 @@ def main():
     expect("chat store without the expected tables is drift",
            line.status == "drift" and "missing table" in line.detail, str(line))
     db = sqlite3.connect(cfg["chat_db_path"])
-    db.execute("create table projection_agents (id text)")
+    db.execute("create table projection_agents (agent_id text, agent_json text)")
     db.execute("create table projection_threads (id text)")
     db.execute("insert into projection_thread_messages values ('t1', '2026-12-14T10:00:00')")
     db.commit()
@@ -661,6 +663,88 @@ def main():
            code == 0 and (hosts_repo / "hosts/win-box2/host.json").is_file()
            and not (hosts_repo / "hosts/win-box2/docker").exists(), body)
 
+    # Agents folder export into the hosts repository clone.
+    db = sqlite3.connect(cfg["chat_db_path"])
+    db.execute("insert into projection_agents values (?, ?)",
+               (workspace_a.name, json.dumps({"id": workspace_a.name, "name": "A",
+                                              "title": "Test agent", "provider": "test",
+                                              "model": "test-model"})))
+    db.execute("insert into projection_agents values (?, ?)",
+               (workspace_b.name, json.dumps({"id": workspace_b.name, "name": "B"})))
+    db.commit()
+    db.close()
+    (workspace_a / "_my_agent_notes.md").write_text("# Agent Notes: A\n", encoding="utf-8")
+    (workspace_a / "scripts").mkdir(exist_ok=True)
+    (workspace_a / "scripts" / "helper.sh").write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
+    agents_cfg = dict(cfg, host_name="demo-host", hosts_repo=str(hosts_repo))
+    config.save(agents_cfg)
+
+    def agents_call(**opts):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = agents.run(opts)
+        body = out.getvalue()
+        return code, [line for line in body.splitlines() if line.strip()], body
+
+    code, lines, body = agents_call(sub="check")
+    expect("agents check reports drift before the first sync",
+           code == 3 and "drift:" in body and "to write" in body, body)
+    expect("agents check writes nothing",
+           not (hosts_repo / "hosts/demo-host/agents").exists(), body)
+    code, lines, body = agents_call(sub="sync", dry_run=True)
+    expect("agents sync --dry-run writes nothing",
+           code == 0 and "dry run" in body
+           and not (hosts_repo / "hosts/demo-host/agents").exists(), body)
+
+    commits_before_agents = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
+    code, lines, body = agents_call(sub="sync")
+    agents_dir = hosts_repo / "hosts/demo-host/agents"
+    setup_path = agents_dir / "a/setup.json"
+    setup_doc = json.loads(setup_path.read_text(encoding="utf-8")) if setup_path.is_file() else {}
+    expect("agents sync writes agent profiles, rules, notes and scripts",
+           code == 0 and (agents_dir / "a/AGENTS.md").is_file()
+           and (agents_dir / "a/_my_agent_notes.md").is_file()
+           and (agents_dir / "a/scripts/helper.sh").is_file()
+           and (agents_dir / ".sync-manifest.json").is_file()
+           and setup_doc.get("name") == "A" and setup_doc.get("title") == "Test agent",
+           body)
+    expect("agents sync leaves host.json and docker untouched",
+           (hosts_repo / "hosts/demo-host/host.json").is_file()
+           and not (agents_dir / "host.json").exists()
+           and not (agents_dir / "docker").exists(), body)
+    after_agents = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
+    expect("agents sync commits its folder once",
+           int(after_agents) == int(commits_before_agents) + 1,
+           f"{commits_before_agents} -> {after_agents}")
+
+    code, lines, body = agents_call(sub="sync")
+    expect("a second agents sync reports no change and makes no commit",
+           code == 0 and "in sync: nothing to write or remove" in body
+           and git_in_repo("rev-list", "--count", "HEAD").stdout.strip() == after_agents, body)
+    code, lines, body = agents_call(sub="check")
+    expect("agents check is clean after sync",
+           code == 0 and "in sync: nothing to write or remove" in body, body)
+    _, lines = run(agents_gate, [])
+    expect("agents gate sleeps when the folder is current", asleep(lines), "\n".join(lines))
+
+    (workspace_a / "scripts" / "helper.sh").write_text("#!/bin/sh\necho changed\n",
+                                                      encoding="utf-8")
+    _, lines = run(agents_gate, [])
+    expect("agents gate wakes on a changed workspace script", awake(lines), "\n".join(lines))
+    code, lines, body = agents_call(sub="check")
+    expect("agents check reports the changed file as drift",
+           code == 3 and "a/scripts/helper.sh" in body, body)
+    code, lines, body = agents_call(sub="sync")
+    expect("agents sync commits the change",
+           code == 0 and int(git_in_repo("rev-list", "--count", "HEAD").stdout.strip())
+           == int(after_agents) + 1, body)
+
+    (workspace_a / "scripts" / ".env").write_text("TOKEN=not-real\n", encoding="utf-8")
+    code, lines, body = agents_call(sub="sync")
+    expect("agents sync refuses credential-looking files before writing",
+           code == 1 and "credential" in body, body)
+    (workspace_a / "scripts" / ".env").unlink()
+
     shutil.rmtree(tmp, ignore_errors=True)
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
@@ -668,7 +752,7 @@ def main():
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker and prepare checks")
+    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker, prepare and agents checks")
     return 0
 
 

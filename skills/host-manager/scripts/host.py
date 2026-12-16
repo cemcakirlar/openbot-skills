@@ -5,6 +5,7 @@
     hm verify     compare this host with the declared state; records the answer
     hm apply      close the diff; a second run changes nothing
     hm register   write this host into a hosts repository clone, one file
+    hm agents     copy this host's agent workspaces into hosts/<name>/agents/
     hm prepare    declare a host that does not exist yet and render its docker folder
     hm docker render|check   render hosts/<name>/docker/ and check its drift
 
@@ -25,6 +26,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "verbs"))
 
+import agents  # noqa: E402
 import apply  # noqa: E402
 import docker  # noqa: E402
 import prepare  # noqa: E402
@@ -40,6 +42,7 @@ COMMANDS = {
     "verify": verify,
     "apply": apply,
     "register": register,
+    "agents": agents,
     "prepare": prepare,
     "docker": docker,
 }
@@ -68,6 +71,7 @@ def main(argv):
     parser.add_argument("--remote", metavar="URL", help="register: open the clone from this URL")
     parser.add_argument("--push", action="store_true", help="prepare/register/docker render: send the commit to origin")
     parser.add_argument("--force", action="store_true", help="prepare/register: overwrite a differing file")
+    parser.add_argument("--message", metavar="TEXT", help="agents sync: commit message override")
     parser.add_argument("--os", dest="os_code", choices=OS_CODES,
                         help="prepare: operating system of the new host, default this machine's")
     parser.add_argument("--runtime", choices=RUNTIMES,
@@ -91,7 +95,7 @@ def main(argv):
 
     opts = {"json": args.json, "dry_run": args.dry_run, "no_record": args.no_record,
             "name": args.name, "host": args.host, "sub": args.sub, "repo": args.repo,
-            "remote": args.remote, "push": args.push, "force": args.force, "only": args.only,
+            "remote": args.remote, "push": args.push, "force": args.force, "only": args.only, "message": args.message,
             "os_code": args.os_code, "runtime": args.runtime, "agents_root": args.agents_root,
             "shared_root": args.shared_root, "state_version": args.state_version}
     return COMMANDS[args.command].run(opts)

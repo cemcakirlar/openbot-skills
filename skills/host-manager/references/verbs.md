@@ -1,6 +1,6 @@
 # The commands
 
-One declared state, six verbs, and an exit code that a routine can read
+One declared state, seven verbs, and an exit code that a routine can read
 without parsing prose.
 
 | Command | Writes | Exit 0 | Exit 1 | Exit 2 | Exit 3 |
@@ -9,6 +9,8 @@ without parsing prose.
 | `hm verify` | one history record, nothing on the host | nothing differs | error or bad usage | no or incomplete config | at least one line under `DRIFT` |
 | `hm apply` | folders, clones, standing directives blocks; `state_version` in an existing config | nothing differs after the run | failed action or bad usage | no or incomplete config | a line still differs |
 | `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, the push failed, or bad usage | no or incomplete config | not used |
+| `hm agents sync` | hosts/<name>/agents/ in a hosts repository clone | the folder is current or was just synced | refused, secret guard, failed commit or push, or bad usage | no or incomplete config | not used |
+| `hm agents check` | nothing | the folder matches this machine | error or bad usage | no or incomplete config | the folder differs from this machine |
 | `hm prepare` | `hosts/<name>/host.json` and, for a docker host, `hosts/<name>/docker/` in a hosts repository clone | the host folder is prepared or already current | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
 | `hm docker render` | `hosts/<name>/docker/` in a hosts repository clone | the folder matches a fresh render, or was just written | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
 | `hm docker check` | nothing | every host matches its declaration | template or repository error, or bad usage | no or incomplete config | a rendered folder differs or a native host carries one |
@@ -294,3 +296,30 @@ is refused, and so is a host that has not registered. `--host` defaults to
 `hm docker render` exits 2 without config, 1 on a native host, a missing host
 file, a template error or a failed push; `hm docker check` exits 1 on the same
 template or repository errors and 3 on any drift line.
+
+## `hm agents`
+
+```bash
+bin/hm agents sync             # write hosts/<name>/agents/, commit locally
+bin/hm agents sync --push      # the same, then push to origin
+bin/hm agents sync --dry-run   # print the plan, write nothing
+bin/hm agents check            # compare only, exit 3 on drift
+```
+
+Copies this host's agent workspaces into `hosts/<name>/agents/<slug>/` of the
+hosts repository clone: `AGENTS.md`, `_my_agent_notes.md`, `setup.json`,
+`skills-lock.json`, `avatar.<ext>` when the profile carries one, and `scripts/`.
+The profile is read from the OpenBot store read-only with a fixed field list;
+workspace files come from disk. An agent without a workspace or a profile record
+is skipped with a warning. `agents/.sync-manifest.json` records one sha256 per
+tracked file. The command reads no other host folder and never touches
+`host.json` or `docker/`. Names come from the same config keys as `register`:
+`host_name`, `hosts_repo`, `hosts_remote`.
+
+Files are compared byte for byte before anything is written. A run with no
+change prints `in sync: nothing to write or remove` and makes no commit. A
+secret-looking file name or token stops the run with exit 1 before any write.
+A push rejection gets one rebase retry, then reports the error; the local commit
+stays until the remote has it. The commit is scoped to `hosts/<name>/agents/`
+alone, and uses this agent's identity file when the clone sits outside every
+workspace.
