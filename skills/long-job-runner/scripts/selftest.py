@@ -141,6 +141,11 @@ def main():
            code == 2 and "scripts/setup.py" in out, out + err)
 
     shutil.rmtree(tmp, ignore_errors=True)
+    if base.is_dir() and not any(base.iterdir()):
+        base.rmdir()
+        skill_dir = base.parent
+        if skill_dir.is_dir() and not any(skill_dir.iterdir()):
+            skill_dir.rmdir()
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
         print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {detail}"))
