@@ -4,6 +4,10 @@ Find user friction in the chats of local agents in a time window. Propose
 something only when evidence supports it. Create nothing until the owner picks
 a proposal.
 
+This pass is read-only on the fleet: edit no profile, skill, routine or other
+agent's file. The only write it may make is its own proposal ledger in the
+auditing agent's workspace.
+
 ## Window and agents
 
 Default window: since the last successful run, else the last 24 hours. If a
@@ -135,8 +139,8 @@ same table shape, including untouched open and closed rows, with the same
 numbers and dates.
 
 On a routine run with nothing to propose and no earlier proposal changed state,
-report nothing and stay silent. A closure alone is worth a short report, since
-the owner asked to see closed items.
+call `openbot.routine_no_update`, report nothing and stay silent. A closure
+alone is worth a short report, since the owner asked to see closed items.
 
 After the report, save the time with `remember` as "agent chat healthcheck:
 last reply at <time>" and replace the earlier value.
