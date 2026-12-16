@@ -57,18 +57,33 @@ repeat it. Pass it only in the environment of the single command that needs it.
    panel API key"; the owner enters a time-limited key from **Settings → Profile
    → API/CLI Keys** in the secure form. Never print the key or paste it into a
    file or a message.
-2. **Build the call shape once.** Base address `<panel>/api`, header
-   `x-api-key`, endpoints written `entity.action`: `project.create`,
-   `postgres.create`, `postgres.deploy`, `postgres.readLogs`,
-   `application.create`, `application.deploy`, `deployment.logs`. A wrong path
-   or a missing header comes back as 404 or 401, not as a helpful message.
+2. **Call the panel through the shipped client.** `scripts/panel.py` wraps
+   `scripts/dokploy_api.py`; it sends `x-api-key` and JSON to
+   `<panel>/api/<endpoint>`. Endpoints are written `entity.action`:
+   `project.create`, `postgres.create`, `postgres.deploy`, `postgres.readLogs`,
+   `application.create`, `application.deploy`, `deployment.logs`. Pass query
+   values with `--param key=value`; send a POST body with `--json '<object>'`,
+   `--json-file <path>` or on stdin (`--json -`). Put payloads that carry a
+   password or connection value on stdin or in an untracked file, never on the
+   command line. For example:
+
+   ```bash
+   python3 scripts/panel.py get project.all
+   python3 scripts/panel.py post project.create --json '{"name": "<project>"}'
+   ```
+
+   Success prints the JSON response and exits 0; bad usage, an HTTP error or an
+   unreachable panel exits 1 and names the endpoint and status; a missing config
+   or `DOKPLOY_API_KEY` exits 2 before any request. A wrong path or a missing
+   header comes back from the panel as 404 or 401, not as a helpful message.
 3. **Create the project, then the database.** `project.create` first, then
    `postgres.create` with the image named explicitly as `postgres:16-alpine`.
    The default image can be another major version, and the application expects
-   16.
+   16. Send the payload on stdin or from an untracked file when it carries a
+   password.
 4. **Deploy and prove it is up.** Call `postgres.deploy`, then
-   `postgres.readLogs`. Creating a service is not deploying it, and a
-   connection test before the log looks clean is a test of nothing.
+   `postgres.readLogs` with the service id. Creating a service is not deploying
+   it, and a connection test before the log looks clean is a test of nothing.
 5. **Choose the connection path.** Default to an SSH tunnel: the database stays
    inside and appears on this machine's loopback. When the application runs on
    the same Dokploy host, use the internal address. Open an external port only
@@ -77,9 +92,9 @@ repeat it. Pass it only in the environment of the single command that needs it.
    Dokploy does not terminate TLS on that port, so an open port is an open
    database.
 6. **Put the application next to it when needed.** `application.create` with
-   its environment variables, then `application.deploy`, then `deployment.logs`.
-   An application on the internal address removes the reason to open a port at
-   all.
+   its environment variables (payload on stdin or in an untracked file), then
+   `application.deploy`, then `deployment.logs`. An application on the internal
+   address removes the reason to open a port at all.
 7. **Write the connection string to an untracked file.** Keep it in a `.env`
    that git ignores, never in chat, a commit or a log. Define two databases,
    development and test, and keep real data out of the test one: tests create
