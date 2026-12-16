@@ -111,21 +111,41 @@ behind the last verify result. A repeated clean verify with only new
 `recorded_at` or volatile `detail` text keeps the same fingerprint and stays
 current. The check only reads OpenBot's store and never rewrites the page.
 
-## Skill config'leri page on a new host
+## Skill config'leri report page
 
-A new or rebuilt host must also install the `Skill config'leri` dashboard page
-and its `host-manager-skill-configs-refresh` routine. This page is owned by the
-agent that maintains the skill inventory, not by the host-manager page
-generator, so its five workspace files must be present in that agent's
-workspace on the new host before the page is created:
+A new or rebuilt host also installs the `Skill config'leri` dashboard page and
+its `host-manager-skill-configs-refresh` routine. Both ship in this skill:
 
-- `scripts/skill-configs-page.py` renders the page HTML, `--fingerprint` prints
-  the current fingerprint and `--all` prints title, icon, HTML and fingerprint
-  as JSON.
-- `scripts/skill_configs_gate.py` and its launcher `scripts/skill-configs-gate.sh`
-  decide whether the stored page is current.
-- `scripts/skill-configs-dashboard.md` and `scripts/skill-configs-refresh.md`
-  hold the page definition and routine procedure.
+- `scripts/skill_configs_page.py` renders the page HTML, `--fingerprint` prints
+  the current fingerprint, `--all` prints title, icon, HTML and fingerprint as
+  JSON, and `--json` prints the masked inventory. It finds the OpenBot root from
+  `OPENBOT_HOME`, `OPENBOT_SHARED_DIR`, the surrounding `Agents` and `Shared`
+  layout, or `~/OpenBot`, and reads the repo skills from a
+  `developer/openbot-skills` clone under an agent workspace when one exists.
+- `scripts/skill_configs_gate.py` decides whether the stored page is current.
+- `references/routines/skill-configs-refresh.md` holds the routine procedure
+  and spec.
+- `python3 scripts/routine_spec.py --gate skill-configs-refresh <workspace>`
+  writes the workspace launcher `scripts/host-manager-skill-configs-gate.sh`
+  that runs the installed skill's gate.
+
+The generator reads the OpenBot skills inventory on this host: the
+`openbot-skills` repo clone when present, installed skills under every agent's
+`.agents/skills` and `.claude/skills`, and live config, state and temp files
+under `Shared/openbot-config/skills/` plus the legacy `Shared/ela-comfy/config.json`.
+OpenBot-managed skills come from `.openbot-managed.json` markers and
+`openbot-curated-skill-*` lock entries; curated packs such as `pstack` group
+their members into one managed row. Secret-like config values are masked before
+output and environment variable values are never read.
+
+The page has two top tabs, `Genel bakış` and `OpenBot managed`. The overview is
+one table of every repo skill plus every installed non-managed skill, ordered:
+repo with config, repo without config, non-repo with config, non-repo without
+config. A Repo column marks `openbot-skills` membership. Clicking a skill row
+opens its detail view with the live config and that skill's own state and temp
+folders together; the back button returns to the overview tab. The managed tab
+summarizes managed skills as one row per pack plus one row per single managed
+skill.
 
 Create the page once with one `openbot.dashboard_page` write:
 
@@ -134,15 +154,19 @@ Create the page once with one `openbot.dashboard_page` write:
    the other fields alone. When it is absent, write `title: "Skill config'leri"`,
    `icon: "workflow"`, the generated `html` and `sources: ["openbot-skills repo",
    "installed skills", "Shared/openbot-config", "Shared/ela-comfy/config.json"]`.
-3. Write the `html` from `python3 scripts/skill-configs-page.py` byte for byte.
+3. Write the `html` from `python3 scripts/skill_configs_page.py` byte for byte.
    The last line before `</body>` is
    `<!-- skill-configs-dashboard v1 fingerprint=<16 hex fingerprint> -->`; the
    fingerprint hashes the whole page with only the `Son tarama` scan clock
    normalized, so unchanged content keeps the same fingerprint.
-4. Link the page to the `host-manager-skill-configs-refresh` routine with
-   `routineId` when writing the page. The routine runs in a thread, keeps
-   `limitPolicy` wait and `missedPolicy` skip, is scheduled daily at `08:40`
-   Europe/Istanbul, and uses check script `skill-configs-gate.sh`.
+4. Create or update the `host-manager-skill-configs-refresh` routine from
+   `python3 scripts/routine_spec.py --print skill-configs-refresh --json` after
+   installing its launcher with
+   `python3 scripts/routine_spec.py --gate skill-configs-refresh <workspace>`.
+   The routine runs in a thread, keeps `limitPolicy` wait and `missedPolicy`
+   skip, is scheduled daily at `08:40` Europe/Istanbul, and uses check script
+   `host-manager-skill-configs-gate.sh`. Link the page to the routine with
+   `routineId` when writing the page.
 5. Never call the page `publish` action from here.
 
 The routine gate runs `scripts/skill_configs_gate.py` before each scheduled run.

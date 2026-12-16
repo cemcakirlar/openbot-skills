@@ -17,6 +17,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- `host-manager`: ships the `Skill config'leri` dashboard page tooling inside the skill itself. `scripts/skill_configs_page.py` renders the page from repo and installed skills plus live configs (masking secrets), `scripts/skill_configs_gate.py` wakes only when the stored v1 page is missing or its fingerprint changed, and `references/routines/skill-configs-refresh.md` is now the fourth routine spec (`host-manager-skill-configs-refresh`, daily 08:40 Europe/Istanbul, check launcher `host-manager-skill-configs-gate.sh`). The generator resolves the OpenBot root and agent workspace from the host layout instead of one workspace path, so any host that installs the skill can create and refresh the page.
 - `host-manager`: adds `hm agents sync|check`. It copies this host's agent workspaces (`AGENTS.md`, `_my_agent_notes.md`, `setup.json`, `skills-lock.json`, avatar and workspace `scripts/`) into `hosts/<name>/agents/<slug>/` of the hosts repository clone, with a per-file manifest, secret guard, scoped commit and optional push. It reads profiles from the OpenBot store read-only and never touches `host.json` or `docker/`. A new `agents-sync` routine spec and `agents_gate.py` wake gate run it daily at 08:45 Europe/Istanbul only when the folder differs.
 
 ## [0.10.0] - 2026-12-16
