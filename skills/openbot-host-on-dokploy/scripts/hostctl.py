@@ -27,7 +27,6 @@ import argparse
 import json
 import os
 import re
-import shlex
 import sys
 import time
 
@@ -308,11 +307,12 @@ def apply_display_name(api, container_id, compose_id, service_name, display,
     The account name and the hostname are separate: `openbot name` accepts
     spaces, upper case and Turkish letters, and the host keeps its address.
     """
-    output = ops.run_script(api, container_id, compose_id, service_name,
-                            RENAME_SCRIPT, work_dir,
-                            args=shlex.quote(display), timeout=timeout)
-    blank_helpers(api, container_id, work_dir)
-    return output
+    try:
+        return ops.run_script(api, container_id, compose_id, service_name,
+                              RENAME_SCRIPT, work_dir,
+                              args=[display], timeout=timeout)
+    finally:
+        blank_helpers(api, container_id, work_dir)
 
 
 def registration_state(output, server_name):
@@ -346,7 +346,7 @@ def cmd_register(args):
     try:
         output = ops.run_script(api, container["containerId"], compose["composeId"],
                                 service_name, script, work_dir,
-                                args=f"{shlex.quote(server_name)} {shlex.quote(paths['claim'])}",
+                                args=[server_name, paths["claim"]],
                                 timeout=args.timeout)
     finally:
         # The file is root owned, so the container user cannot unlink it. The
@@ -380,9 +380,11 @@ def cmd_status(args):
     compose, container = resolve_target(api, cfg, slug, args.compose_id)
     service_name = args.service_name or cfg["service_name"]
     work_dir = cfg["container_work_dir"]
-    output = ops.run_script(api, container["containerId"], compose["composeId"],
-                            service_name, STATUS_SCRIPT, work_dir, timeout=args.timeout)
-    blank_helpers(api, container["containerId"], work_dir)
+    try:
+        output = ops.run_script(api, container["containerId"], compose["composeId"],
+                                service_name, STATUS_SCRIPT, work_dir, timeout=args.timeout)
+    finally:
+        blank_helpers(api, container["containerId"], work_dir)
     print(output.replace("== done ==", "").rstrip())
     return True
 
