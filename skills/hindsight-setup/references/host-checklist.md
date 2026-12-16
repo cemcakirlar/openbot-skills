@@ -20,6 +20,7 @@ value from that host or the owner. Do not write a secret into this sheet.
 | Health | API and database report healthy | `GET <base>/health` returns a healthy status with the database connected |
 | Data persistence | A named volume holds the database files across restarts | Volume is listed on the service and survives a server recreate |
 | LLM settings | Provider, model and API key set in server environment only | The configured model is present and the key is not stored in the repository or chat |
+| LLM output language | `HINDSIGHT_API_LLM_OUTPUT_LANGUAGE=English` set on the server environment | A dry-run extraction of a short Turkish text returns English fact text, and the setting is present on the running service |
 | UI access | UI port protected by the owner's access key | UI asks for the key before showing banks |
 | API and MCP auth | Internal trusted Docker network may omit a token; any endpoint reachable outside that network requires HTTPS and API auth | An unauthenticated request from outside is refused; an authorized request succeeds |
 | Port exposure | API/MCP and UI stay off the public internet unless the owner explicitly approved an authenticated HTTPS path | Public scan or request cannot reach an unauthenticated port |

@@ -59,9 +59,14 @@ Use `references/host-checklist.md` as the working checklist and evidence sheet.
    and confirm the API answers at `<base>/v1/default/banks`. The service keeps
    its data in a persistent volume, sets its LLM provider, model and key plus
    the UI access key in server-side environment settings, and does not expose
-   its unauthenticated admin or MCP ports publicly. When the server is missing,
-   deploy it with persistent storage and those settings before continuing; stop
-   here if the service is unhealthy.
+   its unauthenticated admin or MCP ports publicly. Set
+   `HINDSIGHT_API_LLM_OUTPUT_LANGUAGE=English` in the server environment so
+   retained facts, consolidated observations and reflected summaries are always
+   English regardless of the source language; on current Hindsight releases
+   this server setting overrides the built-in preserve-source-language rule,
+   while a bank mission alone does not. When the server is missing, deploy it
+   with persistent storage and those settings before continuing; stop here if
+   the service is unhealthy.
 2. **Make the network path work from the target host.** For a host on the same
    Docker machine, attach the Hindsight container to that OpenBot host's Docker
    network and recreate the server so the change takes effect. For a host on a
