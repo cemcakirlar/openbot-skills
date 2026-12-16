@@ -145,10 +145,12 @@ def load():
     values = dict(DEFAULTS)
     if path.is_file():
         try:
-            values.update({k: v for k, v in json.loads(
-                path.read_text(encoding="utf-8")).items() if v})
+            parsed = json.loads(path.read_text(encoding="utf-8"))
         except ValueError as exc:
             raise ConfigMissing(f"{path} is not valid JSON: {exc}")
+        if not isinstance(parsed, dict):
+            raise ConfigMissing(f"{path} must hold a JSON object")
+        values.update({k: v for k, v in parsed.items() if v})
     env = os.environ.get("DOKPLOY_URL")
     if env:
         values["panel_url"] = env

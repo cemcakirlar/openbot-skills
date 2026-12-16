@@ -1,18 +1,21 @@
 ---
 name: dokploy-panel-access
-description: "Call the Dokploy panel API with a stored panel address and the DOKPLOY_API_KEY kept in the OpenBot vault. Use when the owner asks to inspect or operate a Dokploy panel, or to set up Dokploy API access, without creating database or application resources on its own."
+description: "Call the Dokploy panel API with a stored panel address and the DOKPLOY_API_KEY kept in the OpenBot vault. Use when the owner asks to inspect or operate a Dokploy panel, to find which panel endpoints and fields are available, or to set up Dokploy API access, without creating database or application resources on its own."
 ---
 
 # Dokploy panel access
 
 Outcome: a saved Dokploy panel address on this host and a thin API client that
-uses the vault key to call any panel endpoint. This skill only configures and
-uses panel access. Creating projects, databases, or applications is a separate
-task and needs the owner's explicit request.
+uses the vault key to call any panel endpoint. This skill owns panel connection
+setup, the vault key flow, and the map of what can be read or changed through
+the API. Creating projects, databases, or applications is a separate task and
+needs the owner's explicit request.
 
 ## When to use
 
 - The owner asks to inspect or operate a Dokploy panel through its API.
+- A call needs the right endpoint, query values or payload shape; read
+  `references/api.md` for the common read and write calls.
 - A host needs Dokploy API access configured once and reused across calls.
 - Not for creating projects, databases, or applications on its own. Those
   actions need the owner's explicit request for that action.
@@ -39,8 +42,9 @@ maintenance. The `DOKPLOY_URL` environment variable overrides the stored
 address at read time and is never written.
 
 Running `python3 scripts/setup.py` without `--url` shows the stored address or
-prints `ASK:` when no address is known yet. Exit codes: 0 configured, 2 an
-answer from the owner is needed, 1 error or bad usage.
+prints `ASK:` when no address is known yet. `--json` prints the same result as a
+JSON object. Exit codes: 0 configured, 2 an answer from the owner is needed, 1
+error or bad usage.
 
 ## API key
 
@@ -75,11 +79,15 @@ echo '<json object>' | python3 scripts/panel.py post <entity.action> --json -
   `--json`, `--json-file`, or stdin.
 - Put payloads that carry passwords or connection values on stdin or in an
   untracked file, never on the command line or in the report.
+- Read-only calls are the default. Any create, update, deploy, or delete call
+  needs the owner's explicit request for that action.
+- `references/api.md` lists common read endpoints, write endpoints by area, the
+  key fields each one takes, and the failure paths. When a call needs the exact
+  schema for this panel release, read `settings.getOpenApiDocument`; the panel's
+  own document is the final word.
 - Exit codes: 0 success, 1 HTTP/network/bad usage error, 2 missing config or
   vault key (run setup or save the key). On 401/403, stop and replace the vault
   key through `openbot.request_api_key`; do not loop.
-- Read-only calls are the default. Any create, update, deploy, or delete call
-  needs the owner's explicit request for that action.
 
 ## Failure paths
 
@@ -87,8 +95,16 @@ echo '<json object>' | python3 scripts/panel.py post <entity.action> --json -
   with the setup command; never guess a panel address.
 - Missing `DOKPLOY_API_KEY`: exit 2 before any request; resolve it through the
   vault flow instead of writing it into config.
-- HTTP or network error: exit 1 with the endpoint and status; on 401/403 replace
-  the vault key once, and do not loop.
+- 400 validation error: read the field the panel rejected and the endpoint
+  schema, fix the payload, then retry once.
+- 401/403: stop; replace the expired or insufficient vault key once, and do not
+  loop.
+- 404: the endpoint name or entity id is wrong, or the panel release lacks it.
+  Check `references/api.md` and the panel's OpenAPI document instead of trying
+  variations.
+- 5xx or unreachable: exit 1 names the endpoint and status. Check the panel
+  address and health; before retrying a failed write, read the resource back
+  because the first request may have landed.
 - A wrong path or missing header comes back from the panel as 404 or 401, not
   as a helpful message.
 
@@ -96,4 +112,5 @@ echo '<json object>' | python3 scripts/panel.py post <entity.action> --json -
 
 The panel address is saved and a simple read call, such as `project.all`,
 answers through `scripts/panel.py` without revealing the API key in output,
-files, or chat.
+files, or chat. The full endpoint map and failure table live in
+`references/api.md`.

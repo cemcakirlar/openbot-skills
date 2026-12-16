@@ -63,7 +63,8 @@ SKILL_PURPOSES = {
     "api-skill-builder": "Bir API'yi veya tekrar eden iş akışını test edilmiş yerel bir OpenBot skill'ine dönüştürür.",
     "cloudflare-worker-site-releases": "Cloudflare Worker üzerindeki site veya oyun hub'ını sürüm, changelog ve git etiketiyle yayınlar; geri almayı tek komuta indirir.",
     "comfyui-server-access": "ComfyUI sunucusuna ham API erişimi: sağlık, iş gönderme, kuyruk ve dosya aktarımı.",
-    "dokploy-resource-setup": "Dokploy panelinde Postgres ve uygulamasını kurar; güvenli bağlantı yolunu seçer.",
+    "dokploy-panel-access": "Dokploy paneline API erişimi kurar; panel adresini ve kasalı anahtarı kullanarak uç noktaları çağırır.",
+    "dokploy-postgres-setup": "Dokploy panelinde uzak Postgres ve yanına uygulamasını kurar; güvenli bağlantı yolunu seçer.",
     "ela-comfy": "Görsel üretimi için ComfyUI iş akışları, karakter promptları ve kuyruk yönetimi.",
     "hindsight-memory": "Ajanın uzun süreli anılarını atanmış Hindsight bankasında tutar: recall, kayıt ve eski bilgi düzeltmesi.",
     "hindsight-setup": "Bir OpenBot host'unu ve seçili ajanları Hindsight'a bağlar; sunucuyu doğrular, bankaları kurar ve recall'u kanıtlar.",
@@ -106,7 +107,7 @@ SETTING_NOTES = {
         "run_timeout": "Bir iş akışının çalışma zaman aşımı (saniye).",
         "out_dir": "İndirilen çıktıların klasörü (boş: skill varsayılanı).",
     },
-    "dokploy-resource-setup": {
+    "dokploy-panel-access": {
         "panel_url": "Dokploy panelinin adresi.",
     },
     "ela-comfy": {
