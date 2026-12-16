@@ -17,6 +17,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- `hindsight-setup`: ships `references/openbot-teammate-template.json`, a small bank template with retain, observation and reflect missions, disposition 4/4/2, three mental models (owner preferences and rules, decisions and rationale, lessons and fixes) and two directives (preserve provenance; treat remembered versions, counts, paths and statuses as dated hints). Step 4 now dry-runs and imports it into each newly created bank, leaving existing banks untouched unless the owner asks.
 - `hindsight-memory`: a recall result is a hint, not evidence. The procedure now says to check the live file, repository or service before stating a version, count, path, config value or other live fact, and to correct a stale entry instead of repeating it.
 
 ## [0.9.1] - 2026-12-16

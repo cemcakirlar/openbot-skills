@@ -78,12 +78,19 @@ Use `references/host-checklist.md` as the working checklist and evidence sheet.
    setting, never in a file or message. Run the connection test and confirm the
    tool list includes `recall`, `reflect`, `retain`, `sync_retain`,
    `list_memories`, `update_memory` and `invalidate_memory`.
-4. **Create only the missing banks.** List existing banks with
-   `GET <base>/v1/default/banks`. For each selected agent whose bank is absent,
-   call `PUT <base>/v1/default/banks/<bank-id>` with a JSON body such as
-   `{"name": "<Agent name> @ <host>"}`. Reuse an existing bank untouched; never
-   clear, reset or overwrite one. Do not add a shared fleet bank unless the owner
-   explicitly asks for one.
+4. **Create only the missing banks and apply the teammate template to each new
+   bank.** List existing banks with `GET <base>/v1/default/banks`. For each
+   selected agent whose bank is absent, call `PUT <base>/v1/default/banks/<bank-id>`
+   with a JSON body such as `{"name": "<Agent name> @ <host>"}`, then import
+   `references/openbot-teammate-template.json` into that new bank. Preview first
+   with `POST <base>/v1/default/banks/<bank-id>/import?dry_run=true` and the
+   manifest as the JSON body, then repeat the request without `dry_run` to apply
+   it. The import sets bank config, mental models and directives only; it does
+   not delete or rewrite memories, and mental model content is generated
+   asynchronously. Reuse an existing bank untouched; never clear, reset or
+   overwrite one, and import the template into an existing bank only when the
+   owner asks. Do not add a shared fleet bank unless the owner explicitly asks
+   for one.
 5. **Install the memory skill on selected agents only.** For each selected agent,
    read its setup first, then install the current `hindsight-memory` local skill
    revision and make sure it is enabled. If it is already installed and enabled,
