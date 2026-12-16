@@ -77,6 +77,10 @@ Write when the information should still be true and useful in a later chat:
 
 Write rules:
 
+- Write in English: every memory fact, context label and correction is in
+  English, even when the chat or source text is in Turkish or another language.
+  Keep paths, code identifiers and literal UI titles unchanged; do not translate
+  them.
 - One self-contained statement per call, with subject, fact and date when it
   matters: `On 2026-12-15 the owner chose X for project Y because Z.` Avoid
   pronouns without a named subject.

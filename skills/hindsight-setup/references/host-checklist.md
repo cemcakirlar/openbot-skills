@@ -90,7 +90,10 @@ POST /v1/default/banks/<bank-id>/import
 The dry run must report the expected config, three mental models and two
 directives, with no existing bank changed. The import creates them on the new
 bank; it does not write or remove memories, and the mental model content is
-generated asynchronously afterward.
+generated asynchronously afterward. The template also directs the bank to write
+all extracted facts, observations and summaries in English even when source
+text is in another language, keeping literal UI titles, paths and code
+identifiers unchanged.
 
 - [ ] List banks first.
 - [ ] Create only missing banks and import the template only into those new

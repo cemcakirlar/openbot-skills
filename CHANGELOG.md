@@ -19,6 +19,7 @@ OpenBot's library and moves when that one skill is republished.
 
 - `hindsight-setup`: ships `references/openbot-teammate-template.json`, a small bank template with retain, observation and reflect missions, disposition 4/4/2, three mental models (owner preferences and rules, decisions and rationale, lessons and fixes) and two directives (preserve provenance; treat remembered versions, counts, paths and statuses as dated hints). Step 4 now dry-runs and imports it into each newly created bank, leaving existing banks untouched unless the owner asks.
 - `hindsight-memory`: a recall result is a hint, not evidence. The procedure now says to check the live file, repository or service before stating a version, count, path, config value or other live fact, and to correct a stale entry instead of repeating it.
+- `hindsight-memory` and `hindsight-setup`: Hindsight text is English. The memory skill writes every fact, context label and correction in English regardless of the chat language, keeping paths, code identifiers and literal UI titles unchanged. The bank template adds the same rule to its retain, observation and reflect missions so extracted facts and derived summaries stay English even when source text is in another language.
 
 ## [0.9.1] - 2026-12-16
 
