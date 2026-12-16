@@ -199,7 +199,7 @@ reject the push; it turns the commit red.
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md). A released version is a git tag;
-`v0.9.0` is the current one.
+`v0.9.1` is the current one.
 
 ## License
 

@@ -15,6 +15,10 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.9.1] - 2026-12-16
+
 ### Changed
 
 - `dokploy-resource-setup`: copied the thin Dokploy client into `scripts/dokploy_api.py` and added `scripts/panel.py` (`get <endpoint>` with `--param`, `post <endpoint>` with `--json`, `--json-file` or stdin) so endpoint calls are code rather than hand-built requests; missing config or key exits 2, HTTP/network errors exit 1, and payloads with secrets can go on stdin or through an untracked file. `SKILL.md` steps 2-6 name the shipped commands and exit codes.
