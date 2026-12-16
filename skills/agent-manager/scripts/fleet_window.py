@@ -23,8 +23,11 @@ A finished routine that stayed quiet is not silence. An assistant
 `routine_quiet_answer` is kept as a `[quiet]` line (`N quiet reply` or
 `N quiet replies`). A `routine-run-event:succeeded` row is kept as a `[done]`
 line (`N done`) so the run's end is in the same window as its messages.
-An agent whose only lines are those is not on the silent list. Commentary
-stays out.
+An agent whose only lines are those is not on the silent list.
+
+A context reset is part of what happened. A system `context-reset` row is a
+`[reset]` line and a header count (`N context reset` or `N context resets`).
+It is not a user message and it is not silence. Commentary stays out.
 
 Exit codes: 0 ok; 1 a bad argument or an unknown `--agent` id; 2 the chat store
 is missing or not configured (run setup); 3 no quoted message and no thinking
@@ -163,6 +166,10 @@ def collect(db, cfg, names, since, until, only=None, chars=400):
             kind = "quiet"
         elif author == "system" and item.startswith("routine-run-event:succeeded"):
             kind = "done"
+        elif author == "system" and item == "context-reset":
+            # The window is the record of what happened. A cleared chat is
+            # that record's break, not something to skip.
+            kind = "reset"
         else:
             continue
         text = clip(body.get("text", ""), chars)
@@ -203,6 +210,7 @@ def render_text(data, since, until, orphaned=0):
         answers = sum(1 for i in bucket["items"] if i["kind"] == "agent")
         replies = sum(1 for i in bucket["items"] if i["kind"] == "quiet")
         done = sum(1 for i in bucket["items"] if i["kind"] == "done")
+        resets = sum(1 for i in bucket["items"] if i["kind"] == "reset")
         head = (f"## {shown(agent_id, bucket)} — {users} user msgs, "
                 f"{answers} agent answers, "
                 f"{bucket.get('thoughts', 0)} thinking steps")
@@ -210,11 +218,14 @@ def render_text(data, since, until, orphaned=0):
             head += f", {replies} quiet " + ("reply" if replies == 1 else "replies")
         if done:
             head += f", {done} done"
+        if resets:
+            word = "reset" if resets == 1 else "resets"
+            head += f", {resets} context {word}"
         lines.append(head)
+        labels = {"user": "user", "routine": "routine", "agent": "agent",
+                  "quiet": "quiet", "done": "done", "reset": "reset"}
         for item in bucket["items"]:
-            who = {"user": "user", "routine": "routine", "agent": "agent",
-                   "quiet": "quiet", "done": "done"}[item["kind"]]
-            lines.append(f"{item['t'][:16]} [{who}] {item['text']}")
+            lines.append(f"{item['t'][:16]} [{labels[item['kind']]}] {item['text']}")
         lines.append("")
     if quiet:
         lines.append(f"silent ({len(quiet)} with no messages in window): "

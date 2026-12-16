@@ -144,6 +144,56 @@ def prove_window_quiet(cases):
     ))
 
 
+def prove_context_reset(cases):
+    """A cleared chat is a line in the window, not a missing hour."""
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute("create table projection_threads "
+               "(thread_id text, agent_id text, title text)")
+    db.execute("create table projection_thread_messages "
+               "(message_id text, thread_id text, author text, item_type text, "
+               "created_at text, message_json text)")
+    db.execute("insert into projection_threads values ('t-vera', 'agent-vera', 'main')")
+
+    def msg(author, item, created, text):
+        body = {"text": text, "itemType": item}
+        db.execute(
+            "insert into projection_thread_messages values (?, ?, ?, ?, ?, ?)",
+            (f"m-vera-{created}", "t-vera", author, item, created,
+             json.dumps(body)),
+        )
+
+    msg("user", "", "2026-12-16T17:00:00", "Is the work done?")
+    msg("assistant", "commentary", "2026-12-16T17:09:00", "thinking out loud")
+    msg("system", "context-reset", "2026-12-16T17:10:00",
+        "Context cleared. A new chat starts here.")
+    msg("assistant", "final_answer", "2026-12-16T17:12:00", "Yes, it is done.")
+    cfg = {
+        "chat_messages_table": "projection_thread_messages",
+        "chat_threads_table": "projection_threads",
+    }
+    names = {"agent-vera": "Vera", "agent-elif": "Elif"}
+    data = fleet_window.collect(
+        db, cfg, names, "2026-12-16T16:40:00", "2026-12-16T18:00:00", chars=80)
+    text = fleet_window.render_text(
+        data, "2026-12-16T16:40:00", "2026-12-16T18:00:00")
+    kinds = [item["kind"] for item in data["agent-vera"]["items"]]
+    cases.append((
+        "a context reset is kept and commentary stays out",
+        kinds == ["user", "reset", "agent"] and data["agent-elif"]["silent"] is True,
+        str(kinds),
+    ))
+    silent_tail = text.split("silent", 1)[-1]
+    cases.append((
+        "the header counts one context reset and does not call it a user message",
+        "1 user msgs, 1 agent answers, 0 thinking steps, 1 context reset" in text
+        and "[reset] Context cleared. A new chat starts here." in text
+        and "Elif" in silent_tail
+        and "Vera" not in silent_tail,
+        text,
+    ))
+
+
 def main():
     cases = []
     tmp = config.temp_root() / f"gates-{uuid.uuid4().hex[:8]}"
@@ -348,6 +398,7 @@ def main():
            "not found" in " ".join(lines), " ".join(lines[-2:]))
 
     prove_window_quiet(cases)
+    prove_context_reset(cases)
 
     shutil.rmtree(tmp, ignore_errors=True)
     failed = [case for case in cases if not case[1]]
