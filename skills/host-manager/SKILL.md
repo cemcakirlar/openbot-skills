@@ -61,24 +61,25 @@ broken boundary is `owner` lane. Format and fixes: `references/directives-schema
 
 ## Routines
 
-Definitions ship in `references/routines/` (`directives-sync`, `dashboard-refresh`, `agents-sync`).
+Definitions ship in `references/routines/` (`directives-sync`, `dashboard-refresh`, `agents-sync`, `skill-configs-refresh`).
 `scripts/routine_spec.py` renders their tool arguments, writes the workspace check launcher
 and checks a saved `list_routines` answer against the specs. The launchers run
-`scripts/directives_gate.py`, `scripts/dashboard_gate.py` and `scripts/agents_gate.py`;
-`scripts/verify_gate.py` is the wake gate the agent's evening routine calls beside the mirror
-check. Every gate prints the `wakeAgent` decision so an unchanged host costs no model turn.
-Run `--plan`, `--gate <slug> <workspace>`, `--check-all <live.json>` or `--selftest`.
+`scripts/directives_gate.py`, `scripts/dashboard_gate.py`, `scripts/agents_gate.py` and
+`scripts/skill_configs_gate.py`; `scripts/verify_gate.py` is the wake gate the agent's
+evening routine calls beside the mirror check. Every gate prints the `wakeAgent` decision
+so an unchanged host costs no model turn. Run `--plan`, `--gate <slug> <workspace>`,
+`--check-all <live.json>` or `--selftest`.
 
 The `host-manager-agents-sync` routine runs daily at 08:45 Europe/Istanbul; its gate wakes the
 agent only when the agents folder in the hosts clone differs, then the agent runs
 `bin/hm agents sync --push` and reports briefly.
 
-A new or rebuilt host also gets the `Skill config'leri` report page and its
-`host-manager-skill-configs-refresh` routine. The page generator, gate launcher, gate module
-and two definition notes live under `scripts` in the owning agent's workspace; make sure
-those five files are present on the new host before creating the page. The page is created
-once and linked to the routine, which runs daily at 08:40 Europe/Istanbul and wakes only when
-the stored page is missing, outside the v1 template, or its fingerprint changed. Follow
+A new or rebuilt host also gets the `Skill config'leri` report page from
+`scripts/skill_configs_page.py` and its `host-manager-skill-configs-refresh` routine. Both ship
+in this skill; create the page once, link it to the routine, and install the
+`host-manager-skill-configs-gate.sh` launcher with `routine_spec.py --gate skill-configs-refresh
+<workspace>`. The routine runs daily at 08:40 Europe/Istanbul and wakes only when the stored
+page is missing, outside the v1 template, or its fingerprint changed. Follow
 `references/dashboard.md` for exact titles, icons, write rule and done checks.
 
 ## What is declared
