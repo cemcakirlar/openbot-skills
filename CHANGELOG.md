@@ -39,6 +39,13 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- `hindsight-memory`: Hindsight is now the primary long-term memory for work
+  facts, decisions and lessons, at least as important as OpenBot's built-in
+  saved memories. Recall runs before every reply that could depend on past
+  context and retain runs before ending every turn that produced something
+  durable, silently and without asking. Built-in saved memories keep only the
+  small always-loaded core and `_my_agent_notes.md` keeps operating habits; a
+  fact saved to Hindsight is not copied into built-in memory.
 - `openbot-host-on-dokploy`: the compose path is no longer a config value and
   there is no default docker folder. `create` requires `--compose-path` and
   exits 1 with a usage message before touching the panel when it is missing;
