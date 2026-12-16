@@ -15,7 +15,9 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- `host-manager`: adds `hm agents sync|check`. It copies this host's agent workspaces (`AGENTS.md`, `_my_agent_notes.md`, `setup.json`, `skills-lock.json`, avatar and workspace `scripts/`) into `hosts/<name>/agents/<slug>/` of the hosts repository clone, with a per-file manifest, secret guard, scoped commit and optional push. It reads profiles from the OpenBot store read-only and never touches `host.json` or `docker/`. A new `agents-sync` routine spec and `agents_gate.py` wake gate run it daily at 08:45 Europe/Istanbul only when the folder differs.
 
 ## [0.10.0] - 2026-12-16
 
