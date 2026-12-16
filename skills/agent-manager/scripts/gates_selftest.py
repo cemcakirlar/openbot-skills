@@ -115,6 +115,11 @@ def main():
     def expect(label, condition, detail=""):
         cases.append((label, condition, detail))
 
+    fresh_rules = (workspace_a / "AGENTS.md").read_text(encoding="utf-8")
+    expect("a fresh AGENTS.md names the one editable section and the read-only rest",
+           "Only the `# Role Specifics: A` section below belongs to you" in fresh_rules
+           and "Every other section of this file is read-only" in fresh_rules, fresh_rules)
+
     # Notes gate: a first pass wakes, an unchanged pass costs nothing.
     _, _, lines = run(notes_gate, [])
     expect("notes gate wakes once on a new fleet", awake(lines) and
