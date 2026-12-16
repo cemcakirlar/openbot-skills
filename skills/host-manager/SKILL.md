@@ -88,13 +88,13 @@ by `hm apply`; a split or broken boundary is `owner` lane. Format and fixes:
 
 ## Routines
 
-Definitions ship in `references/routines/` (`directives-sync`, `verify`, `dashboard-refresh`).
+Definitions ship in `references/routines/` (`directives-sync`, `dashboard-refresh`).
 `scripts/routine_spec.py` renders their tool arguments, writes a workspace check
 launcher, and checks a saved `list_routines` answer against the specs. The
-launchers run `scripts/directives_gate.py`, `scripts/verify_gate.py` and
-`scripts/dashboard_gate.py`; they print the `wakeAgent` decision so an unchanged
-host costs no model turn. Run `--plan`, `--gate <slug> <workspace>`,
-`--check-all <live.json>` or `--selftest`.
+launchers run `directives_gate.py` and `dashboard_gate.py`; `verify_gate.py` is
+the wake gate the agent's evening routine calls beside the mirror check. Every
+gate prints the `wakeAgent` decision so an unchanged host costs no model turn.
+Run `--plan`, `--gate <slug> <workspace>`, `--check-all <live.json>` or `--selftest`.
 
 ## What is declared
 
