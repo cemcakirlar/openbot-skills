@@ -67,7 +67,7 @@ def main(argv):
         last = entries[-1] if entries else None
         current = dashboard.result_fingerprint(last)
         dashboard.settings(cfg)
-        page, error = dashboard.find_page(dashboard.TITLES["page"])
+        page, error = dashboard.find_page(dashboard.TITLE)
     except (OSError, ValueError) as exc:
         if args.status:
             print(f"error: {exc}")

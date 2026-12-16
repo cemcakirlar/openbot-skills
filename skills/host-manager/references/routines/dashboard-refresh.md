@@ -12,8 +12,8 @@ pointer: |
   Read {{spec_path}} and follow it exactly: how to produce the page HTML,
   which page to write, and the quiet case.
 
-  Never touch the cards or call the page publish action. After updating the page,
-  call openbot.routine_no_update and send no message.
+  Never call the page publish action. After updating the page, call
+  openbot.routine_no_update and send no message.
 ---
 
 # Procedure: refresh the Host verify page
@@ -45,8 +45,7 @@ from another machine.
    - If it is absent, call `action: "write"` with `title: "Host verify · son
      koşu"`, `icon: "shield"` and the generated `html`.
 
-3. Do not touch the two cards (`Host verify · drift` and `Host verify · koşular`);
-   their script refresh runs without a model turn. Never call `publish`.
+3. Never call `publish`.
 
 4. On success call `openbot.routine_no_update` and send no message: the dashboard
    change is the result. If listing or writing fails, send one short Turkish

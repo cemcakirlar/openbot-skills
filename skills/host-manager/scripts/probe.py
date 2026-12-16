@@ -18,7 +18,7 @@ import report
 VERSION = re.compile(r"\d+(?:\.\d+)*")
 TIMEOUT = 10
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
-DASHBOARD = {"card": "openbot-dashboard-v1.json", "page": "openbot-dashboard-pages-v1.json"}
+DASHBOARD_PAGES = "openbot-dashboard-pages-v1.json"
 
 
 def _run_both(argv):
@@ -267,39 +267,37 @@ def openbot_dir():
 
 
 def dashboard(item):
-    """A card or a report page exists, read from OpenBot's own store.
+    """A report page exists, read from OpenBot's own store.
 
-    The title is matched exactly: a renamed card is drift, not a lucky hit.
+    The title is matched exactly: a renamed page is drift, not a lucky hit.
     """
-    kind = item.get("kind", "card")
-    store = openbot_dir() / DASHBOARD.get(kind, DASHBOARD["card"])
+    store = openbot_dir() / DASHBOARD_PAGES
     wanted = item.get("title", "")
     lane = item.get("lane", "owner")
     if not store.is_file():
         return report.line(
             item["id"], "unverified", f"no OpenBot dashboard store at {store}", lane,
-            "start OpenBot once, then add the card",
+            "start OpenBot once, then create the report page",
         )
     try:
         data = json.loads(store.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         return report.line(item["id"], "unverified", f"cannot read {store}: {exc}", lane)
-    rows = data.get("cards" if kind == "card" else "pages") or []
+    rows = data.get("pages") or []
     for row in rows:
         if str(row.get("title", "")) == wanted:
-            return report.line(item["id"], "ok", f"{kind} {str(row.get('id', ''))[:8]} present", lane)
+            return report.line(item["id"], "ok", f"page {str(row.get('id', ''))[:8]} present", lane)
     return report.line(
-        item["id"], "missing", f"no {kind} titled {wanted!r}", lane, item.get("fix", "")
+        item["id"], "missing", f"no page titled {wanted!r}", lane, item.get("fix", "")
     )
 
 
 def dashboard_content(item, data):
-    """The two cards follow the v1 template and the HTML page is current.
+    """The HTML report page follows the v2 template and is current.
 
-    Cards refresh on their own interval, so a card may still show the previous
-    record for up to everySeconds after a new verify run. The page has no
-    script refresh; its HTML carries the result fingerprint it was rendered
-    from, and this check compares that with the last verify record.
+    The page has no script refresh; its HTML carries the result fingerprint it
+    was rendered from, and this check compares that with the last verify
+    record. It only reads OpenBot's store and never rewrites the page.
     """
     import dashboard
     import journal
@@ -311,83 +309,35 @@ def dashboard_content(item, data):
     except ValueError as exc:
         return report.line(item["id"], "unverified", str(exc), lane, fix)
 
-    stores = {}
-    for kind in ("card", "page"):
-        store = openbot_dir() / DASHBOARD[kind]
-        if not store.is_file():
-            return report.line(
-                item["id"], "unverified", f"no OpenBot dashboard store at {store}", lane,
-                "start OpenBot once, then add the dashboard surfaces",
-            )
-        try:
-            stores[kind] = json.loads(store.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            return report.line(item["id"], "unverified",
-                               f"cannot read {store}: {exc}", lane)
+    store = openbot_dir() / DASHBOARD_PAGES
+    if not store.is_file():
+        return report.line(
+            item["id"], "unverified", f"no OpenBot dashboard store at {store}", lane,
+            "start OpenBot once, then create the report page",
+        )
+    try:
+        page_store = json.loads(store.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return report.line(item["id"], "unverified",
+                           f"cannot read {store}: {exc}", lane)
 
     entries = journal.read()
     last = entries[-1] if entries else None
-    cards = {
-        str(row.get("title", "")): row
-        for row in stores["card"].get("cards") or []
-        if isinstance(row, dict)
-    }
     pages = {
         str(row.get("title", "")): row
-        for row in stores["page"].get("pages") or []
+        for row in page_store.get("pages") or []
         if isinstance(row, dict)
     }
-    problems = []
-
-    def card_check(title, mode, builder):
-        row = cards.get(title)
-        if not row:
-            return [f"no card titled {title!r}"]
-        out = []
-        refresh = row.get("refresh") if isinstance(row.get("refresh"), dict) else {}
-        command = str(refresh.get("command") or "")
-        tokens = command.split()
-        if not tokens or tokens[-1] != mode or not any(
-                token.replace("\\", "/").endswith("dashboard.py") for token in tokens):
-            out.append(f"{title!r} refresh command does not run dashboard.py {mode}")
-        every = refresh.get("everySeconds")
-        valid_every = (isinstance(every, int) and not isinstance(every, bool)
-                       and 10 <= every <= 86400)
-        if not valid_every:
-            out.append(f"{title!r} refresh everySeconds is missing or out of range")
-        if refresh.get("failure"):
-            out.append(f"{title!r} refresh failed: {refresh['failure']}")
-        body = row.get("body") if isinstance(row.get("body"), dict) else {}
-        if body != builder(entries):
-            waiting = False
-            if last is not None and valid_every:
-                window = every + 60
-                if dashboard.age_seconds(last) <= window:
-                    for index in range(len(entries) - 2, -1, -1):
-                        if body == builder(entries[:index + 1]):
-                            waiting = True
-                            break
-            if not waiting:
-                out.append(f"{title!r} body does not match the v1 template generator")
-        return out
-
-    problems += card_check(dashboard.TITLES["drift"], "drift",
-                           lambda rows: dashboard.drift_body(rows, data))
-    problems += card_check(
-        dashboard.TITLES["runs"], "runs",
-        lambda rows: {"kind": "chart", "source": dashboard.runs_chart(rows, data)},
-    )
-
-    page = pages.get(dashboard.TITLES["page"])
+    page = pages.get(dashboard.TITLE)
     if not page:
-        problems.append(f"no page titled {dashboard.TITLES['page']!r}")
+        problems = [f"no page titled {dashboard.TITLE!r}"]
     else:
-        problems += dashboard.validate_page(str(page.get("html") or ""), last, data)
+        problems = dashboard.validate_page(str(page.get("html") or ""), last, data)
 
     if problems:
         return report.line(item["id"], "drift", "; ".join(problems), lane, fix)
     fingerprint = dashboard.result_fingerprint(last)
-    detail = (f"2 cards follow the v1 template; page result {fingerprint} is current")
+    detail = f"page result {fingerprint} is current"
     return report.line(item["id"], "ok", detail, lane)
 
 

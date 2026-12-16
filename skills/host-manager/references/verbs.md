@@ -63,19 +63,16 @@ Two declared checks deserve a word:
   `projection_agents`, `projection_threads` and `projection_thread_messages`
   exist. A missing store or table is `owner` lane drift; the path comes from
   `chat_db_path`, else `<OpenBot config folder>/openbot.db`.
-- **`dashboard.content`** checks the two cards and the report page against the
-  generator template in `references/dashboard.md`. It is separate from the
-  exact-title checks above: a card must have the right body and a refresh
-  command for `dashboard.py <mode>`, and the page must carry the v2 HTML layout
-  and the result fingerprint of the last verify record. A card may still show the
-  previous result while the newest record is younger than its refresh interval
-  plus one minute. The check only reads OpenBot's store; it never rewrites a
-  card or page.
+- **`dashboard.content`** checks the report page against the generator
+  template in `references/dashboard.md`. It is separate from the exact-title
+  page check above: the page must carry the v2 HTML layout and the result
+  fingerprint of the last verify record. Dashboard cards are not declared or
+  checked. The check only reads OpenBot's store; it never rewrites the page.
 
-The dashboard surfaces have their own generator:
+The report page has its own generator:
 
 ```bash
-python3 scripts/dashboard.py all      # title, drift, runs and page as JSON
+python3 scripts/dashboard.py all      # title, page and fingerprint as JSON
 python3 scripts/dashboard.py page     # HTML for dashboard_page write
 ```
 
@@ -85,9 +82,8 @@ while the page is current. The fingerprint covers the verdict, counts, versions,
 host, unexpected lines and each row's `id`, `status`, `lane` and `fix`; it
 ignores `recorded_at` and per-check `detail` text, so a repeated clean verify
 with a new message or record count leaves the page current. It stores the last
-checked fingerprint in `dashboard-gate.json` in the skill state folder. The routine procedure is
-`references/routines/dashboard-refresh.md`; cards refresh through OpenBot's
-`refresh` plan without a routine model turn.
+checked fingerprint in `dashboard-gate.json` in the skill state folder. The
+routine procedure is `references/routines/dashboard-refresh.md`.
 
 The host is not touched, not even a `.pyc`. The answer is appended to one
 history file, so the last run can be read later without probing again:

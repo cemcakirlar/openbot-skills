@@ -137,10 +137,10 @@ def check_state():
                 fail(f"{name}: lane {item.get('lane')!r} is not one of {sorted(LANES)}")
             if "from" in item and "paths" in group and item["from"] not in ("agents_root", "shared_root"):
                 fail(f"{name}: from {item['from']!r} is not a documented config key")
-            if group == "dashboard" and item.get("kind") not in ("card", "page", "content"):
-                fail(f"{name}: dashboard kind {item.get('kind')!r} is not card, page or content")
-            if group == "dashboard" and item.get("kind") in ("card", "page") and not item.get("title"):
-                fail(f"{name}: a dashboard check needs the exact card or page title")
+            if group == "dashboard" and item.get("kind") not in ("page", "content"):
+                fail(f"{name}: dashboard kind {item.get('kind')!r} is not page or content")
+            if group == "dashboard" and item.get("kind") == "page" and not item.get("title"):
+                fail(f"{name}: a dashboard check needs the exact page title")
             if group == "history" and not isinstance(item.get("max_age_hours"), (int, float)):
                 fail(f"{name}: max_age_hours must be a number")
             if group == "openbot" and item.get("kind") not in ("chat_store",):

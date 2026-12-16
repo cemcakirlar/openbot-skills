@@ -223,23 +223,24 @@ def main():
     expect("complete chat store is ok", line.status == "ok" and "1 messages" in line.detail,
            str(line))
 
-    # Dashboard template, generator, verify content check and refresh gate.
-    card_store = openbot_store / "openbot-dashboard-v1.json"
+    # Report page template, generator, verify content check and refresh gate.
     page_store = openbot_store / "openbot-dashboard-pages-v1.json"
     item = {"id": "dashboard.content", "kind": "content", "lane": "owner",
             "fix": "run the dashboard generator"}
+    page_item = {"id": "dashboard.page.last_run", "kind": "page",
+                 "title": "Host verify · son koşu", "lane": "owner", "fix": "write page"}
 
     empty = dashboard.render_all([], cfg)
-    expect("dashboard all names the exact declared titles",
-           empty["titles"] == dashboard.TITLES, str(empty.get("titles")))
+    expect("dashboard all names the exact report page title",
+           empty["title"] == dashboard.TITLE, str(empty.get("title")))
     expect("empty history page has an empty-result fingerprint",
            dashboard.marker_fingerprint(empty["page"])
            == dashboard.result_fingerprint(None), empty["page"][-80:])
 
     first_payload = {
         "status": "drift", "exit": 3,
-        "declared_version": 6, "accepted_version": 6,
-        "counts": {"ok": 16, "drift": 1, "unexpected": 0},
+        "declared_version": 7, "accepted_version": 7,
+        "counts": {"ok": 15, "drift": 1, "unexpected": 0},
         "declared": [
             {"id": "tool.python3", "status": "ok", "detail": "3.12.3",
              "lane": "owner", "fix": ""},
@@ -258,25 +259,13 @@ def main():
     journal.append(first_payload, host="test-host",
                    recorded_at="2026-12-14T19:08:35Z")
     entries = journal.read()
-    card = dashboard.drift_card(entries, cfg)
-    expect("drift card shows the last drift count",
-           card["number"] == "1", str(card))
-    expect("drift caption formats local time with the configured timezone",
-           "14 Ara 2026 22:08" in card["caption"]
-           and "(Europe/Istanbul)" in card["caption"]
-           and "16 temiz" in card["caption"], card["caption"])
-    utc_cfg = dict(cfg, dashboard_timezone="UTC")
-    utc_card = dashboard.drift_card(entries, utc_cfg)
-    expect("drift caption follows a configured timezone",
-           "14 Ara 2026 19:08" in utc_card["caption"]
-           and "(UTC)" in utc_card["caption"], utc_card["caption"])
-    runs = dashboard.runs_chart(entries, cfg)
-    expect("runs chart is a bar block of the last drift counts",
-           runs.splitlines()[:3] == ["type: bar",
-                                     "title: Host verify · son 12 koşu farkı",
-                                     "run,drift"]
-           and runs.splitlines()[-1] == "14.12 22:08:35,1", runs)
     page = dashboard.page_html(entries, cfg)
+    expect("page formats local time with the configured timezone",
+           "14 Ara 2026 22:08" in page and ">Europe/Istanbul</span>" in page, page[:400])
+    utc_cfg = dict(cfg, dashboard_timezone="UTC")
+    utc_page = dashboard.page_html(entries, utc_cfg)
+    expect("page follows a configured timezone",
+           "14 Ara 2026 19:08" in utc_page and ">UTC</span>" in utc_page, utc_page[:400])
     expect("page has summary, stats, drift table, clean summary and recent runs",
            'class="stat bad" data-stat="drift" data-value="1"' in page
            and "<code>dashboard.content</code>" in page
@@ -291,9 +280,10 @@ def main():
            and dashboard.marker_fingerprint(page)
            == dashboard.result_fingerprint(entries[-1]), page)
     combined = dashboard.render_all(entries, cfg)
-    expect("dashboard all matches the individual outputs",
-           combined["drift"] == card and combined["runs"] == runs
-           and combined["page"] == page, str(list(combined)))
+    expect("dashboard all carries the page and fingerprint",
+           combined["page"] == page
+           and combined["fingerprint"] == dashboard.result_fingerprint(entries[-1]),
+           str(list(combined)))
     expect("v2 HTML page validates cleanly",
            dashboard.validate_page(page, entries[-1], cfg) == [],
            str(dashboard.validate_page(page, entries[-1], cfg)))
@@ -307,61 +297,31 @@ def main():
            any("stale" in problem for problem in dashboard.validate_page(
                stale, entries[-1], cfg)))
 
-    def write_surfaces(card_entries, page_entries):
-        cards = []
-        for index, (mode, title, body) in enumerate((
-                ("drift", dashboard.TITLES["drift"],
-                 dashboard.drift_body(card_entries, cfg)),
-                ("runs", dashboard.TITLES["runs"],
-                 {"kind": "chart",
-                  "source": dashboard.runs_chart(card_entries, cfg)}))):
-            cards.append({
-                "id": f"c{index + 1}", "agentId": "agent-test",
-                "title": title, "body": body, "cols": 1, "rows": 2,
-                "request": "test",
-                "refresh": {
-                    "command": "python3 .agents/skills/host-manager/scripts/dashboard.py "
-                               + mode,
-                    "everySeconds": 600,
-                },
-                "updatedAt": "2026-12-14T19:09:00.000Z",
-            })
-        card_store.write_text(json.dumps({
-            "version": 2, "revision": 1, "cards": cards,
-        }), encoding="utf-8")
+    def write_page(page_entries):
         page_store.write_text(json.dumps({
             "version": 1, "revision": 1,
             "pages": [{
                 "id": "p1", "agentId": "agent-test",
-                "title": dashboard.TITLES["page"],
+                "title": dashboard.TITLE,
                 "html": dashboard.page_html(page_entries, cfg),
                 "updatedAt": "2026-12-14T19:09:00.000Z",
             }],
             "pendingDeletes": [],
         }), encoding="utf-8")
 
-    write_surfaces(entries, entries)
+    write_page(entries)
+    expect("verify does not need a dashboard card store",
+           not (openbot_store / "openbot-dashboard-v1.json").exists())
     line = probe.dashboard_content(item, cfg)
-    expect("verify marks templated cards and a current page ok",
+    expect("verify marks a templated current page ok",
            line.status == "ok"
-           and dashboard.result_fingerprint(entries[-1]) in line.detail, str(line))
+           and dashboard.result_fingerprint(entries[-1]) in line.detail
+           and "card" not in line.detail, str(line))
+    line = probe.dashboard(page_item)
+    expect("verify reports the report page present by exact title",
+           line.status == "ok" and "page p1 present" in line.detail, str(line))
 
-    original_cards = json.loads(card_store.read_text(encoding="utf-8"))
     original_pages = json.loads(page_store.read_text(encoding="utf-8"))
-    changed = json.loads(json.dumps(original_cards))
-    changed["cards"][0]["body"]["caption"] = "last run yesterday"
-    card_store.write_text(json.dumps(changed), encoding="utf-8")
-    line = probe.dashboard_content(item, cfg)
-    expect("card body outside the template is drift",
-           line.status == "drift" and "body does not match" in line.detail, str(line))
-    changed = json.loads(json.dumps(original_cards))
-    changed["cards"][0]["refresh"]["command"] = "python3 old_script.py"
-    card_store.write_text(json.dumps(changed), encoding="utf-8")
-    line = probe.dashboard_content(item, cfg)
-    expect("card refresh not pointing at the generator is drift",
-           line.status == "drift" and "refresh command" in line.detail, str(line))
-    card_store.write_text(json.dumps(original_cards), encoding="utf-8")
-
     changed = json.loads(json.dumps(original_pages))
     changed["pages"][0]["html"] = stale
     page_store.write_text(json.dumps(changed), encoding="utf-8")
@@ -380,6 +340,9 @@ def main():
     line = probe.dashboard_content(item, cfg)
     expect("renamed page is reported by the content check",
            line.status == "drift" and "no page titled" in line.detail, str(line))
+    line = probe.dashboard(page_item)
+    expect("renamed page is missing under its exact title",
+           line.status == "missing" and "no page titled" in line.detail, str(line))
     page_store.write_text(json.dumps(original_pages), encoding="utf-8")
 
     _, lines = run(dashboard_gate, ["--status"])
@@ -404,7 +367,7 @@ def main():
     second_payload = json.loads(json.dumps(first_payload))
     second_payload["status"] = "ok"
     second_payload["exit"] = 0
-    second_payload["counts"] = {"ok": 17, "drift": 0, "unexpected": 0}
+    second_payload["counts"] = {"ok": 16, "drift": 0, "unexpected": 0}
     second_payload["drift"] = []
     second_payload["declared"].append({
         "id": "dashboard.content", "status": "ok", "detail": "page current",
@@ -416,13 +379,13 @@ def main():
     _, lines = run(dashboard_gate, [])
     expect("dashboard gate wakes when a new verify result differs from the page",
            awake(lines) and "stale" in " ".join(lines), "\n".join(lines[-2:]))
-    write_surfaces(entries2, entries2)
+    write_page(entries2)
     _, lines = run(dashboard_gate, [])
     expect("dashboard gate sleeps after the page matches the new result",
            asleep(lines), "\n".join(lines[-2:]))
 
     fresh_payload = json.loads(json.dumps(second_payload))
-    fresh_payload["counts"] = {"ok": 17, "drift": 0, "unexpected": 0}
+    fresh_payload["counts"] = {"ok": 16, "drift": 0, "unexpected": 0}
     fresh_payload["exit"] = 0
     for row in fresh_payload["declared"]:
         if row["id"] == "openbot.chat_store":
@@ -447,30 +410,12 @@ def main():
            dashboard.result_fingerprint(fix_changed))
     journal.append(fresh_payload, host="test-host",
                    recorded_at=journal.now())
-    entries3 = journal.read()
     line = probe.dashboard_content(item, cfg)
     expect("page stays current across a repeated clean result with new detail text",
            line.status == "ok", str(line))
     _, lines = run(dashboard_gate, [])
     expect("dashboard gate sleeps when only volatile detail text changed",
            asleep(lines), "\n".join(lines[-2:]))
-    write_surfaces(entries3[:-1], entries3)
-    line = probe.dashboard_content(item, cfg)
-    expect("card still showing the previous result is tolerated inside its refresh window",
-           line.status == "ok", str(line))
-    old_payload = json.loads(json.dumps(fresh_payload))
-    old_payload["counts"] = {"ok": 16, "drift": 1, "unexpected": 0}
-    old_payload["drift"] = first_payload["drift"]
-    history_path = journal.path()
-    lines_on_disk = history_path.read_text(encoding="utf-8").splitlines()
-    lines_on_disk[-1] = json.dumps(journal.record(old_payload, host="test-host",
-                                                   recorded_at="2020-01-01T00:00:00Z"))
-    history_path.write_text("\n".join(lines_on_disk) + "\n", encoding="utf-8")
-    entries_old = journal.read()
-    write_surfaces(entries_old[:-1], entries_old)
-    line = probe.dashboard_content(item, cfg)
-    expect("card behind its refresh window is drift",
-           line.status == "drift" and "body does not match" in line.detail, str(line))
 
     # Docker template render and drift check on a throwaway hosts repository.
     hosts_repo = tmp / "hosts-repo"

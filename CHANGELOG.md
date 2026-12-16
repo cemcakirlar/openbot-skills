@@ -17,6 +17,20 @@ OpenBot's library and moves when that one skill is republished.
 
 Nothing yet.
 
+## [0.9.0] - 2026-12-16
+
+### Changed
+
+- `host-manager`: `hm verify` no longer declares or checks the two dashboard
+  cards (`Host verify · drift` and `Host verify · koşular`). The declared state
+  drops both card checks and keeps only the report page `Host verify · son koşu`
+  with its `dashboard.content` template and freshness check; the state version
+  moves to 7 so `hm apply` records the dropped requirements. `scripts/dashboard.py`
+  renders only the report page (`page` and `all` modes), and the page footer no
+  longer claims cards refresh on their own. Docs, routines and selftest follow
+  the page-only contract, and a host with no dashboard card store still verifies
+  clean.
+
 ## [0.8.0] - 2026-12-16
 
 ### Added

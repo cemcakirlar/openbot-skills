@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-"""Render the host verify dashboard surfaces from the verify history.
+"""Render the host verify report page from the verify history.
 
-One source, four outputs: the drift card (a number with a caption), the runs
-card (a chart of drift counts), the report page (self-contained light HTML), or
-all three in one JSON document. Nothing here calls a model and nothing writes
-to OpenBot's store.
+One source, one output: the report page (self-contained light HTML). Nothing
+here calls a model and nothing writes to OpenBot's store.
 
-    python3 scripts/dashboard.py drift    # openbot.dashboard refresh output
-    python3 scripts/dashboard.py runs     # openbot.dashboard refresh output
     python3 scripts/dashboard.py page     # HTML for dashboard_page write
-    python3 scripts/dashboard.py all      # title, drift, runs and page as JSON
+    python3 scripts/dashboard.py all      # title, page and fingerprint as JSON
 
 Exit codes: 0 rendered, 1 error or bad usage, 2 setup required (run
 scripts/setup.py).
@@ -32,20 +28,13 @@ import journal  # noqa: E402
 
 TEMPLATE_VERSION = "v2"
 MARKER = re.compile(r"<!-- host-manager-dashboard v2 result=([0-9a-f]{16}) -->")
-TITLES = {
-    "drift": "Host verify · drift",
-    "runs": "Host verify · koşular",
-    "page": "Host verify · son koşu",
-}
+TITLE = "Host verify · son koşu"
 DEFAULT_TIMEZONE = "Europe/Istanbul"
 DEFAULT_RUNS = 12
 MAX_RUNS = 60
 MONTHS = ("Oca", "Şub", "Mar", "Nis", "May", "Haz",
           "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara")
-DASHBOARD_FILES = {
-    "card": "openbot-dashboard-v1.json",
-    "page": "openbot-dashboard-pages-v1.json",
-}
+PAGE_STORE = "openbot-dashboard-pages-v1.json"
 
 
 def settings(cfg):
@@ -85,15 +74,6 @@ def stamp(entry, tz):
             f"{moment.hour:02d}:{moment.minute:02d}")
 
 
-def chart_stamp(entry, tz):
-    """A compact local label for the chart axis."""
-    moment = local_moment(entry, tz)
-    if moment is None:
-        return str(entry.get("recorded_at", ""))[:14]
-    return (f"{moment.day:02d}.{moment.month:02d} "
-            f"{moment.hour:02d}:{moment.minute:02d}:{moment.second:02d}")
-
-
 def counts(entry):
     raw = entry.get("counts") if isinstance(entry, dict) else {}
     raw = raw if isinstance(raw, dict) else {}
@@ -104,14 +84,6 @@ def counts(entry):
         except (TypeError, ValueError):
             out[key] = 0
     return out
-
-
-def age_seconds(entry):
-    try:
-        moment = parse_time(entry.get("recorded_at", ""))
-    except (AttributeError, ValueError):
-        return float("inf")
-    return max(0.0, (datetime.now(timezone.utc) - moment).total_seconds())
 
 
 FINGERPRINT_ROW_FIELDS = ("id", "status", "lane", "fix")
@@ -165,48 +137,6 @@ def marker_line(fingerprint):
 def marker_fingerprint(page):
     match = MARKER.search(str(page or ""))
     return match.group(1) if match else None
-
-
-def drift_card(entries, cfg):
-    """The stat card body input: latest drift count, caption and trend."""
-    name, tz, runs = settings(cfg)
-    if not entries:
-        return {"number": "0", "caption": "Henüz doğrulama kaydı yok"}
-    last = entries[-1]
-    count = counts(last)
-    caption = (f"Son doğrulama {stamp(last, tz)} ({name}) · "
-               f"{count['ok']} temiz · {count['unexpected']} beklenmeyen")
-    if len(caption) > 120:
-        caption = (f"Son doğrulama {stamp(last, tz)} · "
-                   f"{count['ok']} temiz · {count['unexpected']} beklenmeyen")
-    trend = [counts(entry)["drift"] for entry in entries[-runs:]]
-    return {"number": str(count["drift"]), "caption": caption, "trend": trend}
-
-
-def drift_body(entries, cfg):
-    """The stored OpenBot card body the drift refresh command produces."""
-    card = drift_card(entries, cfg)
-    body = {"kind": "stat", "value": card["number"], "caption": card["caption"]}
-    if "trend" in card:
-        body["trend"] = card["trend"]
-    return body
-
-
-def runs_chart(entries, cfg):
-    """Chart block lines for the last N runs: one drift count per run."""
-    _, tz, runs = settings(cfg)
-    lines = [
-        "type: bar",
-        f"title: Host verify · son {runs} koşu farkı",
-        "run,drift",
-    ]
-    window = entries[-runs:]
-    if not window:
-        lines.append("kayıt yok,0")
-    else:
-        for entry in window:
-            lines.append(f"{chart_stamp(entry, tz)},{counts(entry)['drift']}")
-    return "\n".join(lines)
 
 
 def stats_lines(entry):
@@ -318,7 +248,7 @@ def page_html(entries, cfg):
 
     drift = (last.get("drift") or []) if last else []
     if not drift:
-        drift_body = '<p class="clean-ok">Açık fark yok.</p>'
+        drift_block = '<p class="clean-ok">Açık fark yok.</p>'
     else:
         rows = []
         for row in drift:
@@ -333,7 +263,7 @@ def page_html(entries, cfg):
                 f'<td>{esc(fix) if fix else "<span class=\"empty\">yok</span>"}</td>'
                 "</tr>"
             )
-        drift_body = (
+        drift_block = (
             '<div class="tablewrap"><table class="drift">'
             '<colgroup><col style="width:30%"><col style="width:13%">'
             '<col style="width:15%"><col style="width:42%"></colgroup>'
@@ -341,7 +271,7 @@ def page_html(entries, cfg):
             "<th>Kapanış sahibi</th><th>Yapılacak</th></tr></thead>"
             f'<tbody>{"".join(rows)}</tbody></table></div>'
         )
-    parts.append(f'<div class="card"><h2>Açık fark</h2>{drift_body}</div>')
+    parts.append(f'<div class="card"><h2>Açık fark</h2>{drift_block}</div>')
 
     clean = (last.get("declared") or []) if last else []
     if clean:
@@ -387,8 +317,8 @@ def page_html(entries, cfg):
     )
     parts.append(
         '<footer class="foot">'
-        f'<span>Kaynak: <code>history.jsonl</code> ({len(entries)} kayıt). Kartlar kendi '
-        "kendine tazelenir; bu sayfa sonuç değiştiğinde yenilenir.</span>"
+        f'<span>Kaynak: <code>history.jsonl</code> ({len(entries)} kayıt). '
+        "Bu sayfa sonuç değiştiğinde yenilenir.</span>"
         "<span>Bu sayfa hm verify geçmişinden üretilen anlık bir görüntüdür; "
         "sonuç değişmediği sürece yeniden yazılmaz.</span>"
         "</footer>"
@@ -446,9 +376,7 @@ def validate_page(content, entry, cfg):
 
 def render_all(entries, cfg):
     return {
-        "titles": dict(TITLES),
-        "drift": drift_card(entries, cfg),
-        "runs": runs_chart(entries, cfg),
+        "title": TITLE,
         "page": page_html(entries, cfg),
         "fingerprint": result_fingerprint(entries[-1] if entries else None),
     }
@@ -461,21 +389,14 @@ def openbot_dir():
     return pathlib.Path("~/.config/OpenBot").expanduser()
 
 
-def read_store(kind):
-    path = openbot_dir() / DASHBOARD_FILES[kind]
+def find_page(title=TITLE):
+    path = openbot_dir() / PAGE_STORE
     if not path.is_file():
-        return None, f"no OpenBot dashboard {kind} store at {path}"
+        return None, f"no OpenBot dashboard page store at {path}"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         return None, f"cannot read {path}: {exc}"
-    return data, ""
-
-
-def find_page(title):
-    data, error = read_store("page")
-    if error:
-        return None, error
     for row in data.get("pages") or []:
         if isinstance(row, dict) and str(row.get("title", "")) == title:
             return row, ""
@@ -485,7 +406,7 @@ def find_page(title):
 def main(argv):
     parser = config.Parser(prog="dashboard.py")
     parser.add_argument("mode", nargs="?", default="all",
-                        choices=["drift", "runs", "page", "all"])
+                        choices=["page", "all"])
     args = parser.parse_args(argv)
 
     cfg = config.require()
@@ -493,11 +414,7 @@ def main(argv):
         return 2
     entries = journal.read()
     try:
-        if args.mode == "drift":
-            print(json.dumps(drift_card(entries, cfg), ensure_ascii=False))
-        elif args.mode == "runs":
-            print(runs_chart(entries, cfg))
-        elif args.mode == "page":
+        if args.mode == "page":
             print(page_html(entries, cfg))
         else:
             print(json.dumps(render_all(entries, cfg), ensure_ascii=False, indent=2))

@@ -99,11 +99,11 @@ host costs no model turn. Run `--plan`, `--gate <slug> <workspace>`,
 ## What is declared
 
 Tools, folders, free disk, counters, standing directives, local OpenBot chat
-store and its tables, dashboard surfaces, and verify freshness: all data in
-`state/declared.json`. Cards and report page are rendered from verify history by
+store and its tables, the report page, and verify freshness: all data in
+`state/declared.json`. The report page is rendered from verify history by
 `scripts/dashboard.py` with the template in `references/dashboard.md`; `verify`
-names a missing surface by exact title and reports template and page freshness
-as `dashboard.content`. A folder OpenBot creates under the agents root is
+names a missing page by exact title and reports its template and freshness as
+`dashboard.content`. Dashboard cards are not declared or checked. A folder OpenBot creates under the agents root is
 declared with its reason. `references/state.md` holds the layout standard: configured
 prefix (`agent-`), skills under `.agents/skills` and `.claude/skills`, and the OpenBot store.
 
