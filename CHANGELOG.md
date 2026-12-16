@@ -15,7 +15,9 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- `hindsight-memory`: a recall result is a hint, not evidence. The procedure now says to check the live file, repository or service before stating a version, count, path, config value or other live fact, and to correct a stale entry instead of repeating it.
 
 ## [0.9.1] - 2026-12-16
 
