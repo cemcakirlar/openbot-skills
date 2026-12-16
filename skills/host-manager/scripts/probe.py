@@ -294,11 +294,11 @@ def dashboard(item):
 
 
 def dashboard_content(item, data):
-    """The two cards follow the v1 template and the page is current.
+    """The two cards follow the v1 template and the HTML page is current.
 
     Cards refresh on their own interval, so a card may still show the previous
     record for up to everySeconds after a new verify run. The page has no
-    script refresh; its markdown carries the result fingerprint it was rendered
+    script refresh; its HTML carries the result fingerprint it was rendered
     from, and this check compares that with the last verify record.
     """
     import dashboard
@@ -382,7 +382,7 @@ def dashboard_content(item, data):
     if not page:
         problems.append(f"no page titled {dashboard.TITLES['page']!r}")
     else:
-        problems += dashboard.validate_page(str(page.get("markdown") or ""), last, data)
+        problems += dashboard.validate_page(str(page.get("html") or ""), last, data)
 
     if problems:
         return report.line(item["id"], "drift", "; ".join(problems), lane, fix)

@@ -9,7 +9,7 @@ schedule: {"kind": "daily", "time": "08:30"}
 pointer: |
   Dashboard page refresh, run from the host-manager skill.
 
-  Read {{spec_path}} and follow it exactly: how to produce the page markdown,
+  Read {{spec_path}} and follow it exactly: how to produce the page HTML,
   which page to write, and the quiet case.
 
   Never touch the cards or call the page publish action. After updating the page,
@@ -19,7 +19,7 @@ pointer: |
 # Procedure: refresh the Host verify page
 
 The gate runs before this turn and wakes you only when the stored page is stale
-or outside the v1 template, so the page needs one rewrite now.
+or outside the v2 HTML template, so the page needs one rewrite now.
 
 ## Where the values come from
 
@@ -35,15 +35,15 @@ from another machine.
    python3 scripts/dashboard.py page
    ```
 
-   Keep its stdout byte for byte as the page markdown. Do not edit the
-   markdown, the stats block or the trailing fingerprint marker.
+   Keep its stdout byte for byte as the page HTML. Do not edit the HTML, the
+   stats cards or the trailing fingerprint marker.
 
 2. Call `openbot.dashboard_page` with `action: "list"` and look for the page
    whose title is exactly `Host verify · son koşu`.
    - If it exists, call `action: "write"` with its `pageId` and the generated
-     `markdown` only. Leave title, icon, sources and routine linking unchanged.
+     `html` only. Leave title, icon, sources and routine linking unchanged.
    - If it is absent, call `action: "write"` with `title: "Host verify · son
-     koşu"`, `icon: "shield"` and the generated `markdown`.
+     koşu"`, `icon: "shield"` and the generated `html`.
 
 3. Do not touch the two cards (`Host verify · drift` and `Host verify · koşular`);
    their script refresh runs without a model turn. Never call `publish`.

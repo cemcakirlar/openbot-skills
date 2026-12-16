@@ -56,8 +56,8 @@ Ships with the skill, so every host reads the same standard.
   that no longer exists is drift, so a rename shows up instead of passing
   quietly. `content` is the separate `dashboard.content` line: both cards must
   match the generator template and carry a refresh command for `dashboard.py`,
-  and the report page must carry the current result fingerprint and v1 layout
-  described in `references/dashboard.md`. Cards may lag one refresh interval
+  and the report page must carry the current result fingerprint and v2 HTML
+  layout described in `references/dashboard.md`. Cards may lag one refresh interval
   behind the newest record; the page fingerprint ignores `recorded_at` and
   per-check `detail` text so a repeated clean verify does not stale it.
 - **`history`** names the last verify run and its `max_age_hours`. Set it a day

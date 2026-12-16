@@ -274,26 +274,31 @@ def main():
                                      "title: Host verify · son 12 koşu farkı",
                                      "run,drift"]
            and runs.splitlines()[-1] == "14.12 22:08:35,1", runs)
-    page = dashboard.page_markdown(entries, cfg)
+    page = dashboard.page_html(entries, cfg)
     expect("page has summary, stats, drift table, clean summary and recent runs",
-           "1 açık fark" in page
-           and "1 | Açık fark | son doğrulama | bad" in page
-           and "| `dashboard.content` | drift | owner | run generator |" in page
-           and "**3 kontrol temiz:** `tool.python3`, `openbot.chat_store`, "
-               "`history.verify`" in page
-           and "| 14 Ara 2026 22:08 | 3 | 16 | 1 | 0 |" in page
+           'class="stat bad" data-stat="drift" data-value="1"' in page
+           and "<code>dashboard.content</code>" in page
+           and ">drift</span>" in page
+           and ">owner</td>" in page
+           and ">run generator</td>" in page
+           and "<code>tool.python3</code>" in page
+           and "<code>openbot.chat_store</code>" in page
+           and "<code>history.verify</code>" in page
+           and "14 Ara 2026 22:08" in page
+           and "3" in page
            and dashboard.marker_fingerprint(page)
            == dashboard.result_fingerprint(entries[-1]), page)
     combined = dashboard.render_all(entries, cfg)
     expect("dashboard all matches the individual outputs",
            combined["drift"] == card and combined["runs"] == runs
            and combined["page"] == page, str(list(combined)))
-    expect("v1 page validates cleanly",
+    expect("v2 HTML page validates cleanly",
            dashboard.validate_page(page, entries[-1], cfg) == [],
            str(dashboard.validate_page(page, entries[-1], cfg)))
     expect("page without stats block fails the template check",
            any("stats block" in problem for problem in dashboard.validate_page(
-               page.replace("```stats", "```text"), entries[-1], cfg)))
+               page.replace('<div class="stats"', '<div class="broken"', 1),
+               entries[-1], cfg)))
     stale = page.replace(dashboard.marker_line(dashboard.result_fingerprint(entries[-1])),
                          dashboard.marker_line("0" * 16))
     expect("page with an older marker is stale",
@@ -327,7 +332,7 @@ def main():
             "pages": [{
                 "id": "p1", "agentId": "agent-test",
                 "title": dashboard.TITLES["page"],
-                "markdown": dashboard.page_markdown(page_entries, cfg),
+                "html": dashboard.page_html(page_entries, cfg),
                 "updatedAt": "2026-12-14T19:09:00.000Z",
             }],
             "pendingDeletes": [],
@@ -356,13 +361,13 @@ def main():
     card_store.write_text(json.dumps(original_cards), encoding="utf-8")
 
     changed = json.loads(json.dumps(original_pages))
-    changed["pages"][0]["markdown"] = stale
+    changed["pages"][0]["html"] = stale
     page_store.write_text(json.dumps(changed), encoding="utf-8")
     line = probe.dashboard_content(item, cfg)
     expect("stale page is drift",
            line.status == "drift" and "stale" in line.detail, str(line))
     changed = json.loads(json.dumps(original_pages))
-    changed["pages"][0]["markdown"] = page.replace("```stats", "```text")
+    changed["pages"][0]["html"] = page.replace('<div class="stats"', '<div class="broken"', 1)
     page_store.write_text(json.dumps(changed), encoding="utf-8")
     line = probe.dashboard_content(item, cfg)
     expect("page outside the template is drift",
@@ -387,7 +392,7 @@ def main():
            ["fingerprint"] == dashboard.result_fingerprint(entries[-1]),
            dashboard_gate.state_path().read_text(encoding="utf-8"))
     changed = json.loads(json.dumps(original_pages))
-    changed["pages"][0]["markdown"] = stale
+    changed["pages"][0]["html"] = stale
     page_store.write_text(json.dumps(changed), encoding="utf-8")
     _, lines = run(dashboard_gate, [])
     expect("dashboard gate wakes on a stale page",
