@@ -17,6 +17,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `long-job-runner`: owns waiting and progress for any job that can outlive a turn. `scripts/job.py start` detaches the command, returns a job id, log path and starting step count; the command marks milestones with `STEP k/n` lines and the runner tracks them in `state/jobs/<id>/`. `watch` prints `step k/n, log at <path>` and emits a heartbeat line when silence passes the configured threshold, `wait` stays silent on success and returns the job's exit code, and `status` reads the saved progress and log path back. Setup writes `heartbeat_seconds` (default 60) to the shared config tree and `selftest.py` proves a real detached run, heartbeats, log and exit code.
 - `dokploy-panel-access`: an access-only Dokploy skill. `scripts/setup.py` saves the panel address in the shared config tree, `scripts/panel.py` calls panel endpoints (`get` with repeatable `--param`, `post` with `--json`, `--json-file` or stdin) through the thin `scripts/dokploy_api.py` client, and the `DOKPLOY_API_KEY` stays in the OpenBot vault or environment. Missing config or key exits 2, HTTP or network errors exit 1, and create, update, deploy or delete calls need the owner's explicit request.
 
 ### Changed
