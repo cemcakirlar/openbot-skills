@@ -42,11 +42,11 @@ The script probes the machine before it asks anything:
 - Zero or several agents-root candidates print an `ASK:` line. Put that one
   question to the owner, then rerun with `--agents-root <path>`. Never invent a
   path.
-- Config lives in `<Shared>/openbot-config/config/agent-manager.json`, outside
+- Config lives in `<Shared>/openbot-config/skills/agent-manager/config.json`, outside
   the skill folder, so a new revision never erases it and deleting the
-  `openbot-config` root leaves no skill trace behind. State goes to
-  `state/agent-manager/` and scratch work to `temp/agent-manager/` under the
-  same root. The root resolves from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
+  `openbot-config` root leaves no skill trace behind. State, scratch work and
+  the ownership manifest sit beside it in that skill folder (`state/`, `temp/`,
+  `manifest.json`). The root resolves from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
   `OPENBOT_HOME`, walking up to an OpenBot root with `Agents` and `Shared`, then
   `~/OpenBot/Shared/openbot-config` when it exists. An ambiguous or missing root
   prints `ASK:` and waits for `--shared-root <Shared path>`. Tests and

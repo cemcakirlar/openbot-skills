@@ -60,6 +60,8 @@ LEGACY_PATHS = [
                 r"\$XDG_STATE_HOME|\$TMPDIR|\bXDG_CONFIG_HOME\b|\bXDG_STATE_HOME\b|"
                 r"\bAPPDATA\b|\bLOCALAPPDATA\b"),
      "user-folder env var outside the shared config contract"),
+    (re.compile(r"openbot-config[/\\](?:config[/\\]|state[/\\]|temp[/\\]|directives\.md)"),
+     "retired flat openbot-config layout; use openbot-config/skills/<slug>/ or host/"),
 ]
 TEMP_CALLS = re.compile(
     r"\btempfile\b|\bmkdtemp\b|\bTemporaryDirectory\b|\bgettempdir\b|"
@@ -280,11 +282,13 @@ def check_config_location(report, skill):
     if missing:
         report.fail(skill.name, "scripts/config.py must resolve the shared config root "
                                 "via " + ", ".join(missing))
-    folders = [name for name in ('"config"', '"state"', '"temp"')
+    folders = [name for name in ('"skills"', '"host"', '"config.json"',
+                                 '"state"', '"temp"', '"manifest.json"')
                if name not in text]
     if folders:
-        report.fail(skill.name, "scripts/config.py must keep config, state and temp under "
-                                "the shared root (" + ", ".join(folders) + " missing)")
+        report.fail(skill.name, "scripts/config.py must keep config, state, temp and "
+                                "manifest in skills/<slug>/ or host/ ("
+                                + ", ".join(folders) + " missing)")
     if f'SLUG = "{skill.name}"' not in text:
         report.fail(skill.name, "scripts/config.py must set "
                                 f'SLUG = "{skill.name}"')
@@ -298,8 +302,8 @@ def check_temp_usage(report, skill):
             match = TEMP_CALLS.search(line)
             if match:
                 report.fail(skill.name, f"scripts/{path.name}:{lineno}: '{match.group(0)}' "
-                                        "- use the skill's temp_root() under the shared "
-                                        "openbot-config/temp folder")
+                                        "- use the skill's temp_root() under "
+                                        "openbot-config/skills/<slug>/temp")
                 break
 
 
@@ -329,6 +333,9 @@ def check_setup_contract(report, skill):
     if "ASK:" not in joined:
         report.fail(name, "no 'ASK:' line: a value that cannot be probed is guessed "
                           "or crashes instead of being asked")
+    if "manifest.json" not in joined or "routine_patterns" not in joined:
+        report.fail(name, "scripts never write manifest.json with routine_patterns, "
+                          "so uninstall cannot know what setup owns")
     setup_text = setup.read_text(encoding="utf-8", errors="replace")
     if "--shared-root" not in setup_text:
         report.fail(name, "setup.py never accepts --shared-root, so an ambiguous or "
@@ -358,15 +365,15 @@ def gate_temp_base():
     """
     env = os.environ.get("OPENBOT_SKILLS_HOME")
     if env:
-        return pathlib.Path(env).expanduser() / "temp" / "doctor"
+        return pathlib.Path(env).expanduser() / "host" / "temp" / "doctor"
     shared = os.environ.get("OPENBOT_SHARED_DIR")
     if shared:
-        return pathlib.Path(shared).expanduser() / "openbot-config" / "temp" / "doctor"
+        return pathlib.Path(shared).expanduser() / "openbot-config" / "host" / "temp" / "doctor"
     for start in (pathlib.Path.cwd(), ROOT):
         current = start.resolve()
         for folder in (current, *current.parents):
             if (folder / "Agents").is_dir() and (folder / "Shared").is_dir():
-                return folder / "Shared" / "openbot-config" / "temp" / "doctor"
+                return folder / "Shared" / "openbot-config" / "host" / "temp" / "doctor"
     return ROOT / ".doctor-tmp"
 
 
@@ -414,9 +421,32 @@ def check_setup_side_effects(report, skill):
             rel = path.relative_to(run_root)
             if rel.parts[0] != "openbot-config":
                 stray.append(str(rel))
+            elif rel.parts[1:2] == ("skills",):
+                if len(rel.parts) < 3 or rel.parts[2] != name:
+                    stray.append(str(rel))
+            elif rel.parts[1:2] != ("host",):
+                stray.append(str(rel))
         if stray:
-            report.fail(name, "setup.py wrote outside the shared config root: "
-                              + ", ".join(stray[:3]))
+            report.fail(name, "setup.py wrote outside openbot-config/skills/<slug>/ "
+                              "and openbot-config/host/: " + ", ".join(stray[:3]))
+        manifest = shared_config / "skills" / name / "manifest.json"
+        skill_dir = shared_config / "skills" / name
+        if skill_dir.is_dir() and not manifest.is_file():
+            report.fail(name, "setup.py wrote skill data without manifest.json")
+        elif manifest.is_file():
+            try:
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+            except ValueError as exc:
+                report.fail(name, f"manifest.json is not valid JSON: {exc}")
+            else:
+                if data.get("schema_version") != 1 or data.get("slug") != name:
+                    report.fail(name, "manifest.json must carry schema_version 1 and this slug")
+                owned = data.get("owned")
+                if not isinstance(owned, list) or "config.json" not in owned:
+                    report.fail(name, "manifest.json owned list must include config.json")
+                for rel in owned if isinstance(owned, list) else []:
+                    if str(rel).startswith("/") or ".." in pathlib.PurePosixPath(str(rel)).parts:
+                        report.fail(name, f"manifest.json owned path escapes the skill folder: {rel}")
     finally:
         shutil.rmtree(run_root, ignore_errors=True)
         if base.name == ".doctor-tmp" and base.is_dir() and not any(base.iterdir()):

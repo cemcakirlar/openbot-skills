@@ -20,6 +20,7 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | [product-brief](skills/product-brief/SKILL.md) | Shapes a fuzzy request into a one-page brief with a goal, scope, done checks and pieces | none |
 | [publish-identity-gate](skills/publish-identity-gate/SKILL.md) | Proves what a project is before it gets a label, a category or a card | none |
 | [skill-deprecation-handoff](skills/skill-deprecation-handoff/SKILL.md) | Retires a replaced skill with a marker, a removal trigger and repointed references | none |
+| [uninstall-managed-skill](skills/uninstall-managed-skill/SKILL.md) | Reads the per-skill ownership manifests under `openbot-config/skills/`, lists registered, orphaned and unregistered skill data, and removes one managed skill's folder with a dry run first and `--yes` to delete | none |
 
 ## Install
 
@@ -52,8 +53,10 @@ everywhere:
 5. A value is never guessed. If setup cannot find it, the skill stops and says so.
 
 Config, state and scratch work live under one shared tree for every skill:
-`<Shared>/openbot-config/`, with `config/<slug>.json`, `state/<slug>/` and
-`temp/<slug>/`. The root resolves in this order:
+`<Shared>/openbot-config/`, in the skill's own folder `skills/<slug>/`, with
+`config.json`, `state/`, `temp/` and `manifest.json` beside it. Host-wide files
+shared by every skill live under `host/` (for example `host/directives.md`) and
+are never owned by one skill. The root resolves in this order:
 
 1. `OPENBOT_SKILLS_HOME`, naming the `openbot-config` root directly.
 2. `OPENBOT_SHARED_DIR`, naming the host's `Shared` folder.
@@ -68,9 +71,19 @@ config file path and `OPENBOT_SKILLS_STATE` overrides the state folder for tests
 and maintenance. There is no fallback to old per-user config or state folders:
 when `<Shared>/openbot-config/` is deleted, every config, state, cache and
 scratch file the skills own is gone, and the next run starts from setup again.
-Skill scratch work goes under `<Shared>/openbot-config/temp/<slug>/<run>/` and is
-removed in a `finally` step; scripts never use the operating system temp folder
-or a user-profile temp folder.
+Skill scratch work goes under `<Shared>/openbot-config/skills/<slug>/temp/<run>/`
+and is removed in a `finally` step; scripts never use the operating system temp
+folder or a user-profile temp folder. Host-wide scratch work goes under
+`host/temp/<name>/`, for example `host/temp/doctor/` for the repository gate.
+
+`manifest.json` in each skill folder is the ownership record setup writes:
+`schema_version`, `slug`, `registered_at`, `owned` (paths inside that skill
+folder), `shared_refs` (host files the skill reads but never deletes) and
+`routine_patterns`. `uninstall-managed-skill list` compares `skills/*/` with the
+installed agents and reports registered, orphaned and unregistered folders;
+`uninstall <slug>` is a dry run and `--yes` removes `skills/<slug>/` as a whole.
+`host/` and OpenBot's own routine store are never touched by the script: it
+reports routine candidates for the agent to remove through OpenBot.
 
 Scripts share one exit-code convention: `0` success; `1` general error or bad
 usage; `2` setup required (missing or incomplete config, missing vault

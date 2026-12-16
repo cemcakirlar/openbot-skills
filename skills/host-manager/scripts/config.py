@@ -1,10 +1,14 @@
 """This skill's own config, one file per host.
 
-It lives outside the skill folder, inside the shared OpenBot config tree:
+It lives outside the skill folder, in this skill's own folder inside the shared
+OpenBot config tree:
 
-    <Shared>/openbot-config/config/host-manager.json
+    <Shared>/openbot-config/skills/host-manager/config.json
 
-The root resolves from OPENBOT_SKILLS_HOME, OPENBOT_SHARED_DIR, OPENBOT_HOME,
+State lives in `state/` and scratch work in `temp/` beside it; `manifest.json`
+there lists what setup owns. Host-wide files stay under
+`<Shared>/openbot-config/host/` and are never owned by one skill. The root
+resolves from OPENBOT_SKILLS_HOME, OPENBOT_SHARED_DIR, OPENBOT_HOME,
 walking up from the working directory and the running script for an OpenBot root
 with Agents and Shared, then ~/OpenBot/Shared/openbot-config when it exists.
 OPENBOT_SKILLS_CONFIG overrides the config file path explicit for tests and
@@ -17,7 +21,7 @@ version it has accepted. Facts about the machine are probed, never stored here.
 
 A few host files sit beside it as config keys: `directives_path` (the owner's
 standing directives, carried into every workspace; empty means
-<root>/directives.md), `chat_db_path` (the OpenBot chat store, empty means the
+host/directives.md), `chat_db_path` (the OpenBot chat store, empty means the
 store inside the OpenBot config folder), `header_note` and `role_heading` (how a
 workspace `AGENTS.md` is framed) and `agent_prefix` (which folders under the
 agents root are agent workspaces).
@@ -156,26 +160,58 @@ def config_home():
     )
 
 
+def skill_root():
+    """This skill's own folder under the shared openbot-config root."""
+    return config_home() / "skills" / SLUG
+
+
+def host_dir():
+    """Host-wide data shared by every skill; never owned by one skill."""
+    return config_home() / "host"
+
+
 def config_path():
     override = os.environ.get("OPENBOT_SKILLS_CONFIG")
     if override:
         return pathlib.Path(override).expanduser()
-    return config_home() / "config" / f"{SLUG}.json"
+    return skill_root() / "config.json"
 
 
 def state_dir():
     override = os.environ.get("OPENBOT_SKILLS_STATE")
     if override:
         return pathlib.Path(override).expanduser()
-    return config_home() / "state" / SLUG
+    return skill_root() / "state"
 
 
 def temp_root():
-    return config_home() / "temp" / SLUG
+    return skill_root() / "temp"
+
+
+def manifest_path():
+    return skill_root() / "manifest.json"
+
+
+def write_manifest(shared_refs=()):
+    """Record what setup owns so uninstall needs no guessing."""
+    from datetime import datetime, timezone
+    root = skill_root()
+    root.mkdir(parents=True, exist_ok=True)
+    data = {
+        "schema_version": 1,
+        "slug": SLUG,
+        "registered_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "owned": ["config.json", "state", "temp"],
+        "shared_refs": list(shared_refs),
+        "routine_patterns": [SLUG],
+    }
+    path = manifest_path()
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def default_directives_path():
-    return str(config_home() / "directives.md")
+    return str(host_dir() / "directives.md")
 
 
 def load():

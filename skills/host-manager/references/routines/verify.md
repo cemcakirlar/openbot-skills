@@ -29,7 +29,7 @@ so something on this machine no longer matches the declared host state.
 
 `{{skill_dir}}` is the folder this file came from; `{{agents_root}}` is the
 agents folder from this host's config (`paths.agents_root` in
-`<Shared>/openbot-config/config/host-manager.json`; the shared root resolves via
+`<Shared>/openbot-config/skills/host-manager/config.json`; the shared root resolves via
 `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, or
 `~/OpenBot/Shared/openbot-config`, and `OPENBOT_SKILLS_CONFIG` overrides the file
 path). Never reuse a path from another machine.

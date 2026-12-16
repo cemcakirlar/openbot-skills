@@ -4,12 +4,19 @@
 expect  v  python3 <skill-dir>/scripts/ela_comfy.py setup --check
 expect  v  cd skills/<slug> && python3 scripts/setup.py
 expect  v  ~/OpenBot/Agents
-expect  v  ~/OpenBot/Shared/openbot-config/config/agent-manager.json
-expect  v  <Shared>/openbot-config/state/host-manager/history.jsonl
-expect  v  $OPENBOT_SKILLS_HOME/config/<slug>.json
-expect  v  $OPENBOT_SHARED_DIR/openbot-config/temp/<slug>/<run>/
-expect  v  <Shared>/openbot-config/temp/cloudflare-worker-site-releases/<run>/
-expect  v  $OPENBOT_HOME/Shared/openbot-config/directives.md
+expect  v  ~/OpenBot/Shared/openbot-config/skills/agent-manager/config.json
+expect  v  <Shared>/openbot-config/skills/host-manager/state/history.jsonl
+expect  v  <Shared>/openbot-config/skills/host-manager/manifest.json
+expect  v  $OPENBOT_SKILLS_HOME/skills/<slug>/config.json
+expect  v  $OPENBOT_SHARED_DIR/openbot-config/skills/<slug>/temp/<run>/
+expect  v  <Shared>/openbot-config/skills/cloudflare-worker-site-releases/temp/<run>/
+expect  v  <Shared>/openbot-config/host/directives.md
+expect  v  <Shared>/openbot-config/host/temp/doctor/
+expect  v  $OPENBOT_HOME/Shared/openbot-config/host/directives.md
+expect  x  ~/OpenBot/Shared/openbot-config/config/agent-manager.json  slug legacy  why retired flat config path
+expect  x  <Shared>/openbot-config/state/host-manager/history.jsonl  slug legacy  why retired flat state path
+expect  x  $OPENBOT_SHARED_DIR/openbot-config/temp/<slug>/<run>/  slug legacy  why retired flat temp path
+expect  x  ~/OpenBot/Shared/openbot-config/directives.md  slug legacy  why directives now live under host/
 expect  v  $OPENBOT_AGENTS_ROOT/Agents/<agent>
 expect  x  ~/.config/openbot-skills/agent-designer.json  slug legacy  why old per-user config root is no longer accepted
 expect  x  .config/openbot-skills/<slug>.json  slug legacy  why old per-user config root without a home prefix

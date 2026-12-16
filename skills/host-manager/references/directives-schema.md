@@ -1,7 +1,7 @@
 # Directives schema
 
 A file format, not a fixed rulebook. The installing agent and the host owner
-write the active file at `directives_path` (`<Shared>/openbot-config/directives.md`
+write the active file at `directives_path` (`<Shared>/openbot-config/host/directives.md`
 by default, or empty in the config to use that default). This page defines what
 a complete block looks like. The repository also ships optional sample rulebooks
 under `samples/directives/`; when the file is missing, `scripts/setup.py` prints

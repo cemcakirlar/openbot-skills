@@ -24,7 +24,7 @@ Read that file and follow it exactly.
 ## Where the values come from
 
 `{{skill_dir}}` and `{{chat_db_path}}` are placeholders, not paths. Read them
-from this host's skill config, `<Shared>/openbot-config/config/agent-manager.json`
+from this host's skill config, `<Shared>/openbot-config/skills/agent-manager/config.json`
 (the shared root resolves via `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
 `OPENBOT_HOME`, or `~/OpenBot/Shared/openbot-config`; `OPENBOT_SKILLS_CONFIG`
 overrides the file path); `{{skill_dir}}` is the folder this file came from.

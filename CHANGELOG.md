@@ -17,6 +17,9 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Added
 
+- `uninstall-managed-skill`: lists the per-skill data folders under `openbot-config/skills/`, compares them with the skills installed in the agents folders, labels them `registered`, `orphan`, `unregistered` or `invalid-manifest`, inspects one folder, and removes one managed skill folder with `--yes` after a dry run. It never touches `host/` or OpenBot's routine store, and reports routine candidates for the agent to remove through OpenBot.
+- `docs/openbot-config.md`: the shared config layout, manifest schema, root resolver rules, and uninstall workflow in one place.
+
 - `comfyui-server-access`: raw HTTP and WebSocket access to any ComfyUI server with no opinion about workflow content. It probes a local server at setup, stores named targets in the shared config tree, sends an API-format graph verbatim, waits through `/ws` with `/history` fallback, lists or downloads outputs, uploads media, inspects the queue, lists models, embeddings and node schemas, and offers a raw `request` escape hatch. Authentication headers are read from named environment variables at call time, never stored in config.
 - `hindsight-memory`: a plain, optional skill for agents assigned a Hindsight bank. It reads the bank id from the agent's `AGENTS.md`, recalls durable context before work, retains lasting decisions, facts and lessons with `sync_retain` or `retain`, and corrects stale entries by `memory_id`; it also sets the boundary against OpenBot's own saved memories and forbids secrets, bank creation and cross-bank access. No setup step and no config: a host or agent that is not assigned a bank simply does not install it.
 - `hindsight-setup`: an operator runbook for onboarding one OpenBot host and named agents to Hindsight. It covers the server baseline and durable storage, Docker network reachability for same-machine or remote hosts, the host-level MCP registration, per-agent bank creation, installing `hindsight-memory` on selected agents only, the `AGENTS.md` bank line, verification including a live retain and recall round trip, and unenroll or rollback steps. `references/host-checklist.md` is the fill-in evidence sheet.
@@ -36,6 +39,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Changed
 
+- **Breaking layout for setup skills:** every setup skill now keeps all its host data in its own folder `<Shared>/openbot-config/skills/<slug>/` (`config.json`, `state/`, `temp/`, and `manifest.json` written by setup). Host-wide files such as `directives.md` live under `<Shared>/openbot-config/host/`, and `host/temp/doctor/` holds the repository gate's scratch work. The retired flat paths `config/<slug>.json`, `state/<slug>/`, `temp/<slug>/` and root `directives.md` have no fallback. Updated skills: `agent-manager`, `comfyui-server-access`, `dokploy-resource-setup`, `host-manager`, `openbot-host-on-dokploy`. `scripts/doctor.py`, `scripts/new_skill.py`, the setup contract in `AGENTS.md`, and `tests/paths.fixtures` enforce and document the new layout.
 - `hindsight-memory` now names the boundary in its failure path: an agent with no Hindsight tools or no bank in `AGENTS.md` is not enrolled, reports the gap, points the operator to `hindsight-setup`, and never registers MCP, creates a bank or installs the skill itself.
 - `host-manager` now treats an `owner` lane as "not closed by `hm apply`", not
   as "leave it for the owner": the agent tries non-privileged fixes first

@@ -28,7 +28,7 @@ Read-only: edit no file anywhere.
 
 `{{agents_root}}`, `{{directives_path}}` and `{{skill_dir}}` are placeholders, not
 paths. Read them from this host's skill config,
-`<Shared>/openbot-config/config/agent-manager.json` (the shared root resolves
+`<Shared>/openbot-config/skills/agent-manager/config.json` (the shared root resolves
 via `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, or
 `~/OpenBot/Shared/openbot-config`; `OPENBOT_SKILLS_CONFIG` overrides the file
 path): `agents_root` and `directives_path` are the two keys a run reads

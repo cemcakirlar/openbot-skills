@@ -20,7 +20,7 @@ Run setup once on a machine before the first host. The config lives outside the
 skill folder in the shared OpenBot config tree, so installing a new revision
 never erases it and deleting that tree leaves no skill trace behind:
 
-- `<Shared>/openbot-config/config/openbot-host-on-dokploy.json`
+- `<Shared>/openbot-config/skills/openbot-host-on-dokploy/config.json`
 - the root resolves from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
   `OPENBOT_HOME`, walking up to an OpenBot root with `Agents` and `Shared`, then
   `~/OpenBot/Shared/openbot-config` when it exists

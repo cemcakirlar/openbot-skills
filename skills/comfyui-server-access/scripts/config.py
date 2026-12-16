@@ -1,13 +1,16 @@
 """Per-host configuration for this skill.
 
-The config file lives outside the skill folder, inside the shared OpenBot config
-tree:
+The config file lives outside the skill folder, in this skill's own folder in
+the shared OpenBot config tree:
 
-    <Shared>/openbot-config/config/comfyui-server-access.json
+    <Shared>/openbot-config/skills/comfyui-server-access/config.json
 
-The root resolves from OPENBOT_SKILLS_HOME, OPENBOT_SHARED_DIR, OPENBOT_HOME,
-walking up from the working directory and the running script for an OpenBot root
-with Agents and Shared, then ~/OpenBot/Shared/openbot-config when it exists.
+State and scratch work sit beside it in that same skill folder, and the
+manifest that lists what setup owns is `manifest.json` there. Host-wide files
+stay under `<Shared>/openbot-config/host/`. The root resolves from
+OPENBOT_SKILLS_HOME, OPENBOT_SHARED_DIR, OPENBOT_HOME, walking up from the
+working directory and the running script for an OpenBot root with Agents and
+Shared, then ~/OpenBot/Shared/openbot-config when it exists.
 OPENBOT_SKILLS_CONFIG overrides the config file path and OPENBOT_SKILLS_STATE
 overrides the state folder for tests and maintenance.
 
@@ -95,22 +98,54 @@ def config_home():
     )
 
 
+def skill_root():
+    """This skill's own folder under the shared openbot-config root."""
+    return config_home() / "skills" / SLUG
+
+
+def host_dir():
+    """Host-wide data shared by every skill; never owned by one skill."""
+    return config_home() / "host"
+
+
 def config_path():
     override = os.environ.get("OPENBOT_SKILLS_CONFIG")
     if override:
         return pathlib.Path(override).expanduser()
-    return config_home() / "config" / f"{SLUG}.json"
+    return skill_root() / "config.json"
 
 
 def state_dir():
     override = os.environ.get("OPENBOT_SKILLS_STATE")
     if override:
         return pathlib.Path(override).expanduser()
-    return config_home() / "state" / SLUG
+    return skill_root() / "state"
 
 
 def temp_root():
-    return config_home() / "temp" / SLUG
+    return skill_root() / "temp"
+
+
+def manifest_path():
+    return skill_root() / "manifest.json"
+
+
+def write_manifest(shared_refs=()):
+    """Record what setup owns so uninstall needs no guessing."""
+    from datetime import datetime, timezone
+    root = skill_root()
+    root.mkdir(parents=True, exist_ok=True)
+    data = {
+        "schema_version": 1,
+        "slug": SLUG,
+        "registered_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "owned": ["config.json", "state", "temp"],
+        "shared_refs": list(shared_refs),
+        "routine_patterns": [SLUG],
+    }
+    path = manifest_path()
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def normalise_url(value):

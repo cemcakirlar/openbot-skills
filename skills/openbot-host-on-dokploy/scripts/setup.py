@@ -8,9 +8,11 @@ the GitHub template repository. Environment, provider, service name, branch,
 compose path and the container work folder have working defaults and optional
 flags. The panel API key is never stored here.
 
-The config is written outside the skill folder, inside the shared OpenBot config
-tree at <Shared>/openbot-config/config/openbot-host-on-dokploy.json, so an update
-never erases it and removing that root leaves no skill trace behind:
+The config is written outside the skill folder, inside this skill's own folder
+in the shared OpenBot config tree at
+<Shared>/openbot-config/skills/openbot-host-on-dokploy/config.json, with the
+ownership manifest beside it, so an update never erases it and removing that
+root leaves no skill trace behind:
 
     python3 scripts/setup.py
     python3 scripts/setup.py --shared-root PATH
@@ -143,6 +145,7 @@ def main(argv):
     values["container_work_dir"] = work_dir.rstrip("/") or "/"
 
     written = config.save(values)
+    config.write_manifest()
     emit(args, {"status": "written", "config": str(written), "values": values},
          f"written: {written}\n"
          f"panel {values['panel_url']}, project {values['project']}, "

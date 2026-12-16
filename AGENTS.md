@@ -24,8 +24,8 @@ This repository is public and host-agnostic. Before a skill is committed:
   starts with `~`, or reaches the machine through an environment variable or a
   key declared in `config.example.json`. Anything else fails, and `/tmp` or a
   per-user config/state/temp folder fails too: scratch work goes under the
-  shared `openbot-config/temp/<slug>/` root through a skill script, never the
-  operating system temp folder.
+  shared `openbot-config/skills/<slug>/temp/` root through a skill script, never
+  the operating system temp folder.
 - No command that only one operating system has: no `TZ=`, `chmod +x`,
   `bash x.sh`, `export NAME=`, `setsid` or `nohup`. Put the work in `scripts/`
   behind `platform.system()`, or write the sentence so it names the platform
@@ -55,15 +55,22 @@ If a skill needs a machine-local value, ship `config.example.json` and
 
 - Setup probes first, asks second, at most three questions.
 - Every config, state and scratch file lives under the shared OpenBot config
-  tree `<Shared>/openbot-config/`: `config/<slug>.json`, `state/<slug>/`,
-  `temp/<slug>/<run>/`. The root resolves from `OPENBOT_SKILLS_HOME`,
-  `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, walking up to an OpenBot root with
-  `Agents` and `Shared`, then `~/OpenBot/Shared/openbot-config` when it exists.
-  An ambiguous or missing root prints `ASK:` and waits for
-  `--shared-root <Shared path>`, exit `2`. `OPENBOT_SKILLS_CONFIG` and
-  `OPENBOT_SKILLS_STATE` are explicit test/maintenance overrides only. Never
-  keep a legacy per-user folder as a fallback, and never write a config inside
-  the skill folder, so an update cannot erase it and deleting
+  tree `<Shared>/openbot-config/` in the skill's own folder:
+  `skills/<slug>/config.json`, `skills/<slug>/state/`,
+  `skills/<slug>/temp/<run>/`. Host-wide files shared by every skill live under
+  `host/` (for example `host/directives.md`); a skill never owns or deletes
+  anything under `host/`. Setup also writes `skills/<slug>/manifest.json`: the
+  ownership record (`schema_version`, `slug`, `registered_at`, `owned` paths
+  inside the skill folder, `shared_refs`, `routine_patterns`) that lets the
+  management skill uninstall the skill without guessing even after its files
+  are gone. The root resolves from `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`,
+  `OPENBOT_HOME`, walking up to an OpenBot root with `Agents` and `Shared`, then
+  `~/OpenBot/Shared/openbot-config` when it exists. An ambiguous or missing root
+  prints `ASK:` and waits for `--shared-root <Shared path>`, exit `2`.
+  `OPENBOT_SKILLS_CONFIG` and `OPENBOT_SKILLS_STATE` are explicit
+  test/maintenance overrides only. Never keep a legacy per-user folder or the
+  retired flat `config/<slug>.json` layout as a fallback, and never write a
+  config inside the skill folder, so an update cannot erase it and deleting
   `<Shared>/openbot-config/` removes every trace the skill owns.
 - The skill reads its config on every run and stops with a clear message when a
   value is missing. It never guesses a path, a port or a time.

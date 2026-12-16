@@ -28,7 +28,7 @@ workspaces that already promise to follow it, and only when that is safe.
 
 `{{agents_root}}`, `{{directives_path}}` and `{{skill_dir}}` are placeholders, not
 paths. Read them from this host's skill config,
-`<Shared>/openbot-config/config/host-manager.json` (the shared root resolves via
+`<Shared>/openbot-config/skills/host-manager/config.json` (the shared root resolves via
 `OPENBOT_SKILLS_HOME`, `OPENBOT_SHARED_DIR`, `OPENBOT_HOME`, or
 `~/OpenBot/Shared/openbot-config`; `OPENBOT_SKILLS_CONFIG` overrides the file
 path): `directives_path`, `paths.agents_root` and `paths.shared_root`;
