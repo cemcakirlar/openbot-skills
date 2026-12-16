@@ -12,7 +12,8 @@ from the local store instead: no agent turn runs and no chat is touched.
 Run `scripts/setup.py` once first; it writes the config this script reads.
 Every known agent is listed even when it wrote nothing: silence is a finding, so
 the text ends with a `silent (...)` line and JSON carries `"silent": true` on an
-empty agent. Agents that share a name carry their id in that line, and a message
+empty agent. A thinking step (message id containing `:thought:`) is counted on
+`thoughts` and is not quoted. An agent with only those steps is not silent. Agents that share a name carry their id in that line, and a message
 whose thread row is gone is reported as unattributable instead of being counted
 as silence. The agents table has no creation time, so an agent created after the
 window reads as silent for it.
@@ -86,8 +87,8 @@ def agents(db, table):
 
 def messages(db, cfg, since, until):
     sql = f"""
-    select t.agent_id, t.thread_id, t.title, m.author, m.item_type,
-           m.created_at, m.message_json
+    select t.agent_id, t.thread_id, t.title, m.message_id, m.author,
+           m.item_type, m.created_at, m.message_json
     from {cfg['chat_messages_table']} m
     join {cfg['chat_threads_table']} t on t.thread_id = m.thread_id
     where m.created_at >= ? and m.created_at <= ?
@@ -122,12 +123,25 @@ def collect(db, cfg, names, since, until, only=None, chars=400):
     wanted = {only: names[only]} if only else names
     chars = max(1, chars)
     data = {
-        agent_id: {"name": name, "threads": {}, "items": [], "silent": True}
+        agent_id: {"name": name, "threads": {}, "items": [], "thoughts": 0,
+                   "silent": True}
         for agent_id, name in wanted.items()
     }
     for row, body in messages(db, cfg, since, until):
         agent_id = row["agent_id"]
         if only and agent_id != only:
+            continue
+        # Thinking steps stay out of the quoted lines. The count is enough
+        # for a later pass to open the store itself; dumping them floods
+        # the window and copies private reasoning into a report.
+        if ":thought:" in (row["message_id"] or ""):
+            bucket = data.setdefault(
+                agent_id,
+                {"name": names.get(agent_id, agent_id), "threads": {},
+                 "items": [], "thoughts": 0, "silent": True},
+            )
+            bucket["thoughts"] += 1
+            bucket["silent"] = False
             continue
         author = row["author"]
         item = row["item_type"] or body.get("itemType") or ""
@@ -143,7 +157,7 @@ def collect(db, cfg, names, since, until, only=None, chars=400):
         bucket = data.setdefault(
             agent_id,
             {"name": names.get(agent_id, agent_id), "threads": {}, "items": [],
-             "silent": True},
+             "thoughts": 0, "silent": True},
         )
         bucket["silent"] = False
         bucket["threads"].setdefault(row["thread_id"], row["title"])
@@ -164,14 +178,17 @@ def render_text(data, since, until, orphaned=0):
         name = bucket["name"]
         return f"{name} ({agent_id})" if seen[name] > 1 else name
 
-    quiet = sorted((shown(a, b) for a, b in data.items() if not b["items"]),
+    quiet = sorted((shown(a, b) for a, b in data.items()
+                    if not b["items"] and not b.get("thoughts")),
                    key=str.lower)
-    loud = sorted(((a, b) for a, b in data.items() if b["items"]),
-                  key=lambda pair: -len(pair[1]["items"]))
+    loud = sorted(((a, b) for a, b in data.items()
+                   if b["items"] or b.get("thoughts")),
+                  key=lambda pair: -(len(pair[1]["items"]) + pair[1].get("thoughts", 0)))
     for agent_id, bucket in loud:
         users = sum(1 for i in bucket["items"] if i["kind"] != "agent")
         lines.append(f"## {shown(agent_id, bucket)} — {users} user msgs, "
-                     f"{len(bucket['items']) - users} agent answers")
+                     f"{len(bucket['items']) - users} agent answers, "
+                     f"{bucket.get('thoughts', 0)} thinking steps")
         for item in bucket["items"]:
             who = "user" if item["kind"] == "user" else (
                 "routine" if item["kind"] == "routine" else "agent")
