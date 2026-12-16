@@ -50,10 +50,12 @@ This repository is public and host-agnostic. Before a skill is committed:
 - Designed exceptions to the folder rule, each part of the skill's own job:
   `uninstall-managed-skill` reads every skill's data folder and manifest under
   the shared config root to list or remove one; `hindsight-setup` installs and
-  enrolls `hindsight-memory` before its onboarding is done; and
-  `host/directives.md` is written by `host-manager` and read by `agent-manager`
-  as the target of a promotion proposal. No other skill reads another skill's
-  folder or config.
+  enrolls `hindsight-memory` before its onboarding is done;
+  `dokploy-postgres-setup` assumes panel access configured by
+  `dokploy-panel-access` and calls its shipped panel client instead of keeping
+  a second config, key flow or client; and `host/directives.md` is written by
+  `host-manager` and read by `agent-manager` as the target of a promotion
+  proposal. No other skill reads another skill's folder or config.
 
 ## Setup contract
 

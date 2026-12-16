@@ -1,4 +1,4 @@
-"""Thin client for the Dokploy panel API used by dokploy-resource-setup.
+"""Thin client for the Dokploy panel API used by dokploy-panel-access.
 
 The panel address comes from this skill's config (or DOKPLOY_URL) and the API
 key from DOKPLOY_API_KEY in the environment. The client names itself in the
@@ -16,7 +16,7 @@ import urllib.request
 
 import config
 
-USER_AGENT = "openbot-dokploy-resource/1.0"
+USER_AGENT = "openbot-dokploy-panel-access/1.0"
 
 
 class ConfigNeeded(RuntimeError):

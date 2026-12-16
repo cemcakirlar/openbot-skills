@@ -1,9 +1,9 @@
-"""Per-host configuration for this skill.
+"""Per-host configuration for Dokploy panel access.
 
 The config file lives outside the skill folder, in this skill's own folder in
 the shared OpenBot config tree:
 
-    <Shared>/openbot-config/skills/dokploy-resource-setup/config.json
+    <Shared>/openbot-config/skills/dokploy-panel-access/config.json
 
 State, scratch work and the ownership manifest live beside it in that same
 skill folder; host-wide files stay under `<Shared>/openbot-config/host/`.
@@ -20,7 +20,7 @@ import json
 import os
 import pathlib
 
-SLUG = "dokploy-resource-setup"
+SLUG = "dokploy-panel-access"
 CONFIG_HOME_NAME = "openbot-config"
 
 DEFAULTS = {
@@ -145,10 +145,12 @@ def load():
     values = dict(DEFAULTS)
     if path.is_file():
         try:
-            values.update({k: v for k, v in json.loads(
-                path.read_text(encoding="utf-8")).items() if v})
+            parsed = json.loads(path.read_text(encoding="utf-8"))
         except ValueError as exc:
             raise ConfigMissing(f"{path} is not valid JSON: {exc}")
+        if not isinstance(parsed, dict):
+            raise ConfigMissing(f"{path} must hold a JSON object")
+        values.update({k: v for k, v in parsed.items() if v})
     env = os.environ.get("DOKPLOY_URL")
     if env:
         values["panel_url"] = env

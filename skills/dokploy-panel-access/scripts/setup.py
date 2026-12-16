@@ -8,12 +8,12 @@ needs it. DOKPLOY_URL overrides the stored value at read time and is never
 written to the config file.
 
     python3 scripts/setup.py                      # read back, or ask
-    python3 scripts/setup.py --url https://panel  # write a known address
+    python3 scripts/setup.py --url https://panel.example.com  # write a known address
     python3 scripts/setup.py --shared-root PATH   # answer the ASK line for Shared
     python3 scripts/setup.py --json               # machine-readable result
 
 The config is written to
-<Shared>/openbot-config/skills/dokploy-resource-setup/config.json and the
+<Shared>/openbot-config/skills/dokploy-panel-access/config.json and the
 ownership manifest beside it. Exit 0 configured, 2 needs one answer from the
 owner, 1 error or bad usage.
 """
@@ -59,14 +59,15 @@ def main(argv):
                     help="the host's Shared folder, holding openbot-config")
     ap.add_argument("--url", help="panel address, for example https://panel.example.com")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--force", action="store_true", help="overwrite an existing config")
     args = ap.parse_args(argv)
 
     if args.shared_root:
-        os.environ["OPENBOT_SHARED_DIR"] = os.path.expanduser(args.shared_root)
+        shared = pathlib.Path(os.path.expanduser(args.shared_root))
+        os.environ["OPENBOT_SKILLS_HOME"] = str(shared / "openbot-config")
     explicit = normalise(args.url) if args.url else ""
     if args.url and not explicit:
-        print(f"not a panel address: {args.url}")
+        line = f"not a panel address: {args.url}"
+        emit(args, {"status": "invalid_url", "error": line}, line)
         return 1
     from_env = normalise(os.environ.get("DOKPLOY_URL"))
     try:
@@ -88,7 +89,8 @@ def main(argv):
         try:
             current = config.load()
         except config.ConfigMissing as exc:
-            print(f"config exists but is unusable: {exc}")
+            line = f"config exists but is unusable: {exc}"
+            emit(args, {"status": "config_unusable", "error": line}, line)
             return 1
         source = "DOKPLOY_URL" if from_env else str(path)
         emit(args, {"status": "configured", "panel_url": current["panel_url"],
@@ -102,7 +104,8 @@ def main(argv):
              f"configured: {from_env}  (DOKPLOY_URL, nothing written)")
         return 0
 
-    print("ASK: the Dokploy panel address, for example https://panel.example.com")
+    ask = "the Dokploy panel address, for example https://panel.example.com"
+    emit(args, {"status": "panel_url_needed", "ask": ask}, f"ASK: {ask}")
     return 2
 
 
