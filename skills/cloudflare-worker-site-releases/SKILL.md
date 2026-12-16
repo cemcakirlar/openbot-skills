@@ -19,13 +19,15 @@ release can be restored with one command.
 
 ## Procedure
 
-1. **Prepare a scratch clone.** Clone the repository into a per-run folder under
-   `<Shared>/openbot-config/skills/cloudflare-worker-site-releases/temp/<run>/`, created
-   by a script from the shared config root (never the operating system temp
-   folder, a user cache folder or a fixed path outside the shared root), install
-   the dependencies there, and check that the branch is clean. A dirty tree hides
-   which change went live. The durable record is the repository; the scratch
-   clone is a workbench.
+1. **Prepare a scratch clone.** Make one with `python3 scripts/scratch.py new`
+   from this skill's folder; it creates
+   `<Shared>/openbot-config/skills/cloudflare-worker-site-releases/temp/<run>/`
+   and prints the path (never an operating system temp folder, a user cache
+   folder or a fixed path outside the shared root; if the root is missing or
+   ambiguous, answer with `--shared-root <Shared path>`). Clone the repository
+   into that folder, install the dependencies there, and check that the branch
+   is clean. A dirty tree hides which change went live. The durable record is
+   the repository; the scratch clone is a workbench.
 2. **Read the target and the address.** Open `wrangler.jsonc` and note `name`,
    `routes` or `custom_domain`, then read the scripts in `package.json`. When no
    custom domain is defined, ask the owner for the address and for explicit
@@ -78,10 +80,11 @@ release can be restored with one command.
     Rollback touches the live copy only, so fix both when both are wrong.
 11. **Close the record.** Update the changelog, the release board and the
     repository description with the live address, the version and the Cloudflare
-    version id. Delete the run folder and its scratch clone in a `finally` step
-    only after the commit and the tag are pushed; deleting it earlier loses the
-    work. A crash leftover stays under `temp/cloudflare-worker-site-releases/`
-    and goes with the shared config root.
+    version id. Remove the run folder with `python3 scripts/scratch.py clean
+    <run-dir>` in a `finally` step only after the commit and the tag are pushed;
+    the clean refuses any path outside this skill's temp root. Deleting it
+    earlier loses the work. A crash leftover stays under this skill's `temp/`
+    folder and goes with the shared config root.
 
 ## Failure paths
 
