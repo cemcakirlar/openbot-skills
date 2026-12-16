@@ -15,7 +15,13 @@ OpenBot's library and moves when that one skill is republished.
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- `agent-manager`: the transcript healthcheck now closes the loop on earlier
+  proposals. Each run checks open rows in its workspace ledger against the live
+  skill, script, note, routine or agent setting, reports state changes with
+  proof, and opens the target artifact before writing a new proposal so a fix
+  that already landed is recorded as closed instead of proposed again.
 
 ## [0.9.0] - 2026-12-16
 

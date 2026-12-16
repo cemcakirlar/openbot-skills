@@ -199,9 +199,15 @@ python3 scripts/fleet_window.py --since 2026-12-09T04:44 --chars 200
 - Exit 1 means a bad argument or unknown agent id. Exit 2 means the chat store
   is missing or not configured: rerun setup with `--db <path>`. Exit 3 means no
   agent wrote in the window: report the silent list and stop.
-- Report a capsule of at most five bullets, then proposals tagged `skill`,
-  `agent` or `routine` with the quote and approximate time. When a routine run
-  finds nothing to propose, call `openbot.routine_no_update` and send no message.
+- Keep a proposal ledger in the auditing agent's workspace at
+  `reports/transcript-healthcheck-ledger.md`. Check every open row against the
+  live file or setting; report rows whose state changed (`open` -> `partial` or
+  `closed`) with proof. Open the target artifact before proposing, so a fix that
+  already landed is reported as closed instead of proposed again.
+- Report a capsule of at most five bullets, earlier-proposal state changes, then
+  proposals tagged `skill`, `agent` or `routine` with the quote and approximate
+  time. When a routine run finds nothing to propose and no earlier proposal
+  changed state, call `openbot.routine_no_update` and send no message.
 - Save the time with `remember` as "agent chat healthcheck: last reply at
   <time>" after the report, and offer to implement only after the owner picks.
 

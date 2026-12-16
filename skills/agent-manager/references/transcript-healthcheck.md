@@ -67,17 +67,46 @@ Read the agent's own answer after each user message. Friction often sits in what
 the agent said, not only in what the owner replied. A self-report hides both
 kinds, which is the second reason to read instead of ask.
 
+## Close the loop on earlier proposals
+
+A correction seen in the window may already be fixed by the time this pass runs.
+Check the live artifact before proposing anything, and carry earlier proposals
+forward in a ledger kept in the auditing agent's workspace at
+`reports/transcript-healthcheck-ledger.md`. The ledger is agent data, not part
+of this skill.
+
+1. Read the ledger before judging the window. If it is missing, rebuild it from
+   the earlier transcript healthcheck reports. One row per proposal: date, tag,
+   proposal, state (`open`, `partial` or `closed`), and proof.
+2. Check every `open` or `partial` row against the live thing it names: open the
+   skill file, script, note, agent setting or `list_routines` answer. Never mark
+   a row closed from a chat claim or a commit title alone. If the fix is there,
+   mark it `closed`; if only part landed, mark it `partial` and name what
+   remains.
+3. Before writing a new proposal, open the artifact it would change. If the fix
+   is already present, do not propose it: record it as `closed` with the proof.
+4. Report every row whose state changed since the previous report as
+   `old -> new`, with one line of proof. Untouched open rows need no repeat
+   unless the owner asks.
+5. Append new proposals as `open`, update changed rows, and keep closed rows so
+   the next pass can still show their proof. Never delete a row.
+
 ## Report
 
 1. A capsule of at most five bullets.
-2. Proposals, each tagged `skill`, `agent` or `routine`, with the quote and the
+2. Earlier proposals whose state changed, each with tag, old state, new state
+   and the file or live value that proves it. Say that no earlier proposal
+   changed state when the ledger has rows and none moved.
+3. Proposals, each tagged `skill`, `agent` or `routine`, with the quote and the
    approximate time that earned it.
-3. One line naming the agents with no user message in the window: start from the
+4. One line naming the agents with no user message in the window: start from the
    script's `silent` list, add any agent that wrote only as a routine, and say in
    a sentence what the silence means (a quiet day, a broken routine, or a chat
    the owner left).
 
-On a routine run with nothing to propose, report nothing and stay silent.
+On a routine run with nothing to propose and no earlier proposal changed state,
+report nothing and stay silent. A closure alone is worth a short report, since
+the owner asked to see closed items.
 
 After the report, save the time with `remember` as "agent chat healthcheck:
 last reply at <time>" and replace the earlier value.
