@@ -2,6 +2,7 @@
 
 import pathlib
 import subprocess
+import sys
 
 import check
 import config
@@ -23,6 +24,26 @@ def _clone(remote, target, dry):
     if done.returncode != 0:
         return f"clone failed: {done.stdout.decode('utf-8', 'replace').strip()[:200]}"
     return f"cloned {remote} into {target}"
+
+
+def workspace_gate(workspace, target):
+    """Ask the sibling repo-workspace-gate skill before an agent-scoped clone.
+
+    Returns an empty string when the target is the agent's own
+    developer/<repo> checkout, else the one-line refusal or installation gap.
+    """
+    gate = pathlib.Path(__file__).resolve().parents[3] / "repo-workspace-gate" / "scripts" / "check.py"
+    if not gate.is_file():
+        return f"workspace gate missing at {gate}; install repo-workspace-gate next to host-manager"
+    done = subprocess.run(
+        [sys.executable, str(gate), "check", str(target), "--repo", pathlib.Path(target).name,
+         "--workspace", str(workspace)],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+    )
+    output = done.stdout.decode("utf-8", "replace").strip()
+    if done.returncode != 0:
+        return output or f"workspace gate exited {done.returncode}"
+    return ""
 
 
 def _directives_only(context, dry):
@@ -79,6 +100,15 @@ def run(opts):
                              if (path / ".git").exists()]
                 if elsewhere:
                     changed.append(f"{item.id} left alone, one clone is enough for this host")
+                    continue
+                workspace_folder = context.paths.get("me_folder")
+                if not workspace_folder:
+                    changed.append(f"{item.id} left alone, {config.unresolved.get('me_folder', 'agent workspace unknown')}")
+                    continue
+                workspace = pathlib.Path(context.paths["agents_root"]) / workspace_folder
+                refusal = workspace_gate(workspace, target)
+                if refusal:
+                    changed.append(f"{item.id} left alone, {refusal}")
                     continue
             if target.is_dir():
                 changed.append(f"{item.id} exists but is not a clone, left alone")

@@ -22,6 +22,7 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | [portable-skill-repo-porting](skills/portable-skill-repo-porting/SKILL.md) | Turns local skills into one public repository with a probe-first setup and a portability gate | none |
 | [product-brief](skills/product-brief/SKILL.md) | Shapes a fuzzy request into a one-page brief with a goal, scope, done checks and pieces | none |
 | [publish-identity-gate](skills/publish-identity-gate/SKILL.md) | Proves what a project is before it gets a label, a category or a card | none |
+| [repo-workspace-gate](skills/repo-workspace-gate/SKILL.md) | Keep repository work inside the agent's own developer/<repo> clone: a gate script resolves and checks the target checkout, refuses shared copies and other agents' folders with the allowed path, tests itself, and can install a pre-commit hook in an own clone. | none |
 | [skill-deprecation-handoff](skills/skill-deprecation-handoff/SKILL.md) | Retires a replaced skill with a marker, a removal trigger and repointed references | none |
 | [uninstall-managed-skill](skills/uninstall-managed-skill/SKILL.md) | Reads the per-skill ownership manifests under `openbot-config/skills/`, lists registered, orphaned and unregistered skill data, and removes one managed skill's folder with a dry run first and `--yes` to delete | none |
 
