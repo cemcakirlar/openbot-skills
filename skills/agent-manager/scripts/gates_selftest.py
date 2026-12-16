@@ -31,6 +31,7 @@ import fleet  # noqa: E402
 import fleet_audit_gate  # noqa: E402
 import notes_gate  # noqa: E402
 import routine_health  # noqa: E402
+import fleet_window  # noqa: E402
 import transcript_gate  # noqa: E402
 import workspace  # noqa: E402
 
@@ -75,6 +76,72 @@ def insert_trigger(db, routine_id, schedule, trigger_id=None):
         "(trigger_id, routine_id, schedule_json, next_run_at) values (?, ?, ?, ?)",
         (trigger_id or f"trigger-{routine_id}-{time.time_ns()}", routine_id,
          json.dumps(schedule), "2026-12-16T05:00:00.000Z"))
+
+
+def prove_window_quiet(cases):
+    """A quiet finish is an event in the window, not silence and not a user line."""
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute("create table projection_threads "
+               "(thread_id text, agent_id text, title text)")
+    db.execute("create table projection_thread_messages "
+               "(message_id text, thread_id text, author text, item_type text, "
+               "created_at text, message_json text)")
+    db.execute("insert into projection_threads values ('t-duru', 'agent-duru', 'main')")
+    db.execute("insert into projection_threads values ('t-vera', 'agent-vera', 'main')")
+
+    def msg(thread, author, item, created, text, source=None):
+        body = {"text": text, "itemType": item}
+        if source:
+            body["source"] = source
+        db.execute(
+            "insert into projection_thread_messages values (?, ?, ?, ?, ?, ?)",
+            (f"m-{thread}-{created}", thread, author, item, created,
+             json.dumps(body)),
+        )
+
+    msg("t-duru", "user", "routine", "2026-12-16T18:00:00",
+        "Check in on your own.", "routine")
+    msg("t-duru", "assistant", "routine_quiet_answer", "2026-12-16T18:05:00",
+        "Nothing new.")
+    msg("t-duru", "system",
+        "routine-run-event:succeeded:routine-1:run-1",
+        "2026-12-16T18:05:18", "Check-in")
+    msg("t-vera", "assistant", "commentary", "2026-12-16T18:01:00",
+        "thinking out loud")
+    msg("t-vera", "assistant", "final_answer", "2026-12-16T18:02:00", "Done.")
+    cfg = {
+        "chat_messages_table": "projection_thread_messages",
+        "chat_threads_table": "projection_threads",
+    }
+    names = {"agent-duru": "Duru", "agent-vera": "Vera", "agent-elif": "Elif"}
+    data = fleet_window.collect(
+        db, cfg, names, "2026-12-16T14:00:00", "2026-12-16T21:00:00", chars=80)
+    text = fleet_window.render_text(
+        data, "2026-12-16T14:00:00", "2026-12-16T21:00:00")
+    kinds = [item["kind"] for item in data["agent-duru"]["items"]]
+    cases.append((
+        "a quiet finish is kept and is not silence",
+        data["agent-duru"]["silent"] is False
+        and kinds == ["routine", "quiet", "done"],
+        str(kinds),
+    ))
+    vera_kinds = [item["kind"] for item in data["agent-vera"]["items"]]
+    cases.append((
+        "commentary stays out of the window",
+        vera_kinds == ["agent"] and data["agent-elif"]["silent"] is True,
+        str(vera_kinds),
+    ))
+    silent_tail = text.split("silent", 1)[-1]
+    cases.append((
+        "the header counts the quiet reply and the done event, and leaves that agent off the silent list",
+        "1 user msgs, 0 agent answers, 0 thinking steps, 1 quiet reply, 1 done" in text
+        and "[quiet] Nothing new." in text
+        and "[done] Check-in" in text
+        and "Elif" in silent_tail
+        and "Duru" not in silent_tail,
+        text,
+    ))
 
 
 def main():
@@ -279,6 +346,8 @@ def main():
     _, _, lines = run(transcript_gate, [])
     expect("transcript gate wakes when the chat store is missing", awake(lines) and
            "not found" in " ".join(lines), " ".join(lines[-2:]))
+
+    prove_window_quiet(cases)
 
     shutil.rmtree(tmp, ignore_errors=True)
     failed = [case for case in cases if not case[1]]

@@ -19,6 +19,13 @@ whose thread row is gone is reported as unattributable instead of being counted
 as silence. The agents table has no creation time, so an agent created after the
 window reads as silent for it.
 
+A finished routine that stayed quiet is not silence. An assistant
+`routine_quiet_answer` is kept as a `[quiet]` line (`N quiet reply` or
+`N quiet replies`). A `routine-run-event:succeeded` row is kept as a `[done]`
+line (`N done`) so the run's end is in the same window as its messages.
+An agent whose only lines are those is not on the silent list. Commentary
+stays out.
+
 Exit codes: 0 ok; 1 a bad argument or an unknown `--agent` id; 2 the chat store
 is missing or not configured (run setup); 3 no quoted message and no thinking
 step in the window (the silent line still prints).
@@ -150,6 +157,12 @@ def collect(db, cfg, names, since, until, only=None, chars=400):
             kind = "routine" if body.get("source") == "routine" else "user"
         elif author == "assistant" and item == "final_answer":
             kind = "agent"
+        elif author == "assistant" and item == "routine_quiet_answer":
+            # The quiet reply is the run's own record. Dropping it makes a
+            # finished routine look unanswered.
+            kind = "quiet"
+        elif author == "system" and item.startswith("routine-run-event:succeeded"):
+            kind = "done"
         else:
             continue
         text = clip(body.get("text", ""), chars)
@@ -186,13 +199,21 @@ def render_text(data, since, until, orphaned=0):
                    if b["items"] or b.get("thoughts")),
                   key=lambda pair: -(len(pair[1]["items"]) + pair[1].get("thoughts", 0)))
     for agent_id, bucket in loud:
-        users = sum(1 for i in bucket["items"] if i["kind"] != "agent")
-        lines.append(f"## {shown(agent_id, bucket)} — {users} user msgs, "
-                     f"{len(bucket['items']) - users} agent answers, "
-                     f"{bucket.get('thoughts', 0)} thinking steps")
+        users = sum(1 for i in bucket["items"] if i["kind"] in ("user", "routine"))
+        answers = sum(1 for i in bucket["items"] if i["kind"] == "agent")
+        replies = sum(1 for i in bucket["items"] if i["kind"] == "quiet")
+        done = sum(1 for i in bucket["items"] if i["kind"] == "done")
+        head = (f"## {shown(agent_id, bucket)} — {users} user msgs, "
+                f"{answers} agent answers, "
+                f"{bucket.get('thoughts', 0)} thinking steps")
+        if replies:
+            head += f", {replies} quiet " + ("reply" if replies == 1 else "replies")
+        if done:
+            head += f", {done} done"
+        lines.append(head)
         for item in bucket["items"]:
-            who = "user" if item["kind"] == "user" else (
-                "routine" if item["kind"] == "routine" else "agent")
+            who = {"user": "user", "routine": "routine", "agent": "agent",
+                   "quiet": "quiet", "done": "done"}[item["kind"]]
             lines.append(f"{item['t'][:16]} [{who}] {item['text']}")
         lines.append("")
     if quiet:

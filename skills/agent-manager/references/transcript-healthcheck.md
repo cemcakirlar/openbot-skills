@@ -34,13 +34,18 @@ this from the skill folder:
 python3 scripts/fleet_window.py --since 2026-12-09T04:44 --chars 200
 ```
 
-- Output: one block per agent with `[user]`, `[routine]` and `[agent]` lines,
-  each with a UTC timestamp.
+- Output: one block per agent with `[user]`, `[routine]`, `[agent]`,
+  `[quiet]` and `[done]` lines, each with a UTC timestamp. A `[quiet]` line is
+  an assistant `routine_quiet_answer`. A `[done]` line is a
+  `routine-run-event:succeeded` row: the run ended. The header counts those as
+  `N quiet reply` or `N quiet replies`, and `N done`. They are not agent
+  answers, and they are not silence.
 - Every known agent is listed, including one that wrote nothing: the text ends
   with a `silent (n with no messages in window): ...` line, and `--format json`
-  keeps that agent with an empty `items` list and `"silent": true`. A quiet agent
-  is a finding, not a skip. Agents that share a name carry their id in that line
-  and in their block.
+  keeps that agent with an empty `items` list and `"silent": true`. An agent
+  with no lines is a finding, not a skip. An agent whose only lines are quiet
+  replies or done events is not on that list. Agents that share a name carry
+  their id in that line and in their block.
 - A message whose thread row is gone is not silence: the text ends with a
   `warning: ... no thread row ...` line (JSON prints it to stderr), so a silent
   name in that window may be incomplete.
