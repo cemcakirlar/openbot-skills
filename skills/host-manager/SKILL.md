@@ -46,9 +46,9 @@ Run `python3 scripts/setup.py` once; it probes the two folders and OpenBot chat 
 
 ## Independence
 
-This skill stands alone: no import, read or call into another skill's folder or config;
-a helper it needs, it copies. `register`, `agents` and `docker` touch only the hosts
-repository clone, and every other command answers from this machine alone.
+This skill calls one other skill: `repo-workspace-gate` checks an agent-scoped clone
+before `apply` writes it; every other helper it copies. `register`, `agents` and
+`docker` touch only the hosts repository clone; every other command answers from this machine alone.
 
 ## Standing directives
 

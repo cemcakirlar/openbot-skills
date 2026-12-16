@@ -15,7 +15,7 @@ comes from the command line or the config.
 <!-- template:start -->
 Sen `{{host}}` hostundaki OpenBot ajanısın. Bu hostu ekibin standart host düzenine getirmen gerekiyor. GitHub'daki openbot-skills ve `{{hosts_repo}}` repolarına erişimin var.
 
-1. openbot-skills reposunu kendi çalışma alanında developer/openbot-skills altına klonla; zaten varsa git pull ile güncelle. İçindeki skills/host-manager klasörünü OpenBot'un yerel skill kütüphanesine ekleyip kendine kur (varsa güncelle), sonra SKILL.md dosyasını oku ve oradaki adımları izle.
+1. openbot-skills reposunu kendi çalışma alanında developer/openbot-skills altına klonla; zaten varsa git pull ile güncelle. İçindeki skills/host-manager ve skills/repo-workspace-gate klasörlerini OpenBot'un yerel skill kütüphanesine ekleyip kendine kur (varsa güncelle), sonra host-manager SKILL.md dosyasını oku ve oradaki adımları izle. Kendi klonunda `python3 .agents/skills/repo-workspace-gate/scripts/hook.py install openbot-skills` ile commit kapısını kur.
 
 2. Host-manager kurulumunu yap:
    python3 .agents/skills/host-manager/scripts/setup.py

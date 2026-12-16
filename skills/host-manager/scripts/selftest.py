@@ -25,6 +25,7 @@ import uuid
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "verbs"))
+import apply  # noqa: E402
 import agents  # noqa: E402
 import agents_gate  # noqa: E402
 import config  # noqa: E402
@@ -785,6 +786,22 @@ def main():
            code == 1 and "credential" in body, body)
     (workspace_a / "scripts" / ".env").unlink()
 
+    # Workspace gate before cloning an agent-scoped repository.
+    gate_workspace = tmp / "Agents" / "agent-aaa"
+    gate_own = gate_workspace / "developer" / "demo-repo"
+    gate_allowed = str(gate_own.resolve())
+    expect("workspace gate allows the agent's own developer/<repo> checkout",
+           apply.workspace_gate(gate_workspace, gate_own) == "", gate_allowed)
+    refusal = apply.workspace_gate(gate_workspace, tmp / "Shared" / "demo-repo")
+    expect("workspace gate refuses a shared copy and names the allowed path",
+           "refused:" in refusal and "shared copy" in refusal
+           and f"allowed clone path: {gate_allowed}" in refusal, refusal)
+    refusal = apply.workspace_gate(gate_workspace,
+                                   tmp / "Agents" / "agent-bbb" / "developer" / "demo-repo")
+    expect("workspace gate refuses another agent's folder and names the allowed path",
+           "refused:" in refusal and "another agent's folder" in refusal
+           and f"allowed clone path: {gate_allowed}" in refusal, refusal)
+
     # Onboarding prompt: rendered from the template and live config, writes nothing.
     onboard_cfg = dict(agents_cfg, hosts_remote="https://example.com/example-hosts.git")
     config.save(onboard_cfg)
@@ -835,7 +852,7 @@ def main():
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker, prepare, onboard and agents checks")
+    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker, prepare, onboard, workspace gate and agents checks")
     return 0
 
 

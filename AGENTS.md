@@ -53,9 +53,11 @@ This repository is public and host-agnostic. Before a skill is committed:
   enrolls `hindsight-memory` before its onboarding is done;
   `dokploy-postgres-setup` assumes panel access configured by
   `dokploy-panel-access` and calls its shipped panel client instead of keeping
-  a second config, key flow or client; and `host/directives.md` is written by
-  `host-manager` and read by `agent-manager` as the target of a promotion
-  proposal. No other skill reads another skill's folder or config.
+  a second config, key flow or client; `host-manager` calls the workspace gate
+  shipped by `repo-workspace-gate` before cloning an agent-scoped repository;
+  and `host/directives.md` is written by `host-manager` and read by
+  `agent-manager` as the target of a promotion proposal. No other skill reads
+  another skill's folder or config.
 
 ## Setup contract
 
