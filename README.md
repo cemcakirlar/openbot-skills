@@ -14,6 +14,7 @@ has to know is asked once by the skill's own setup step and stored on that host.
 | [dokploy-resource-setup](skills/dokploy-resource-setup/SKILL.md) | Creates a remote Postgres and the app beside it on a Dokploy panel, over the safest connection path | needs the panel address; the panel key comes from the OpenBot vault or environment |
 | [hindsight-memory](skills/hindsight-memory/SKILL.md) | Keeps an agent's long-term memory in its assigned Hindsight bank: recall durable context, retain lasting facts and decisions, correct stale entries | none |
 | [hindsight-setup](skills/hindsight-setup/SKILL.md) | Onboard an OpenBot host and selected agents to Hindsight: verify the server and Docker network, register the host MCP server, create each agent's bank, install the memory skill, add the AGENTS.md bank line, and prove recall works. | none |
+| [hindsight-value-check](skills/hindsight-value-check/SKILL.md) | Measures Hindsight memory with a host-curated golden question set: retrieval hits, freshness, stale-claim leaks in stored facts and real recalls, token cost, mental models and actual tool calls | needs the Hindsight URL; the golden questions are curated on the host |
 | [host-manager](skills/host-manager/SKILL.md) | Takes a bare machine to a fleet-ready host and keeps it there: update the declared state, verify the machine against it, apply the diff, carry the owner's standing directives into every workspace, check the OpenBot chat store and the verify dashboard template, then register the host into a hosts repository as one file. Use on a new host, after drift, or when a working host enters the fleet's record. | needs the host folders and a directives choice (empty or a shipped sample); probes the OpenBot chat store |
 | [openbot-host-on-dokploy](skills/openbot-host-on-dokploy/SKILL.md) | Creates an OpenBot host as a Dokploy compose app, deploys it, registers it with a one-time claim and sets its display name | needs one-time setup (panel, project, template repo) and the panel key from the OpenBot vault or environment |
 | [portable-skill-repo-porting](skills/portable-skill-repo-porting/SKILL.md) | Turns local skills into one public repository with a probe-first setup and a portability gate | none |
@@ -199,7 +200,7 @@ reject the push; it turns the commit red.
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md). The version is tracked there;
-`0.9.2` is the current one.
+`0.10.0` is the current one.
 
 ## License
 
