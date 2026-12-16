@@ -35,10 +35,11 @@ DEFAULTS = {
         "owner": "",
         "repository": "",
         "branch": "main",
-        "compose_path": "./docker/docker-compose.yml",
         "compose_type": "docker-compose",
     },
 }
+
+TEMPLATE_KEYS = ("owner", "repository", "branch", "compose_type")
 
 
 class ConfigMissing(Exception):
@@ -161,7 +162,9 @@ def merge(data):
         if key == "template":
             if not isinstance(value, dict):
                 raise ConfigMissing("template must be a JSON object")
-            values["template"].update({k: v for k, v in value.items() if v is not None})
+            # compose_path is not a config value: create requires it as an argument.
+            values["template"].update({k: v for k, v in value.items()
+                                       if k in TEMPLATE_KEYS and v is not None})
         elif value is not None:
             values[key] = value
     return values
@@ -204,8 +207,6 @@ def load():
         missing.append("template.repository")
     if not str(template.get("branch", "")).strip():
         missing.append("template.branch")
-    if not str(template.get("compose_path", "")).strip():
-        missing.append("template.compose_path")
     if not str(values.get("container_work_dir", "")).strip():
         missing.append("container_work_dir")
     if missing:

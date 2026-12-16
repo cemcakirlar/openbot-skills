@@ -3,16 +3,18 @@
 
 Subcommands, each one step of the host lifecycle, all over the panel API:
 
-    hostctl.py create   --name test02
+    hostctl.py create   --name test02 --compose-path ./hosts/test02/docker/docker-compose.yml
     hostctl.py register --name test02 --claim-stdin   # claim arrives on stdin, never via a saved file
     hostctl.py status   --name test02
     hostctl.py rename   --name "Test 02" --slug test02
     hostctl.py logout   --slug test02                # sign out of the OpenBot account
     hostctl.py delete   --slug test02 --logout --delete-volumes   # remove the Dokploy app
 
-The panel address, project, template repository, compose path, service name and
-container work folder come from the skill config. Run scripts/setup.py once on a
-new machine. Flags override config values for one call.
+The panel address, project, template repository, service name and container
+work folder come from the skill config. The compose path is never a config
+value and has no default docker folder: `create` requires `--compose-path` and
+fails before touching the panel when it is missing. Run scripts/setup.py once
+on a new machine. Flags override config values for one call.
 
 `register` reads the claim from standard input only: never from an argument,
 never from the environment, never from a file in the repository. A claim works
@@ -61,15 +63,15 @@ def load_cfg():
             code=2)
 
 
-def template_fields(cfg):
-    """Git and compose fields every new host app receives from the config."""
+def template_fields(cfg, compose_path):
+    """Git fields every new host app receives, plus the explicit compose path."""
     template = cfg["template"]
     return {
         "sourceType": "github",
         "owner": template["owner"],
         "repository": template["repository"],
         "branch": template["branch"],
-        "composePath": template["compose_path"],
+        "composePath": compose_path,
         "composeType": template.get("compose_type") or "docker-compose",
         "enableSubmodules": False,
     }
@@ -175,6 +177,11 @@ def resolve_target(api, cfg, app_name=None, compose_id=None):
 
 
 def cmd_create(args):
+    compose_path = str(getattr(args, "compose_path", None) or "").strip()
+    if not compose_path:
+        die("--compose-path is required: there is no default docker folder.\n"
+            "  pass the compose file inside the template repository, for example:\n"
+            "  --compose-path ./hosts/<name>/docker/docker-compose.yml")
     cfg = load_cfg()
     api = Api(panel=cfg["panel_url"])
     project = resolve_project(api, args.project or cfg["project"])
@@ -187,11 +194,10 @@ def cmd_create(args):
     if name in compose_names(project):
         die(f"'{name}' already exists in project '{project['name']}'")
 
-    template = template_fields(cfg)
+    template = template_fields(cfg, compose_path)
     owner = args.owner if args.owner is not None else template["owner"]
     repository = args.repository if args.repository is not None else template["repository"]
     branch = args.branch if args.branch is not None else template["branch"]
-    compose_path = args.compose_path if args.compose_path is not None else template["composePath"]
     service_name = cfg["service_name"]
 
     payload = dict(template)
@@ -509,7 +515,8 @@ def main():
     create.add_argument("--owner", help="template repository owner, default from config")
     create.add_argument("--repository", help="template repository name, default from config")
     create.add_argument("--branch", help="template branch, default from config")
-    create.add_argument("--compose-path", help="compose path in the template, default from config")
+    create.add_argument("--compose-path",
+                        help="required: compose file path in the template repository; no default")
     create.add_argument("--deploy", action=argparse.BooleanOptionalAction, default=True)
     create.add_argument("--wait", type=int, default=20, help="minutes for the build")
     create.add_argument("--json", action="store_true")

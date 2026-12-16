@@ -32,8 +32,10 @@ import directives  # noqa: E402
 import directives_gate  # noqa: E402
 import docker  # noqa: E402
 import journal  # noqa: E402
+import prepare  # noqa: E402
 import probe  # noqa: E402
 import setup as setup_script  # noqa: E402
+import state  # noqa: E402
 
 SOURCE = "# Test Directives\n\n- One rule every agent shares.\n"
 
@@ -472,6 +474,33 @@ def main():
 
     # Docker template render and drift check on a throwaway hosts repository.
     hosts_repo = tmp / "hosts-repo"
+    schema_dir = hosts_repo / "schema"
+    schema_dir.mkdir(parents=True)
+    (schema_dir / "host.schema.json").write_text(json.dumps({
+        "type": "object",
+        "required": ["schema", "host", "os", "runtime", "paths", "repos", "accounts",
+                     "checks_disabled", "state_version"],
+        "additionalProperties": False,
+        "properties": {
+            "schema": {"const": 2},
+            "host": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,30}$"},
+            "os": {"enum": ["linux", "macos", "windows"]},
+            "runtime": {"enum": ["docker", "native"]},
+            "paths": {
+                "type": "object",
+                "required": ["agents_root", "shared_root"],
+                "additionalProperties": False,
+                "properties": {
+                    "agents_root": {"type": "string", "minLength": 1},
+                    "shared_root": {"type": "string", "minLength": 1},
+                },
+            },
+            "repos": {"type": "array"},
+            "accounts": {"type": "array"},
+            "checks_disabled": {"type": "array"},
+            "state_version": {"type": "integer", "minimum": 0},
+        },
+    }, indent=2) + "\n", encoding="utf-8")
     template_dir = hosts_repo / "templates" / "docker"
     template_dir.mkdir(parents=True)
     (template_dir / "names.json").write_text(json.dumps({
@@ -626,6 +655,67 @@ def main():
     expect("docker check ignores README.md as a template",
            code == 0 and "matches fresh render (2 files)" in body, body)
 
+    def prepare_call(**opts):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = prepare.run(opts)
+        body = out.getvalue()
+        return code, [line for line in body.splitlines() if line.strip()], body
+
+    code, lines, body = prepare_call(repo=str(hosts_repo))
+    expect("prepare refuses a run without a host name",
+           code == 1 and "--host <name> is required" in body, body)
+
+    commits_before_prepare = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo), dry_run=True)
+    expect("prepare --dry-run plans host.json and docker files and writes nothing",
+           code == 0 and "write" in body and "would touch 3 file(s)" in body
+           and not (hosts_repo / "hosts/test01").exists(), body)
+
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo))
+    host_file = hosts_repo / "hosts/test01/host.json"
+    doc = json.loads(host_file.read_text(encoding="utf-8"))
+    compose01 = (hosts_repo / "hosts/test01/docker/docker-compose.yml").read_text(encoding="utf-8")
+    expect("prepare writes an empty first-state host file and its rendered docker folder",
+           code == 0 and "committed" in body
+           and doc["host"] == "test01" and doc["os"] == config.machine_os()
+           and doc["runtime"] == "docker"
+           and doc["paths"] == {"agents_root": str(tmp / "Agents"),
+                                "shared_root": str(tmp / "Shared")}
+           and doc["repos"] == [] and doc["accounts"] == [] and doc["checks_disabled"] == []
+           and doc["state_version"] == state.load()["version"]
+           and 'container_name: "openbot-test01"' in compose01,
+           body + json.dumps(doc))
+    after_prepare = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
+    expect("prepare commits the host folder once",
+           int(after_prepare) == int(commits_before_prepare) + 1,
+           f"{commits_before_prepare} -> {after_prepare}")
+
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo))
+    expect("a second prepare reports no change and makes no commit",
+           code == 0 and "already prepared, no change" in body
+           and git_in_repo("rev-list", "--count", "HEAD").stdout.strip() == after_prepare, body)
+
+    code, lines, body = docker_call(sub="check", repo=str(hosts_repo), host="test01")
+    expect("docker check accepts the folder prepare rendered",
+           code == 0 and "matches fresh render (2 files)" in body, body)
+
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo), state_version=99)
+    expect("prepare refuses to overwrite a registered host file without --force",
+           code == 1 and "already exists and differs" in body
+           and json.loads(host_file.read_text(encoding="utf-8"))["state_version"] != 99, body)
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo),
+                                     state_version=99, force=True)
+    expect("prepare --force writes the new host declaration",
+           code == 0 and json.loads(host_file.read_text(encoding="utf-8"))["state_version"] == 99,
+           body)
+
+    code, lines, body = prepare_call(host="win-box2", repo=str(hosts_repo),
+                                     os_code="windows", runtime="native")
+    expect("prepare for a native host writes host.json only",
+           code == 0 and (hosts_repo / "hosts/win-box2/host.json").is_file()
+           and not (hosts_repo / "hosts/win-box2/docker").exists(), body)
+
     shutil.rmtree(tmp, ignore_errors=True)
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
@@ -633,7 +723,7 @@ def main():
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard and docker checks")
+    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker and prepare checks")
     return 0
 
 

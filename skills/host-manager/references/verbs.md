@@ -1,6 +1,6 @@
 # The commands
 
-One declared state, five verbs, and an exit code that a routine can read
+One declared state, six verbs, and an exit code that a routine can read
 without parsing prose.
 
 | Command | Writes | Exit 0 | Exit 1 | Exit 2 | Exit 3 |
@@ -9,6 +9,7 @@ without parsing prose.
 | `hm verify` | one history record, nothing on the host | nothing differs | error or bad usage | no or incomplete config | at least one line under `DRIFT` |
 | `hm apply` | folders, clones, standing directives blocks; `state_version` in an existing config | nothing differs after the run | failed action or bad usage | no or incomplete config | a line still differs |
 | `hm register` | one host file in a hosts repository clone, plus the bootstrap keys | the file is registered or already current | refused, the push failed, or bad usage | no or incomplete config | not used |
+| `hm prepare` | `hosts/<name>/host.json` and, for a docker host, `hosts/<name>/docker/` in a hosts repository clone | the host folder is prepared or already current | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
 | `hm docker render` | `hosts/<name>/docker/` in a hosts repository clone | the folder matches a fresh render, or was just written | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
 | `hm docker check` | nothing | every host matches its declaration | template or repository error, or bad usage | no or incomplete config | a rendered folder differs or a native host carries one |
 
@@ -147,6 +148,38 @@ exact failing command and error.
 A second run finds nothing to change, prints `no change`, and exits with the same
 code `verify` would give (3 while an owner line remains, 0 when clean), so a
 routine can loop on it safely.
+
+## `hm prepare`
+
+```bash
+bin/hm prepare --host test01         # declare a new host, commit host.json + docker folder
+bin/hm prepare --host test01 --push  # the same, then send the commit to origin
+bin/hm prepare --host test01 --dry-run
+bin/hm prepare --host test01 --force # overwrite a differing host.json
+bin/hm prepare --host test01 --os linux --runtime docker --agents-root ~/OpenBot/Agents --shared-root ~/OpenBot/Shared
+```
+
+The pre-registration path for a host that cannot run `hm register` yet. It
+writes the empty first state of `hosts/<name>/host.json` (`schema 2`, no repos,
+accounts or parked checks) and, when `runtime` is `docker`, renders
+`hosts/<name>/docker/` from `templates/docker/` in the same call. Both land in
+one commit, `hosts: prepare <name>`, and `--push` is opt-in like the other
+commands.
+
+- `--host <name>` is required: the target is a new host, never this machine's
+  hostname guessed from a container id.
+- `--os` defaults to this machine's platform, `--runtime` to `docker` on Linux
+  and `native` elsewhere. A `native` host writes only `host.json` and refuses
+  an existing docker folder.
+- `paths` come from this machine's config as written unless `--agents-root`
+  and `--shared-root` override them; `state_version` defaults to the shipped
+  declared-state version unless `--state-version` overrides it.
+- The document is checked against the clone's schema before anything is
+  written. A differing existing `host.json` is shown as a diff and refused
+  until `--force`; same content prints `already prepared, no change`.
+- The rendered docker folder matches a fresh `hm docker render --host <name>`,
+  so `hm docker check` is clean right after. Once the real machine runs
+  `hm register`, it confirms this file or reports the difference.
 
 ## `hm register`
 
