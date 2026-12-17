@@ -136,9 +136,14 @@ def main():
     code, out, err = call(["start", "--name", "handle", "--steps", "1", "--json",
                            "--", sys.executable, "-c", "print('STEP 1/1 ok', flush=True)"])
     handle = json.loads(out) if out.strip().startswith("{") else {}
+    # The worker can finish before start reads the file back, so step and
+    # status are whatever the job has reached. The handle itself is one object.
     expect("start --json returns one object the next step can read",
-           code == 0 and handle.get("status") == "running" and handle.get("step") == 0
-           and handle.get("total") == 1 and str(handle.get("id", "")).startswith("handle-")
+           code == 0 and out.strip().count("\n") == 0
+           and handle.get("status") in ("running", "succeeded", "failed")
+           and isinstance(handle.get("step"), int)
+           and handle.get("total") == 1
+           and str(handle.get("id", "")).startswith("handle-")
            and handle.get("log") and pathlib.Path(handle["log"]).is_file()
            and "job:" not in out, out + err)
 
