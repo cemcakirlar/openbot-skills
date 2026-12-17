@@ -14,7 +14,7 @@ without parsing prose.
 | `hm prepare` | `hosts/<name>/host.json` and, for a docker host, `hosts/<name>/docker/` in a hosts repository clone | the host folder is prepared or already current | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
 | `hm docker render` | `hosts/<name>/docker/` in a hosts repository clone | the folder matches a fresh render, or was just written | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
 | `hm docker check` | nothing | every host matches its declaration | template or repository error, or bad usage | no or incomplete config | a rendered folder differs or a native host carries one |
-| `hm onboard` | nothing | the four values are filled and the README section is named | bad host slug, missing `hosts_remote`, or unreadable template | no or incomplete config or no host name | not used |
+| `hm onboard` | nothing | the four values are filled and the README section is named | bad host slug or missing `hosts_remote` | no or incomplete config or no host name | not used |
 
 ## `hm update`
 
@@ -294,11 +294,9 @@ bin/hm onboard --host demo-host --hosts-remote https://example.com/hosts.git
 Prints the values a configured host already knows, for an agent following
 "First clone on an OpenBot host" in the repository README: the host slug, the
 config path, the shared root, and the hosts repository remote, plus the
-repository name taken from that remote. It does not print the steps. It fills
-`{{host}}`, `{{config_path}}`, `{{shared_root}}`, `{{hosts_repo}}` and
-`{{hosts_remote}}` from `--host` or `host_name` and this host's config, refuses
-a container id or empty `hosts_remote`, and writes nothing on the host. No
-target host name sits in the template.
+repository name taken from that remote. It does not print the steps. The
+values come from `--host` or `host_name` and this host's config. A container
+id or an empty `hosts_remote` is refused, and the command writes nothing.
 
 ## Failure paths, one command at a time
 

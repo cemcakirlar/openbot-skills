@@ -1,33 +1,17 @@
-"""Print the four values a new host needs, from the template and live config.
+"""Print the four values a new host needs, from this host's config.
 
-`hm onboard --host <name>` reads `references/onboarding-prompt.md` from this
-skill and fills `{{host}}`, `{{config_path}}`, `{{shared_root}}`,
-`{{hosts_repo}}` and `{{hosts_remote}}` from the command line and this host's
-config. The ordered steps stay in the repository README. This command prints
-the filled values and writes nothing on the host.
+`hm onboard --host <name>` prints the host slug, config path, shared root
+and hosts remote, and names the README section "First clone on an OpenBot
+host". The ordered steps stay in that section. This command writes nothing.
 
-Exit codes: 0 rendered, 1 error or bad usage, 2 setup required (missing config
+Exit codes: 0 printed, 1 error or bad usage, 2 setup required (missing config
 or no host name to fill).
 """
 
 import pathlib
-import re
 
 import config
 import docker
-
-TEMPLATE = pathlib.Path(__file__).resolve().parent.parent.parent / "references" / "onboarding-prompt.md"
-PLACEHOLDER = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
-START = "<!-- template:start -->"
-END = "<!-- template:end -->"
-
-
-def _template_text():
-    raw = TEMPLATE.read_text(encoding="utf-8")
-    if START not in raw or END not in raw:
-        raise ValueError("template boundaries are missing")
-    block = raw.split(START, 1)[1].split(END, 1)[0]
-    return block.strip("\n")
 
 
 def _repo_name(remote):
@@ -48,7 +32,7 @@ def run(opts):
 
     host = str(opts.get("host") or data.get("host_name") or "").strip()
     if not host:
-        print(f"{title}\n  ASK: name the host this prompt is for; pass --host <name>\n"
+        print(f"{title}\n  ASK: name the host; pass --host <name>\n"
               "  or set host_name in the config first.\n\nexit 2")
         return 2
     if docker.CONTAINER.match(host):
@@ -75,24 +59,13 @@ def run(opts):
         print(f"{title}\n  hosts_remote {hosts_remote!r} names no repository\n\nexit 1")
         return 1
 
-    values = {
-        "host": host,
-        "config_path": str(pathlib.Path(config.config_path()).expanduser()),
-        "shared_root": shared_root,
-        "hosts_repo": hosts_repo,
-        "hosts_remote": hosts_remote,
-    }
-    try:
-        block = _template_text()
-    except (OSError, ValueError) as exc:
-        print(f"{title}\n  cannot read the template: {exc}\n\nexit 1")
-        return 1
-    rendered = PLACEHOLDER.sub(lambda match: values.get(match.group(1), match.group(0)), block)
-    if "{{" in rendered:
-        left = PLACEHOLDER.search(rendered)
-        name = left.group(1) if left else "placeholder"
-        print(f"{title}\n  the template names {{{{ {name} }}}}, which this command does not fill"
-              "\n\nexit 1")
-        return 1
-    print(rendered)
+    print(
+        'Follow "First clone on an OpenBot host" in the openbot-skills README. '
+        "These values are already known on this host:\n"
+        "\n"
+        f"- host: {host}\n"
+        f"- config path: {pathlib.Path(config.config_path()).expanduser()}\n"
+        f"- shared root: {shared_root}\n"
+        f"- hosts remote: {hosts_remote} (repository {hosts_repo})"
+    )
     return 0
