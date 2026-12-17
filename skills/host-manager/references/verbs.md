@@ -127,7 +127,7 @@ Closes every `host` line and leaves every `owner` line alone.
 - A missing folder is created.
 - A missing repository is cloned from its configured remote. An existing folder
   that is not a clone is reported and left untouched. An agent-scoped repository
-  is checked by the `repo-workspace-gate` sibling first and is cloned only at
+  is checked by the skill's own workspace gate first and is cloned only at
   the agent's own `developer/<repo>` path.
 - A `directives.workspaces` `host` line is closed by carrying the owner's block:
   an `all-follow-older` fleet gets the block replaced in place, a `needs-block`

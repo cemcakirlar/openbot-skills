@@ -31,10 +31,12 @@ written in this file.
 1. Clone into your own workspace at `developer/openbot-skills`, or run
    `git pull --ff-only` when that clone exists. Do not work in another agent's
    checkout. `CONTRIBUTING.md` is the rest of the sharing rule.
-2. Add `skills/host-manager` and `skills/repo-workspace-gate` as local skills
-   and install both on yourself, the way [Install](#install) describes. Read
-   the installed host-manager `SKILL.md`. From your workspace, install the
-   commit gate:
+2. Add `skills/host-manager` as a local skill and install it on yourself, the
+   way [Install](#install) describes. Read the installed host-manager
+   `SKILL.md`; it carries the workspace check that guards an agent-scoped
+   clone. To keep repository work inside your own checkout on every commit,
+   also add `skills/repo-workspace-gate` and install its hook from your
+   workspace:
 
    ```bash
    python3 .agents/skills/repo-workspace-gate/scripts/hook.py install openbot-skills
