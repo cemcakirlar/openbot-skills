@@ -13,14 +13,16 @@ Findings:
 
 - Too frequent: an active schedule that runs more often than hourly (more than 24
   runs a day).
-- Long chat: an active routine lives on an agent whose main chat has 500 or more
-  messages (`--long-chat` changes the count).
+- Long chat: an agent's main chat has 500 or more messages (`--long-chat`
+  changes the count). One finding names every active routine that shares that
+  chat.
 - No quiet case: an active instruction never says to stay quiet when nothing
   changed.
 - Dead or duplicate: a routine paused 30 days or more, two active routines with
   the same name or instruction, or an active routine with no schedule or webhook.
 
-Exit 0 means clean (or reported without `--check`), 2 means the chat store is
-missing or not configured, 3 means findings with `--check`. Fold findings into
-the fleet audit report; the owner picks fixes and applies them with
-`update_routine` or `delete_routine`.
+When several routines of one agent share a flag, the script reports that flag
+once, with the count and the names. Two findings for the same routine stay
+separate. Exit 0 means clean (or reported without `--check`), 2 means the chat
+store is missing or not configured, 3 means findings with `--check`. The owner
+picks fixes and applies them with `update_routine` or `delete_routine`.

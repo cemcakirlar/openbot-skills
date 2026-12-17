@@ -331,6 +331,36 @@ def main():
     expect("routine health flags an active routine on a long chat",
            code == 3 and "long_chat" in text and "501 messages" in text, text)
 
+    second_quiet = quiet + " This one checks a different job."
+    db.execute(
+        "insert into projection_agent_routines values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("r6", "agent-a", "routine-second", second_quiet, 1, "Europe/Istanbul",
+         "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z", "b.sh"))
+    insert_trigger(db, "r6", {"kind": "daily", "time": "12:00"})
+    db.commit()
+    code, _, lines = run(routine_health, ["--check"])
+    long_lines = [line for line in lines
+                  if "[long_chat]" in line and line.startswith("finding: A ")]
+    expect("routine health folds one long chat across that agent's routines",
+           code == 3 and len(long_lines) == 1
+           and "routine-a" in long_lines[0] and "routine-second" in long_lines[0]
+           and "2 active routines" in long_lines[0],
+           " | ".join(long_lines))
+
+    kept = routine_health.fold_same_flag([
+        {"agent_id": "a", "agent": "A", "routine_id": "r1", "routine": "one",
+         "flag": "too_frequent", "detail": "every 5 min", "fix": "slow it"},
+        {"agent_id": "a", "agent": "A", "routine_id": "r1", "routine": "one",
+         "flag": "too_frequent", "detail": "every 10 min", "fix": "slow it"},
+        {"agent_id": "a", "agent": "A", "routine_id": "r2", "routine": "two",
+         "flag": "too_frequent", "detail": "every 2 min", "fix": "slow it"},
+    ])
+    second = [item for item in kept if item["detail"] == "every 10 min"]
+    expect("a second fast schedule stays its own line when the flag is shared",
+           len(kept) == 2 and len(second) == 1 and second[0]["routine_id"] == "r1"
+           and any(item["routine_id"] == "" for item in kept),
+           str(kept))
+
     old = (datetime.datetime.now(datetime.timezone.utc)
            - datetime.timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
     db.execute(

@@ -165,7 +165,8 @@ python3 scripts/routine_health.py --check
 python3 scripts/routine_health.py --json
 ```
 
-Fold findings into the fleet audit report without touching a routine; the owner
+A flag shared by several routines of one agent is already one line. Translate
+that line into the fleet audit report without touching a routine; the owner
 picks fixes and applies them with `update_routine` or `delete_routine`.
 
 ## Routine runs
