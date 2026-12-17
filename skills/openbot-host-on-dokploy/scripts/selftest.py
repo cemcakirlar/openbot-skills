@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline selftest for helper cleanup and command quoting.
+"""Offline selftest for helper cleanup, command quoting and container lookup.
 
     python3 scripts/selftest.py
 
@@ -152,8 +152,68 @@ def status_cases():
     return results
 
 
+def container_lookup_cases():
+    class FakeApi:
+        def __init__(self, answers):
+            self.answers = answers
+            self.asked = []
+
+        def get(self, endpoint, **params):
+            if endpoint != "docker.getContainersByAppNameMatch":
+                raise AssertionError(endpoint)
+            wanted = params.get("appName")
+            self.asked.append(wanted)
+            return self.answers.get(wanted, [])
+
+    results = []
+    legacy = {"name": "compose-forest-openbot-1", "state": "running", "containerId": "legacy"}
+    fixed = {"name": "openbot-demo-home", "state": "running", "containerId": "fixed"}
+    stopped = {"name": "openbot-demo-home", "state": "exited", "containerId": "stopped"}
+
+    api = FakeApi({"compose-forest": [legacy], "openbot-demo-home": [fixed]})
+    found = ops.find_container(api, "compose-forest", "demo-home")
+    results.append(check("legacy appName lookup still wins", found == legacy,
+                         f"got: {found!r}"))
+    results.append(check("appName hit does not query the fallback",
+                         api.asked == ["compose-forest"], f"asked: {api.asked!r}"))
+
+    api = FakeApi({"openbot-demo-home": [fixed]})
+    found = ops.find_container(api, "compose-missing", "demo-home")
+    results.append(check("fixed host container is found when appName has no match",
+                         found == fixed, f"got: {found!r}"))
+    results.append(check("fallback queries the rendered container name",
+                         api.asked == ["compose-missing", "openbot-demo-home"],
+                         f"asked: {api.asked!r}"))
+
+    api = FakeApi({"openbot-demo-home": [stopped, fixed]})
+    found = ops.find_container(api, "compose-missing", "demo-home")
+    results.append(check("running container is preferred", found == fixed,
+                         f"got: {found!r}"))
+
+    api = FakeApi({"openbot-demo-home": [stopped]})
+    found = ops.find_container(api, "compose-missing", "demo-home")
+    results.append(check("stopped fixed container is returned with its state",
+                         found == stopped, f"got: {found!r}"))
+
+    api = FakeApi({})
+    found = ops.find_container(api, "compose-missing", "demo-home")
+    results.append(check("no container returns None", found is None,
+                         f"got: {found!r}"))
+
+    api = FakeApi({"compose-forest": [legacy], "openbot-demo-home": [stopped]})
+    listed = ops.list_containers(api, "compose-forest", "demo-home")
+    results.append(check("delete check sees both appName and fixed containers",
+                         listed == [legacy, stopped], f"got: {listed!r}"))
+
+    api = FakeApi({"compose-forest": [legacy], "openbot-demo-home": [legacy]})
+    listed = ops.list_containers(api, "compose-forest", "demo-home")
+    results.append(check("delete check deduplicates a container returned twice",
+                         listed == [legacy], f"got: {listed!r}"))
+    return results
+
+
 def main():
-    results = quoting_cases() + status_cases()
+    results = quoting_cases() + status_cases() + container_lookup_cases()
     failed = [item for item in results if not item]
     print(f"selftest: {len(results) - len(failed)}/{len(results)} case(s) ok")
     return 1 if failed else 0

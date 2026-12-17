@@ -169,7 +169,7 @@ def resolve_compose(api, cfg, app_name=None, compose_id=None):
 def resolve_target(api, cfg, app_name=None, compose_id=None):
     """Find the compose app by name or id, and the container it runs."""
     compose = resolve_compose(api, cfg, app_name, compose_id)
-    container = ops.find_container(api, compose["appName"])
+    container = ops.find_container(api, compose.get("appName"), compose.get("name"))
     if not container:
         die(f"no container found for app '{compose['appName']}'; deploy it first")
     return compose, container
@@ -225,22 +225,27 @@ def cmd_create(args):
     app_name = record.get("appName")
     print(f"  composeId {compose_id}")
     print(f"  appName   {app_name}")
-    print(f"  container {app_name}-{service_name}-1")
     print(f"  volume    {app_name}_openbot_data")
 
     status = record.get("composeStatus")
+    container = None
     if args.deploy:
         print(f"deploying, waiting up to {args.wait} minutes")
         api.post("compose.deploy", {"composeId": compose_id})
         status, record = wait_for_deploy(api, compose_id, args.wait)
         app_name = record.get("appName") or app_name
+        container = ops.find_container(api, app_name, name) if app_name else None
+        if container:
+            print(f"  container {container.get('name')} ({container.get('state')})")
+        else:
+            print("  container not found after deploy")
 
     result = {"name": name, "composeId": compose_id, "appName": app_name,
               "composeStatus": status,
-              "container": f"{app_name}-{service_name}-1" if app_name else None,
+              "container": (container or {}).get("name") or (
+                  f"{app_name}-{service_name}-1" if app_name else None),
               "volume": f"{app_name}_openbot_data" if app_name else None}
     if args.deploy:
-        container = ops.find_container(api, app_name) if app_name else None
         result["running"] = bool(container and container.get("state") == "running")
         result["containerId"] = (container or {}).get("containerId")
     if args.json:
@@ -462,7 +467,7 @@ def cmd_delete(args):
     app_name = compose.get("appName")
     name = compose.get("name")
     if args.logout:
-        container = ops.find_container(api, app_name) if app_name else None
+        container = ops.find_container(api, app_name, name) if app_name else None
         if container and container.get("state") == "running":
             service_name = args.service_name or cfg["service_name"]
             work_dir = cfg["container_work_dir"]
@@ -487,8 +492,7 @@ def cmd_delete(args):
             if exc.status != 404:
                 raise
             gone = True
-        containers = (api.get("docker.getContainersByAppNameMatch", appName=app_name)
-                      if app_name else [])
+        containers = ops.list_containers(api, app_name, name) if app_name else []
         if gone and not containers:
             break
         time.sleep(2)

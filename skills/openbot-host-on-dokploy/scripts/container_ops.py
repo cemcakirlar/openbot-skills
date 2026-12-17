@@ -22,14 +22,49 @@ def helper_paths(work_dir):
     }
 
 
-def find_container(api, app_name):
-    containers = api.get("docker.getContainersByAppNameMatch", appName=app_name)
-    if not containers:
-        return None
-    for container in containers:
-        if container.get("state") == "running":
-            return container
-    return containers[0]
+def container_names(app_name, name=None):
+    """Names the panel may know one compose app's container by.
+
+    Docker Compose names an unnamed container from Dokploy's generated appName,
+    while the rendered host template sets container_name to openbot-<host>.
+    """
+    names = []
+    if app_name:
+        names.append(app_name)
+    if name:
+        fixed = f"openbot-{name}"
+        if fixed not in names:
+            names.append(fixed)
+    return names
+
+
+def list_containers(api, app_name, name=None):
+    """Every container the panel reports for either candidate name, deduplicated."""
+    found = []
+    seen = set()
+    for wanted in container_names(app_name, name):
+        containers = api.get("docker.getContainersByAppNameMatch", appName=wanted) or []
+        for container in containers:
+            key = container.get("containerId") or container.get("name")
+            if key is not None and key in seen:
+                continue
+            if key is not None:
+                seen.add(key)
+            found.append(container)
+    return found
+
+
+def find_container(api, app_name, name=None):
+    """Find the app's container under the generated appName, then the fixed name."""
+    for wanted in container_names(app_name, name):
+        containers = api.get("docker.getContainersByAppNameMatch", appName=wanted) or []
+        if not containers:
+            continue
+        for container in containers:
+            if container.get("state") == "running":
+                return container
+        return containers[0]
+    return None
 
 
 def write_file(api, container_id, path, content):
