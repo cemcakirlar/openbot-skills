@@ -18,6 +18,7 @@ import pathlib
 import config
 import docker
 import identity
+import publish
 import register
 import schema
 import state
@@ -207,6 +208,7 @@ def run(opts):
     if code != 0:
         return fail(f"  git add failed: {output[:200]}")
     code, output = docker._git(repo, "diff", "--cached", "--quiet", "--", host_rel.as_posix())
+    message = ""
     if code == 0:
         print("\nno tracked change to commit")
     else:
@@ -218,12 +220,17 @@ def run(opts):
         print(f"\n{_line('signed', ident['name'] + ' <' + ident['email'] + '>')}")
         print(_line("committed", message))
 
-    pushed, problem = ("", "")
-    if push:
-        pushed, problem = docker._push(repo, identity_args)
-        print(_line("pushed", pushed or "no"))
-    else:
+    problem = ""
+    if not push:
         print(_line("pushed", "no, the commit stays local; --push sends it"))
+    elif not message:
+        print(_line("pushed", "no, nothing new to publish"))
+    else:
+        label, url, problem = publish.offer(
+            repo, host, "prepare", message, ident["name"], identity_args)
+        print(_line("pushed", label or "no"))
+        if url:
+            print(_line("request", url))
 
     if problem:
         print(f"\n{problem}\nthe files are committed here, the remote does not have them yet")

@@ -369,25 +369,15 @@ The file itself, from that run:
 `{shared_root}` survived as a token, and so would `{me_folder}`, so the file
 describes a rule for every machine rather than one machine's folder.
 
-### Push, including a rejection
+### Push
 
-```text
-$ bin/hm register --name <host> --force --push
-  pushed     origin
-exit 0
-$ git -C <remote> log --oneline -1
-3ddf1ac hosts: register <host>
-
-# another clone pushes a commit first, then this host registers again
-$ bin/hm register --name <host> --force --push
-  written    hosts/<host>/host.json
-  committed  hosts: register <host>
-  pushed     origin, after one rebase
-exit 0
-$ git -C <remote> log --oneline -2
-a1378c0 hosts: register <host>
-3d57128 other: a file
-```
+`--push` does not move the remote main branch. The commit goes to
+`<host>/register`, the hosts clone's `scripts/doctor.py` has to pass, and one
+pull request is opened or updated. A second push for that branch edits the
+open request. A failing doctor pushes nothing. `scripts/selftest.py` proves
+this on a throwaway remote: the remote main tip stays put, the topic branch is
+what moves, and a red doctor does not update that branch. The runs above did
+not use `--push`.
 
 ### No flags on the second run
 

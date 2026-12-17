@@ -3,9 +3,10 @@
 One direction, one folder: `hosts/<host>/agents/<slug>/...` is written from the
 live server, and nothing outside that folder is read or written. The profile
 comes from the OpenBot store read-only; the rules, notes, lock file, avatar and
-workspace scripts come from the server's own files. `sync` commits its folder
-and pushes only with `--push`; `check` compares without writing and exits 3 on
-drift. Exit 0 ok, 1 error or refused, 2 setup required, 3 drift from check.
+workspace scripts come from the server's own files. `sync` commits its folder.
+`--push` opens or updates one pull request on `<host>/agents` and does not push
+main. `check` compares without writing and exits 3 on drift. Exit 0 ok, 1 error
+or refused, 2 setup required, 3 drift from check.
 """
 
 import hashlib
@@ -18,6 +19,7 @@ import subprocess
 import config
 import identity
 import probe
+import publish
 
 AGENT_FIELDS = (
     "id",
@@ -233,20 +235,6 @@ def _git(repo, *args):
     return done.returncode, done.stdout.decode("utf-8", "replace").strip()
 
 
-def _push(repo, identity_args=()):
-    code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
-    if code == 0:
-        return "origin", ""
-    first = output
-    code, output = _git(repo, *identity_args, "pull", "--rebase", "--quiet")
-    if code != 0:
-        return "", f"push rejected and the rebase failed: {output[:200] or first[:200]}"
-    code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
-    if code == 0:
-        return "origin, after one rebase", ""
-    return "", f"push failed: {output[:200]}"
-
-
 def _apply(repo, relative, desired, writes, deletes):
     root = repo / relative
     for path in deletes:
@@ -362,10 +350,13 @@ def run(opts):
     print(line("signed", f"{ident['name']} <{ident['email']}>"))
     print(line("committed", message))
 
-    pushed, problem = ("", "")
+    problem = ""
     if push:
-        pushed, problem = _push(repo, identity_args)
-        print(line("pushed", pushed or "no"))
+        label, url, problem = publish.offer(
+            repo, host, "agents", message, ident["name"], identity_args)
+        print(line("pushed", label or "no"))
+        if url:
+            print(line("request", url))
     else:
         print(line("pushed", "no, the commit stays local; --push sends it"))
     if problem:

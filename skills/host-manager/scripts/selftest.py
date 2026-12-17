@@ -38,6 +38,7 @@ import identity  # noqa: E402
 import journal  # noqa: E402
 import onboard  # noqa: E402
 import prepare  # noqa: E402
+import publish  # noqa: E402
 import probe  # noqa: E402
 import register  # noqa: E402
 import setup as setup_script  # noqa: E402
@@ -942,6 +943,145 @@ def main():
     expect("onboard without config exits 2 with the setup command",
            code == 2 and "scripts/setup.py" in body, body)
 
+    # --push opens one pull request and leaves the remote main branch untouched.
+    publish_root = tmp / "publish"
+    remote = publish_root / "remote.git"
+    clone = publish_root / "clone"
+    bin_dir = publish_root / "bin"
+    bin_dir.mkdir(parents=True)
+    gh_log = publish_root / "gh.log"
+    gh_state = publish_root / "gh.json"
+    gh_log.write_text("", encoding="utf-8")
+    gh_state.write_text("[]", encoding="utf-8")
+    (bin_dir / "gh").write_text(
+        "#!" + "/" + "usr/bin/env python3\n"
+        "import json, os, sys\n"
+        "from pathlib import Path\n"
+        "log = Path(os.environ['HM_GH_LOG'])\n"
+        "state_path = Path(os.environ['HM_GH_STATE'])\n"
+        "args = sys.argv[1:]\n"
+        "log.write_text(log.read_text() + ' '.join(args) + '\\n')\n"
+        "state = json.loads(state_path.read_text() or '[]')\n"
+        "def flag(name):\n"
+        "    if name in args:\n"
+        "        return args[args.index(name) + 1]\n"
+        "    return ''\n"
+        "if args[:2] == ['pr', 'list']:\n"
+        "    rows = [row for row in state if row['head'] == flag('--head')\n"
+        "            and row['base'] == flag('--base') and row['state'] == 'open']\n"
+        "    print(json.dumps([{'number': row['number'], 'url': row['url']} for row in rows]))\n"
+        "    sys.exit(0)\n"
+        "if args[:2] == ['pr', 'create']:\n"
+        "    number = len(state) + 1\n"
+        "    url = 'https://example.com/hosts/pull/%d' % number\n"
+        "    state.append({'number': number, 'url': url, 'head': flag('--head'),\n"
+        "                  'base': flag('--base'), 'body': flag('--body'), 'state': 'open'})\n"
+        "    state_path.write_text(json.dumps(state))\n"
+        "    print(url)\n"
+        "    sys.exit(0)\n"
+        "if args[:2] == ['pr', 'edit']:\n"
+        "    number = int(args[2])\n"
+        "    for row in state:\n"
+        "        if row['number'] == number:\n"
+        "            row['body'] = flag('--body')\n"
+        "    state_path.write_text(json.dumps(state))\n"
+        "    sys.exit(0)\n"
+        "sys.stderr.write('unexpected gh args\\n')\n"
+        "sys.exit(2)\n",
+        encoding="utf-8")
+    os.chmod(bin_dir / "gh", 0o755)
+
+    def git_publish(repo, *args):
+        return subprocess.run(["git", "-C", str(repo), *args],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+
+    def publish_rev(repo, ref):
+        done = git_publish(repo, "rev-parse", "--verify", ref)
+        return done.stdout.decode().strip() if done.returncode == 0 else ""
+
+    remote.mkdir(parents=True)
+    git_publish(remote, "init", "--bare", "-q", "-b", "main")
+    clone.mkdir(parents=True)
+    git_publish(clone, "init", "-q", "-b", "main")
+    git_publish(clone, "remote", "add", "origin", str(remote))
+    git_publish(clone, "config", "user.name", "Selftest")
+    git_publish(clone, "config", "user.email", "selftest")
+    git_publish(clone, "config", "commit.gpgsign", "false")
+    (clone / "scripts").mkdir()
+    (clone / "scripts" / "doctor.py").write_text("import sys\nsys.exit(0)\n", encoding="utf-8")
+    (clone / "README").write_text("fixture\n", encoding="utf-8")
+    git_publish(clone, "add", "-A")
+    git_publish(clone, "commit", "-q", "-m", "fixture")
+    git_publish(clone, "push", "--quiet", "origin", "main")
+    base_sha = publish_rev(remote, "refs/heads/main")
+    note = clone / "hosts" / "demo-host" / "agents" / "note.txt"
+    note.parent.mkdir(parents=True)
+    note.write_text("one\n", encoding="utf-8")
+    git_publish(clone, "add", "-A")
+    git_publish(clone, "commit", "-q", "-m", "hosts: sync demo-host agents")
+    identity_args = ("-c", "user.name=Nora",
+                     "-c", "user.email=" + "nora" + "@" + "demo-host.example.com")
+    saved_path = os.environ.get("PATH", "")
+    os.environ["PATH"] = str(bin_dir) + os.pathsep + saved_path
+    os.environ["HM_GH_LOG"] = str(gh_log)
+    os.environ["HM_GH_STATE"] = str(gh_state)
+    try:
+        label, url, problem = publish.offer(
+            clone, "demo-host", "agents", "hosts: sync demo-host agents", "Nora", identity_args)
+        remote_branch = publish_rev(remote, "refs/heads/demo-host/agents")
+        expect("publish opens one request and leaves remote main untouched",
+               problem == "" and label == "demo-host/agents"
+               and url == "https://example.com/hosts/pull/1"
+               and publish_rev(remote, "refs/heads/main") == base_sha
+               and remote_branch != ""
+               and publish_rev(clone, "HEAD") == base_sha
+               and note.read_text(encoding="utf-8") == "one\n",
+               problem or url)
+        pulls = json.loads(gh_state.read_text(encoding="utf-8"))
+        expect("publish body names the agent and the host",
+               len(pulls) == 1 and pulls[0]["body"].startswith("from:nora@demo-host\n")
+               and pulls[0]["head"] == "demo-host/agents",
+               pulls[0]["body"][:80] if pulls else "")
+        note.write_text("two\n", encoding="utf-8")
+        git_publish(clone, "add", "-A")
+        git_publish(clone, "commit", "-q", "-m", "hosts: sync demo-host agents")
+        label, url, problem = publish.offer(
+            clone, "demo-host", "agents", "hosts: sync demo-host agents", "Nora", identity_args)
+        log = gh_log.read_text(encoding="utf-8")
+        pulls = json.loads(gh_state.read_text(encoding="utf-8"))
+        shown = publish_rev(remote, "refs/heads/demo-host/agents")
+        tip = git_publish(remote, "show", "refs/heads/demo-host/agents:hosts/demo-host/agents/note.txt")
+        expect("a second publish updates the open request and still skips main",
+               problem == "" and url == "https://example.com/hosts/pull/1"
+               and log.count("pr create") == 1 and log.count("pr edit") == 1
+               and len(pulls) == 1
+               and publish_rev(remote, "refs/heads/main") == base_sha
+               and shown != remote_branch
+               and tip.stdout.decode() == "two\n"
+               and note.read_text(encoding="utf-8") == "two\n",
+               problem or log)
+        published = shown
+        (clone / "scripts" / "doctor.py").write_text(
+            "import sys\nsys.exit(1)\n# DOCTOR_RED\n", encoding="utf-8")
+        git_publish(clone, "add", "-A")
+        git_publish(clone, "commit", "-q", "-m", "hosts: sync demo-host agents")
+        label, url, problem = publish.offer(
+            clone, "demo-host", "agents", "hosts: sync demo-host agents", "Nora", identity_args)
+        local_doctor = git_publish(clone, "show", "refs/heads/demo-host/agents:scripts/doctor.py")
+        expect("a red doctor does not update the remote branch or main",
+               label == "" and url == "" and "doctor" in problem
+               and publish_rev(remote, "refs/heads/main") == base_sha
+               and publish_rev(remote, "refs/heads/demo-host/agents") == published
+               and publish_rev(clone, "HEAD") == base_sha
+               and "DOCTOR_RED" not in (clone / "scripts" / "doctor.py").read_text(encoding="utf-8")
+               and "DOCTOR_RED" in local_doctor.stdout.decode()
+               and gh_log.read_text(encoding="utf-8").count("pr create") == 1,
+               problem)
+    finally:
+        os.environ["PATH"] = saved_path
+        os.environ.pop("HM_GH_LOG", None)
+        os.environ.pop("HM_GH_STATE", None)
+
     shutil.rmtree(tmp, ignore_errors=True)
     if previous_agent_id is None:
         os.environ.pop("OPENBOT_AGENT_ID", None)
@@ -953,7 +1093,7 @@ def main():
     if failed:
         print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
         return 1
-    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker, prepare, onboard, workspace gate and agents checks")
+    print(f"selftest: {len(cases)} case(s) ok, directives, OpenBot, dashboard, docker, prepare, onboard, publish, workspace gate and agents checks")
     return 0
 
 

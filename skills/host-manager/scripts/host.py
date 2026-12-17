@@ -73,7 +73,8 @@ def main(argv):
     parser.add_argument("--repo", metavar="PATH", help="prepare/register/docker: the hosts repository clone")
     parser.add_argument("--remote", metavar="URL", help="register: open the clone from this URL")
     parser.add_argument("--hosts-remote", metavar="URL", help="onboard: hosts repository remote printed with the four values")
-    parser.add_argument("--push", action="store_true", help="prepare/register/docker render: send the commit to origin")
+    parser.add_argument("--push", action="store_true",
+                        help="open or update one pull request on <host>/<topic>; does not push main")
     parser.add_argument("--force", action="store_true", help="prepare/register: overwrite a differing file")
     parser.add_argument("--message", metavar="TEXT", help="agents sync: commit message override")
     parser.add_argument("--os", dest="os_code", choices=OS_CODES,
