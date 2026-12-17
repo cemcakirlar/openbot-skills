@@ -36,18 +36,19 @@ paths; never borrow a path or host name from another machine.
    bin/hm agents sync --push
    ```
 
-   It rewrites only hosts/<name>/agents/, commits that folder and pushes to the
-   clone's origin. On a real sync it exits 0 and prints the commit message and
-   whether the push went out.
+   It rewrites only hosts/<name>/agents/ and commits that folder. `--push`
+   opens or updates one pull request on `<host>/agents`. It does not push main
+   and it does not merge. On a real sync it exits 0 and prints the commit
+   message, the branch, and a `request` line with the pull request URL.
 
 2. If it exits 0 and printed `in sync: nothing to write or remove`, call
    `openbot.routine_no_update` and send no message.
 
-3. If it exits 0 after syncing and pushing, call `openbot.routine_no_update` and
-   send one short Turkish line: how many agent folders were written and that the
-   hosts repository has the new commit.
+3. If it exits 0 after syncing, call `openbot.routine_no_update` and send one
+   short Turkish line: how many agent folders were written, and the pull
+   request URL from the `request` line. Do not merge.
 
 4. On a nonzero exit, send one short Turkish sentence with the error line the
-   command printed (a missing config, a secret refusal, or a failed push) and
-   stop. Do not edit files, do not retry with another path, and never write to
-   host.json or docker.
+   command printed (a missing config, a secret refusal, a red doctor, or a
+   failed publish) and stop. Do not edit files, do not retry with another
+   path, and never write to host.json or docker.

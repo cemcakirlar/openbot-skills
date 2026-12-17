@@ -154,7 +154,7 @@ routine can loop on it safely.
 
 ```bash
 bin/hm prepare --host test01         # declare a new host, commit host.json + docker folder
-bin/hm prepare --host test01 --push  # the same, then send the commit to origin
+bin/hm prepare --host test01 --push  # the same, then open or update one pull request
 bin/hm prepare --host test01 --dry-run
 bin/hm prepare --host test01 --force # overwrite a differing host.json
 bin/hm prepare --host test01 --os linux --runtime docker --agents-root ~/OpenBot/Agents --shared-root ~/OpenBot/Shared
@@ -164,8 +164,8 @@ The pre-registration path for a host that cannot run `hm register` yet. It
 writes the empty first state of `hosts/<name>/host.json` (`schema 2`, no repos,
 accounts or parked checks) and, when `runtime` is `docker`, renders
 `hosts/<name>/docker/` from `templates/docker/` in the same call. Both land in
-one commit, `hosts: prepare <name>`, and `--push` is opt-in like the other
-commands.
+one commit, `hosts: prepare <name>`. `--push` publishes that commit on
+`<host>/prepare`. See Publishing with `--push`.
 
 - `--host <name>` is required: the target is a new host, never this machine's
   hostname guessed from a container id.
@@ -186,7 +186,7 @@ commands.
 
 ```bash
 bin/hm register                      # export this host, commit one file, keep it local
-bin/hm register --push               # the same, then send the commit to origin
+bin/hm register --push               # the same, then open or update one pull request
 bin/hm register --name demo-host        # the slug to write, when the hostname is no name
 bin/hm register --repo <path>        # the clone to write into
 bin/hm register --remote <url>       # open that clone from this remote, when it is absent
@@ -232,8 +232,8 @@ nothing is written, because a record nobody can check is not a record.
   clone stays a rule for every workspace instead of one agent's fixed path.
 - **The commit** carries one path, `hosts: register <name>`, so unrelated work in
   that clone stays out of it.
-- **The push** is opt-in. A rejection gets one `pull --rebase` retry, then git's
-  own line: the commit stays local and the exit code is 1.
+- **The push** is opt-in and follows Publishing with `--push` below. The branch
+  is `<host>/register`. A failure exits 1 and does not push main.
 - **Bootstrap keys** are remembered in the config after a successful run, the
   slug, the clone and its remote, so the next run needs no flags.
 - **A container hostname** (twelve hex characters) is refused with an instruction
@@ -245,7 +245,7 @@ nothing is written, because a record nobody can check is not a record.
 ```bash
 bin/hm docker render --host demo-host          # write hosts/demo-host/docker/ from templates/docker
 bin/hm docker render --host demo-host --dry-run
-bin/hm docker render --host demo-host --push
+bin/hm docker render --host demo-host --push   # open or update one pull request
 bin/hm docker check                         # every host in the clone
 bin/hm docker check --host demo-host
 ```
@@ -270,8 +270,9 @@ is refused, and so is a host that has not registered. `--host` defaults to
   there is refused and named, never deleted. When everything already matches the
   output is `already rendered, no change` and no commit is made.
 - **The commit carries one folder**, `hosts: render docker for <name>`, and is
-  created only when tracked files changed; `--push` sends it with the same one
-  rebase retry as `register`. `--dry-run` prints the plan and writes nothing.
+  created only when tracked files changed. `--push` publishes it on
+  `<host>/docker`. See Publishing with `--push`. `--dry-run` prints the plan
+  and writes nothing.
 - **`check` never writes.** It renders every docker host in memory and compares
   file for file: a missing folder, missing file, out-of-date file, unexpected
   file or subfolder is one drift line. A native host that carries a `docker/`
@@ -308,7 +309,7 @@ id or an empty `hosts_remote` is refused, and the command writes nothing.
 | an unknown config key | ignored | under `UNEXPECTED` | ignored | not exported |
 | no hosts repository | not touched | not touched | not touched | names the path and `--remote` |
 | no schema in the clone | not touched | not touched | not touched | names the missing file, writes nothing |
-| a push rejected | not applicable | not applicable | not applicable | one rebase retry, then exit 1 |
+| publishing with --push failed | not applicable | not applicable | not applicable | no pull request, exit 1; main is not pushed |
 | directives missing or empty scaffold | not touched | drift under `owner` with the `--directives empty` or `--directives sample:<name>` command | left alone | not exported |
 | directives split or broken | not touched | drift under `owner`, names the workspace | left alone | not exported |
 | directives older or missing block | not touched | drift under `host`, fix `hm apply` | block carried or inserted | not exported |
@@ -322,12 +323,13 @@ template or repository errors and 3 on any drift line.
 ## Commit identity
 
 Every command that commits (`register`, `prepare`, `docker render`, `agents
-sync`) signs its commit, and the rebase retry in `--push`, with the running
-agent's profile name and an email built from `agent_email_pattern`: `{agent}`
-is the profile name slugged and `{host}` is the host slug. The values are
-passed to git as `-c user.name=... -c user.email=...`; `~/.gitconfig.d`, a
-repository-local identity and the global git identity are neither read nor
-written. The same two `-c` values sign a manual commit by the agent.
+sync`) signs its commit with the running agent's profile name and an email
+built from `agent_email_pattern`: `{agent}` is the profile name slugged and
+`{host}` is the host slug. The values are passed to git as
+`-c user.name=... -c user.email=...`; `~/.gitconfig.d`, a repository-local
+identity and the global git identity are neither read nor written. The same
+two `-c` values sign the rebase inside `--push` and a manual commit by the
+agent. The author already on the commit stays.
 
 A missing or invalid `agent_email_pattern` exits 2 with the
 `scripts/setup.py --set agent_email_pattern=...` command before anything is
@@ -340,7 +342,7 @@ the OpenBot store.
 
 ```bash
 bin/hm agents sync             # write hosts/<name>/agents/, commit locally
-bin/hm agents sync --push      # the same, then push to origin
+bin/hm agents sync --push      # the same, then open or update one pull request
 bin/hm agents sync --dry-run   # print the plan, write nothing
 bin/hm agents check            # compare only, exit 3 on drift
 ```
@@ -358,7 +360,29 @@ tracked file. The command reads no other host folder and never touches
 Files are compared byte for byte before anything is written. A run with no
 change prints `in sync: nothing to write or remove` and makes no commit. A
 secret-looking file name or token stops the run with exit 1 before any write.
-A push rejection gets one rebase retry, then reports the error; the local commit
-stays until the remote has it. The commit is scoped to `hosts/<name>/agents/`
-alone, and signs with the running agent's identity from the Commit identity
-section above.
+`--push` publishes the commit on `<host>/agents`. See Publishing with `--push`.
+The commit is scoped to `hosts/<name>/agents/` alone, and signs with the
+running agent's identity from the Commit identity section above.
+
+## Publishing with `--push`
+
+`register`, `prepare`, `docker render` and `agents sync` commit locally either
+way. `--push` does not push `main`. It moves that commit onto `<host>/<topic>`
+(`register`, `prepare`, `docker` or `agents`), fetches `origin/main`, and
+rebases the branch onto it. Two hosts never share a branch.
+
+`scripts/doctor.py` in the hosts clone then runs on that commit. A missing
+doctor or a failing one prints the failure, pushes nothing and exits 1. The
+commit stays on the local branch. The working tree does not keep this topic's
+new files, so the next run still sees the drift.
+
+A green doctor pushes `<host>/<topic>` only. An open pull request for that
+branch has its body updated; a second one is not opened. The body starts with
+`from:<agent>@<host>` taken from the running agent's name. Nothing is merged.
+A rejected update of that branch rebases onto `origin/main` once and retries
+with `--force-with-lease` for that branch only.
+
+No file difference still prints `in sync` or `already ... no change` and does
+not open a request. Without `--push` the commit stays local. Other uncommitted
+changes outside that host's published files stop the publish and leave the
+commit local.

@@ -17,6 +17,7 @@ import subprocess
 
 import config
 import identity
+import publish
 import schema
 
 SCHEMA_VERSION = 2
@@ -127,21 +128,6 @@ def _remember(data, name, repo, remote):
     if not changed:
         return None
     return config.save(values)
-
-
-def _push(repo, identity_args=()):
-    """One push, one rebase retry. A failure is returned, never hidden."""
-    code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
-    if code == 0:
-        return "origin", ""
-    first = output
-    code, output = _git(repo, *identity_args, "pull", "--rebase", "--quiet")
-    if code != 0:
-        return "", f"push rejected and the rebase failed: {output[:200] or first[:200]}"
-    code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
-    if code == 0:
-        return "origin, after one rebase", ""
-    return "", f"push failed: {output[:200] or first[:200]}"
 
 
 def run(opts):
@@ -263,10 +249,14 @@ def run(opts):
     print(_line("signed", f"{ident['name']} <{ident['email']}>"))
     print(_line("committed", f"hosts: register {name}"))
 
-    pushed, problem = ("", "")
+    message = f"hosts: register {name}"
+    problem = ""
     if push:
-        pushed, problem = _push(repo, identity_args)
-        print(_line("pushed", pushed or "no"))
+        label, url, problem = publish.offer(
+            repo, name, "register", message, ident["name"], identity_args)
+        print(_line("pushed", label or "no"))
+        if url:
+            print(_line("request", url))
     else:
         print(_line("pushed", "no, the commit stays local; --push sends it"))
 

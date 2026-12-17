@@ -21,6 +21,7 @@ import subprocess
 
 import config
 import identity
+import publish
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
 CONTAINER = re.compile(r"^[0-9a-f]{12}$")
@@ -49,21 +50,6 @@ def _run(command, timeout):
 
 def _git(repo, *args):
     return _run(["git", "-C", str(repo), *args], 120)
-
-
-def _push(repo, identity_args=()):
-    """One push, one rebase retry. A failure is returned, never hidden."""
-    code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
-    if code == 0:
-        return "origin", ""
-    first = output
-    code, output = _git(repo, *identity_args, "pull", "--rebase", "--quiet")
-    if code != 0:
-        return "", f"push rejected and the rebase failed: {output[:200] or first[:200]}"
-    code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
-    if code == 0:
-        return "origin, after one rebase", ""
-    return "", f"push failed: {output[:200] or first[:200]}"
 
 
 def _line(key, value):
@@ -333,6 +319,7 @@ def render(opts):
     if code != 0:
         return fail(f"  git add failed: {output[:200]}")
     code, output = _git(repo, "diff", "--cached", "--quiet", "--", relative.as_posix())
+    message = ""
     if code == 0:
         print("\nno tracked change to commit")
     else:
@@ -344,12 +331,17 @@ def render(opts):
         print(f"\n{_line('signed', ident['name'] + ' <' + ident['email'] + '>')}")
         print(_line("committed", message))
 
-    pushed, problem = ("", "")
-    if push:
-        pushed, problem = _push(repo, identity_args)
-        print(_line("pushed", pushed or "no"))
-    else:
+    problem = ""
+    if not push:
         print(_line("pushed", "no, the commit stays local; --push sends it"))
+    elif not message:
+        print(_line("pushed", "no, nothing new to publish"))
+    else:
+        label, url, problem = publish.offer(
+            repo, host, "docker", message, ident["name"], identity_args)
+        print(_line("pushed", label or "no"))
+        if url:
+            print(_line("request", url))
 
     if problem:
         print(f"\n{problem}\nthe files are committed here, the remote does not have them yet")

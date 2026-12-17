@@ -35,10 +35,10 @@ bin/hm onboard --host <name>  # print the four values a new host needs; the step
 1. `hm update` then `hm verify`: verify prints DECLARED, DRIFT and UNEXPECTED, exits 0 when clean and 3 on drift. Each drift line names its lane: `host` is closed by `hm apply`; `owner` is tried by the agent when it needs no `sudo`, secret or decision (`references/owner-fixes.md`), then verified again. `--no-record` skips history.
 2. `hm apply` closes the `host` lane: folders, clones, declared version, and the standing directives block where carrying it is safe. No packages. `hm apply --only directives` closes that group alone.
 3. After `hm apply`, try the remaining owner fixes in `references/owner-fixes.md` and re-run `hm verify`; send only genuine blockers with the failing command.
-4. `hm prepare --host <name>` declares a host before it exists: empty first-state hosts/<name>/host.json plus its rendered docker folder for a docker host, checked against the clone schema and committed once. The host's own `hm register` confirms it.
-5. `hm register` runs only when the owner asks, on a clean host: it exports this host's config into hosts/<name>/host.json, checks the clone schema, commits that one file and pushes only with `--push`. A differing file is shown as a diff until `--force`; it reads no other host's file.
-6. `hm docker render --host <name>` fills hosts/<name>/docker for one docker host from templates/docker and commits it; `hm docker check` writes nothing and exits 3 on drift.
-7. `hm agents sync` copies this host's agent workspaces into hosts/<name>/agents/<slug> (profile from the OpenBot store read-only, AGENTS.md, notes, lock file, avatar and workspace scripts), commits that folder and pushes only with `--push`; `hm agents check` writes nothing and exits 3 on drift. It never touches host.json or docker.
+4. `hm prepare --host <name>` declares a host before it exists: empty first-state hosts/<name>/host.json plus its rendered docker folder for a docker host, checked against the clone schema and committed once. `--push` opens or updates one pull request on `<host>/prepare` and does not push main. The host's own `hm register` confirms it.
+5. `hm register` runs only when the owner asks, on a clean host: it exports this host's config into hosts/<name>/host.json, checks the clone schema, and commits that one file. `--push` opens or updates one pull request on `<host>/register` and does not push main. A differing file is shown as a diff until `--force`; it reads no other host's file.
+6. `hm docker render --host <name>` fills hosts/<name>/docker for one docker host from templates/docker and commits it. `--push` opens or updates one pull request on `<host>/docker` and does not push main. `hm docker check` writes nothing and exits 3 on drift.
+7. `hm agents sync` copies this host's agent workspaces into hosts/<name>/agents/<slug> (profile from the OpenBot store read-only, AGENTS.md, notes, lock file, avatar and workspace scripts) and commits that folder. `--push` opens or updates one pull request on `<host>/agents` and does not push main. `hm agents check` writes nothing and exits 3 on drift. It never touches host.json or docker.
 
 ## Setup
 
@@ -73,7 +73,7 @@ so an unchanged host costs no model turn. Run `--plan`, `--gate <slug> <workspac
 
 The `host-manager-agents-sync` routine runs daily at 08:45 Europe/Istanbul; its gate wakes the
 agent only when the agents folder in the hosts clone differs, then the agent runs
-`bin/hm agents sync --push` and reports briefly.
+`bin/hm agents sync --push` and reports the pull request in one line. It does not merge.
 
 A new or rebuilt host also gets the `Skill config'leri` report page from
 `scripts/skill_configs_page.py` and its `host-manager-skill-configs-refresh` routine. Both ship
