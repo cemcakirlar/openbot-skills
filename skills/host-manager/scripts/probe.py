@@ -14,6 +14,7 @@ import subprocess
 from datetime import datetime, timezone
 
 import report
+import config
 
 VERSION = re.compile(r"\d+(?:\.\d+)*")
 TIMEOUT = 10
@@ -131,9 +132,7 @@ CHAT_TABLES = ("projection_agents", "projection_threads", "projection_thread_mes
 
 
 def chat_store_path(data):
-    if data.get("chat_db_path"):
-        return pathlib.Path(data["chat_db_path"])
-    return openbot_dir() / "openbot.db"
+    return config.chat_store_path(data)
 
 
 def chat_store(item, data):
@@ -258,12 +257,9 @@ def account(entry):
     )
 
 
-def openbot_dir():
-    """Where this OpenBot keeps its own state, which the dashboard lives in."""
-    override = os.environ.get("OPENBOT_CONFIG_DIR")
-    if override:
-        return pathlib.Path(override).expanduser()
-    return pathlib.Path("~/.config/OpenBot").expanduser()
+def openbot_dir(data=None):
+    """Where this OpenBot keeps its own state, read from the host record."""
+    return config.openbot_dir(data)
 
 
 def dashboard(item):
@@ -309,7 +305,7 @@ def dashboard_content(item, data):
     except ValueError as exc:
         return report.line(item["id"], "unverified", str(exc), lane, fix)
 
-    store = openbot_dir() / DASHBOARD_PAGES
+    store = openbot_dir(data) / DASHBOARD_PAGES
     if not store.is_file():
         return report.line(
             item["id"], "unverified", f"no OpenBot dashboard store at {store}", lane,

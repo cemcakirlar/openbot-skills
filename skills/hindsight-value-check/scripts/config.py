@@ -21,12 +21,14 @@ Values are never guessed: a missing file is reported, not filled in.
 import json
 import os
 import pathlib
+import platform
 
 SLUG = "hindsight-value-check"
 CONFIG_HOME_NAME = "openbot-config"
 
 DEFAULTS = {
     "hindsight_url": "http://hindsight:8888",
+    "host_record": "",
     "openbot_db": "~/.config/OpenBot/openbot.db",
     "opencode_db": "~/.local/share/opencode/opencode.db",
     "grok_sessions": "~/.grok/sessions",
@@ -170,6 +172,51 @@ def merge(data):
         if value not in (None, ""):
             values[key] = value
     return values
+
+
+def default_openbot_dir(system=None):
+    """The OS default OpenBot data folder, used only when no record names one."""
+    home = pathlib.Path.home()
+    name = system or platform.system()
+    if name == "Darwin":
+        return home / "Library" / "Application Support" / "OpenBot"
+    if name == "Windows":
+        return home / "AppData" / "Roaming" / "OpenBot"
+    return home / ".config" / "OpenBot"
+
+
+def record_openbot_config(values):
+    """paths.openbot_config from this host's record file, or empty."""
+    record = str((values or {}).get("host_record") or "").strip()
+    if not record:
+        return ""
+    path = pathlib.Path(os.path.expanduser(record))
+    if not path.is_file():
+        return ""
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(document, dict):
+        return ""
+    paths = document.get("paths")
+    if not isinstance(paths, dict):
+        return ""
+    value = paths.get("openbot_config")
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    return os.path.expanduser(value.strip())
+
+
+def openbot_db_path(values):
+    """The OpenBot chat store: env override, host record, then config path."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return str(pathlib.Path(override).expanduser() / "openbot.db")
+    recorded = record_openbot_config(values)
+    if recorded:
+        return str(pathlib.Path(recorded).expanduser() / "openbot.db")
+    return os.path.expanduser(str((values or {}).get("openbot_db") or ""))
 
 
 def load():

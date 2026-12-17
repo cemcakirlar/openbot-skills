@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import pathlib
+import platform
 import sys
 
 SLUG = "agent-manager"
@@ -43,6 +44,7 @@ DEFAULTS = {
     "role_heading": "# Role Specifics",
     "agent_prefix": "agent-",
     "notes_template": "",
+    "host_record": "",
     "chat_db_path": "",
     "chat_agents_table": "projection_agents",
     "chat_threads_table": "projection_threads",
@@ -177,6 +179,51 @@ def default_directives_path():
     return str(host_dir() / "directives.md")
 
 
+def default_openbot_dir(system=None):
+    """The OS default OpenBot data folder, used only when no record names one."""
+    home = pathlib.Path.home()
+    name = system or platform.system()
+    if name == "Darwin":
+        return home / "Library" / "Application Support" / "OpenBot"
+    if name == "Windows":
+        return home / "AppData" / "Roaming" / "OpenBot"
+    return home / ".config" / "OpenBot"
+
+
+def record_openbot_config(values):
+    """paths.openbot_config from this host's record file, or empty."""
+    record = str((values or {}).get("host_record") or "").strip()
+    if not record:
+        return ""
+    path = pathlib.Path(os.path.expanduser(record))
+    if not path.is_file():
+        return ""
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(document, dict):
+        return ""
+    paths = document.get("paths")
+    if not isinstance(paths, dict):
+        return ""
+    value = paths.get("openbot_config")
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    return os.path.expanduser(value.strip())
+
+
+def openbot_db_path(values):
+    """The chat store file: env override, host record, then configured path."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return str(pathlib.Path(override).expanduser() / "openbot.db")
+    recorded = record_openbot_config(values)
+    if recorded:
+        return str(pathlib.Path(recorded).expanduser() / "openbot.db")
+    return str((values or {}).get("chat_db_path") or "")
+
+
 def load():
     path = config_path()
     if not path.is_file():
@@ -189,9 +236,11 @@ def load():
     merged.update({k: v for k, v in data.items() if v})
     if not merged.get("directives_path"):
         merged["directives_path"] = default_directives_path()
-    for key in ("agents_root", "directives_path", "notes_template", "chat_db_path"):
+    for key in ("agents_root", "directives_path", "notes_template", "host_record",
+                "chat_db_path"):
         if merged.get(key):
             merged[key] = os.path.expanduser(merged[key])
+    merged["chat_db_path"] = openbot_db_path(merged)
     return merged
 
 

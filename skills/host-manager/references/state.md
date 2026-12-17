@@ -8,7 +8,7 @@ Two places, and no fact lives in both of them.
 | `<Shared>/openbot-config/skills/host-manager/config.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, the agent email form, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
 | `<Shared>/openbot-config/host/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --directives empty` writes an empty skeleton, `--directives sample:<name>` copies a sample from `samples/directives/` |
 | `<Shared>/openbot-config/skills/host-manager/state/` | the host | verify history and routine gate fingerprints | `hm verify` and the gate scripts |
-| `~/.config/OpenBot/` | the host | OpenBot's own store: `openbot.db` and the dashboard JSON files, read-only for this skill | OpenBot itself, never this skill |
+| OpenBot data folder | the host | OpenBot's own store: `openbot.db`, the dashboard page JSON files and avatars, read-only for this skill. The folder is recorded in `hosts/<host>/host.json` as `paths.openbot_config`; `OPENBOT_CONFIG_DIR` overrides it for one run. | OpenBot itself; `host-manager` setup probes it from `openbot.db` and `hm register` writes it into the record, never by hand |
 
 `<Shared>` is the host's Shared folder, found beside its Agents folder. The
 shared config root is `<Shared>/openbot-config`; it resolves from
@@ -78,7 +78,7 @@ Ships with the skill, so every host reads the same standard.
 
 ```json
 {
-  "paths": {"agents_root": "~/OpenBot/Agents", "shared_root": "~/OpenBot/Shared"},
+  "paths": {"agents_root": "~/OpenBot/Agents", "shared_root": "~/OpenBot/Shared", "openbot_config": ""},
   "repos": [
     {"id": "repo.example", "path": "{shared_root}/example", "remote": "https://example.com/example.git"},
     {"id": "repo.agent-example", "path": "{agents_root}/{me_folder}/developer/example", "remote": "https://example.com/example.git", "scope": "agent"}
@@ -137,9 +137,8 @@ Ships with the skill, so every host reads the same standard.
 - **`agent_prefix`** decides which folders under `agents_root` are agent
   workspaces. The default `agent-` matches OpenBot's workspace folders; a sibling
   folder with another prefix is reported under `UNEXPECTED`.
-- **`chat_db_path`** overrides the OpenBot chat store path. Empty means
-  `<OpenBot config folder>/openbot.db`, where the OpenBot config folder is
-  `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot`.
+- **`paths.openbot_config`** is written by `setup.py` after it finds the folder that holds `openbot.db` (the OS defaults are `~/.config/OpenBot` on Linux, `~/Library/Application Support/OpenBot` on macOS and `~/AppData/Roaming/OpenBot` on Windows; `OPENBOT_CONFIG_DIR` overrides the probe for one run). `hm register` copies it into the host record's `paths.openbot_config`; `hm prepare` leaves it out because the machine does not exist yet. Readers resolve the OpenBot data folder in this order: `OPENBOT_CONFIG_DIR`, the host record's `paths.openbot_config` (from `hosts_repo`, else `<shared_root>/openbot-hosts`, and `host_name`), this config's `paths.openbot_config`, then the OS default. When no record or saved folder is present the old OS-default behavior remains.
+- **`chat_db_path`** overrides the OpenBot chat store path only when neither `OPENBOT_CONFIG_DIR`, the host record's `paths.openbot_config` nor this config's `paths.openbot_config` names the folder. Otherwise the store is `<OpenBot data folder>/openbot.db`.
 - **`dashboard_timezone`** is the IANA timezone used by the report page's
   timestamps, run labels and summary; default `Europe/Istanbul`.
 - **`dashboard_runs`** is how many recent runs feed the page's recent-runs
@@ -156,7 +155,7 @@ from the config or probes the machine, never from hard-coded text in a procedure
 | shared folder | `paths.shared_root` | `path.shared_root`, `disk.shared_root` |
 | skills per workspace | `<workspace>/.agents/skills` and `<workspace>/.claude/skills` | `info.skills` |
 | shared config root | `<Shared>/openbot-config` (resolver order in the overview above) | every skill config, state and temp file |
-| OpenBot config folder | `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot` | dashboard checks, `dashboard.content`, `openbot.chat_store` |
+| OpenBot data folder | `OPENBOT_CONFIG_DIR`, else host record `paths.openbot_config`, else config `paths.openbot_config`, else the OS default (`~/.config/OpenBot`, `~/Library/Application Support/OpenBot` or `~/AppData/Roaming/OpenBot`) | dashboard checks, `dashboard.content`, `openbot.chat_store`, avatars |
 | dashboard template | `references/dashboard.md`, rendered by `scripts/dashboard.py` | `dashboard.content`; gate `scripts/dashboard_gate.py` |
 | standing directives | `directives_path` (empty means `<Shared>/openbot-config/host/directives.md`) | `directives.workspaces` |
 | host verify history | `<Shared>/openbot-config/skills/host-manager/state/history.jsonl` (or `OPENBOT_SKILLS_STATE`) | `history.verify` |

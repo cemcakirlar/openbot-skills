@@ -42,6 +42,7 @@ import publish  # noqa: E402
 import probe  # noqa: E402
 import register  # noqa: E402
 import setup as setup_script  # noqa: E402
+import skill_configs_gate  # noqa: E402
 import state  # noqa: E402
 
 SOURCE = "# Test Directives\n\n- One rule every agent shares.\n"
@@ -86,7 +87,7 @@ def main():
     data["paths"] = {"agents_root": str(tmp / "Agents"),
                      "shared_root": str(tmp / "Shared")}
     data["directives_path"] = str(directives_file)
-    data["chat_db_path"] = str(tmp / "openbot.db")
+    data["chat_db_path"] = str(openbot_store / "openbot.db")
     data["agent_email_pattern"] = "{agent}@{host}.example.com"
     config.save(data)
     cfg = config.load()
@@ -278,6 +279,66 @@ def main():
            and "agent_email_pattern" in missing_payload.get("ask", "")
            and (setup_root / "skills/host-manager/config.json").is_file(),
            missing_out.getvalue())
+
+    saved_missing = json.loads(
+        (setup_root / "skills/host-manager/config.json").read_text(encoding="utf-8"))
+    expect("setup saves the probed OpenBot folder from OPENBOT_CONFIG_DIR",
+           saved_missing["paths"].get("openbot_config") == str(openbot_store),
+           str(saved_missing.get("paths")))
+
+    expect("default OpenBot folders follow the operating system",
+           str(config.default_openbot_dir("Darwin")).endswith(
+               "Library/Application Support/OpenBot")
+           and str(config.default_openbot_dir("Windows")).endswith(
+               "AppData/Roaming/OpenBot")
+           and str(config.default_openbot_dir("Linux")).endswith(".config/OpenBot"),
+           str(config.default_openbot_dir("Darwin")))
+
+    fake_home = tmp / "fake-home"
+    detected_store = fake_home / ".config" / "OpenBot"
+    detected_store.mkdir(parents=True)
+    detected_db = sqlite3.connect(str(detected_store / "openbot.db"))
+    for table in setup_script.CHAT_TABLES:
+        detected_db.execute(f"create table {table} (id text)")
+    detected_db.commit()
+    detected_db.close()
+    detect_root = tmp / "setup-detect"
+    old_home = os.environ.get("HOME")
+    old_skills_home = os.environ.get("OPENBOT_SKILLS_HOME")
+    saved_config_dir = os.environ.pop("OPENBOT_CONFIG_DIR", None)
+    os.environ["HOME"] = str(fake_home)
+    os.environ["OPENBOT_SKILLS_HOME"] = str(detect_root)
+    detect_out = io.StringIO()
+    with contextlib.redirect_stdout(detect_out):
+        detect_code = setup_script.main([
+            "--directives", "empty", "--set", "agent_email_pattern={agent}@{host}.example.com",
+            "--json"])
+    if old_skills_home is not None:
+        os.environ["OPENBOT_SKILLS_HOME"] = old_skills_home
+    else:
+        os.environ.pop("OPENBOT_SKILLS_HOME", None)
+    if saved_config_dir is not None:
+        os.environ["OPENBOT_CONFIG_DIR"] = saved_config_dir
+    if old_home is not None:
+        os.environ["HOME"] = old_home
+    try:
+        detect_payload = json.loads(detect_out.getvalue())
+    except ValueError:
+        detect_payload = {}
+    expect("setup probes the OS OpenBot folder by looking for openbot.db",
+           detect_code == 0
+           and detect_payload.get("openbot_config") == str(detected_store)
+           and detect_payload.get("chat_db_path") == str(detected_store / "openbot.db"),
+           detect_out.getvalue())
+
+    override_store = tmp / "override-openbot"
+    override_store.mkdir(parents=True)
+    os.environ["OPENBOT_CONFIG_DIR"] = str(override_store)
+    override_cfg = dict(cfg, paths=dict(cfg["paths"], openbot_config=str(openbot_store)))
+    expect("OPENBOT_CONFIG_DIR overrides the recorded OpenBot folder for one run",
+           str(config.openbot_dir(override_cfg)) == str(override_store),
+           str(config.openbot_dir(override_cfg)))
+    os.environ["OPENBOT_CONFIG_DIR"] = str(openbot_store)
 
     # Report page template, generator, verify content check and refresh gate.
     page_store = openbot_store / "openbot-dashboard-pages-v1.json"
@@ -483,7 +544,7 @@ def main():
                      "checks_disabled", "state_version"],
         "additionalProperties": False,
         "properties": {
-            "schema": {"const": 2},
+            "schema": {"enum": [2, 3]},
             "host": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,30}$"},
             "os": {"enum": ["linux", "macos", "windows"]},
             "runtime": {"enum": ["docker", "native"]},
@@ -494,6 +555,7 @@ def main():
                 "properties": {
                     "agents_root": {"type": "string", "minLength": 1},
                     "shared_root": {"type": "string", "minLength": 1},
+                    "openbot_config": {"type": "string", "minLength": 1},
                 },
             },
             "repos": {"type": "array"},
@@ -777,18 +839,29 @@ def main():
         body = out.getvalue()
         return code, body
 
+    register_cfg = dict(cfg, paths=dict(cfg["paths"], openbot_config=str(openbot_store)))
+    config.save(register_cfg)
     code, body = register_call(name="reg-host", repo=str(hosts_repo))
+    registered = json.loads((hosts_repo / "hosts/reg-host/host.json").read_text(encoding="utf-8")) \
+        if (hosts_repo / "hosts/reg-host/host.json").is_file() else {}
     expect("register signs its commit with the running agent name and host email",
            code == 0 and "committed" in body
            and last_git_identity() == signed_as("reg-host")
            and (hosts_repo / "hosts/reg-host/host.json").is_file(), body)
+    expect("register writes schema 3 and paths.openbot_config into the host record",
+           registered.get("schema") == 3
+           and registered.get("paths", {}).get("openbot_config") == str(openbot_store),
+           json.dumps(registered.get("paths", {})))
+    config.save(cfg)
 
     # Agents folder export into the hosts repository clone.
     db = sqlite3.connect(cfg["chat_db_path"])
     db.execute("insert into projection_agents values (?, ?)",
-               (workspace_a.name, json.dumps({"id": workspace_a.name, "name": "A",
-                                              "title": "Test agent", "provider": "test",
-                                              "model": "test-model"})))
+               (workspace_a.name, json.dumps({
+                   "id": workspace_a.name, "name": "A",
+                   "title": "Test agent", "provider": "test",
+                   "model": "test-model",
+                   "avatarUrl": "openbot-avatar://agent/agent-aaa?v=v1"})))
     db.execute("insert into projection_agents values (?, ?)",
                (workspace_b.name, json.dumps({"id": workspace_b.name, "name": "B"})))
     db.commit()
@@ -798,6 +871,53 @@ def main():
     (workspace_a / "scripts" / "helper.sh").write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
     agents_cfg = dict(cfg, host_name="demo-host", hosts_repo=str(hosts_repo))
     config.save(agents_cfg)
+
+    recorded_store = tmp / "recorded-openbot"
+    recorded_store.mkdir(parents=True)
+    shutil.copy2(cfg["chat_db_path"], recorded_store / "openbot.db")
+    (recorded_store / "avatars" / "agents" / workspace_a.name).mkdir(parents=True)
+    (recorded_store / "avatars" / "agents" / workspace_a.name / "v1.png").write_bytes(
+        b"\x89PNG\r\n\x1a\nrecorded-avatar")
+    (recorded_store / dashboard.PAGE_STORE).write_text(json.dumps({
+        "version": 1, "revision": 1,
+        "pages": [{"id": "rec1", "agentId": "agent-test", "title": dashboard.TITLE,
+                   "html": "<p>recorded</p>", "updatedAt": "2026-12-14T19:09:00.000Z"}],
+        "pendingDeletes": [],
+    }), encoding="utf-8")
+    record_doc = {
+        "schema": 3, "host": "demo-host", "os": "linux", "runtime": "docker",
+        "paths": {"agents_root": str(tmp / "Agents"),
+                  "shared_root": str(tmp / "Shared"),
+                  "openbot_config": str(recorded_store)},
+        "repos": [], "accounts": [], "checks_disabled": [], "state_version": 0,
+    }
+    (hosts_repo / "hosts" / "demo-host" / "host.json").write_text(
+        json.dumps(record_doc, indent=2) + "\n", encoding="utf-8")
+
+    saved_config_dir = os.environ.pop("OPENBOT_CONFIG_DIR", None)
+    try:
+        expect("host record openbot_config drives the OpenBot folder and chat store",
+               str(config.openbot_dir(agents_cfg)) == str(recorded_store)
+               and str(probe.chat_store_path(agents_cfg))
+               == str(recorded_store / "openbot.db"),
+               f"{config.openbot_dir(agents_cfg)} / {probe.chat_store_path(agents_cfg)}")
+        page_line = probe.dashboard(page_item)
+        page_row, page_error = dashboard.find_page(dashboard.TITLE)
+        expect("dashboard page store is read from the recorded OpenBot folder",
+               page_line.status == "ok" and page_row is not None
+               and page_error == ""
+               and skill_configs_gate.page_store_path()
+               == recorded_store / dashboard.PAGE_STORE,
+               f"{page_line.detail} / {page_error}")
+        fallback_cfg = dict(agents_cfg, host_name="",
+                            paths=dict(agents_cfg["paths"], openbot_config=""))
+        fallback_chat = dict(fallback_cfg, chat_db_path=str(cfg["chat_db_path"]))
+        expect("missing host record falls back to the previous path behavior",
+               config.openbot_dir(fallback_cfg) == config.default_openbot_dir()
+               and str(probe.chat_store_path(fallback_chat)) == str(cfg["chat_db_path"]),
+               f"{config.openbot_dir(fallback_cfg)} / {probe.chat_store_path(fallback_chat)}")
+    finally:
+        pass
 
     def agents_call(**opts):
         out = io.StringIO()
@@ -827,6 +947,10 @@ def main():
            and (agents_dir / "a/scripts/helper.sh").is_file()
            and (agents_dir / ".sync-manifest.json").is_file()
            and setup_doc.get("name") == "A" and setup_doc.get("title") == "Test agent",
+           body)
+    expect("agents sync reads the avatar from the recorded OpenBot folder",
+           (agents_dir / "a/avatar.png").is_file()
+           and (agents_dir / "a/avatar.png").read_bytes().endswith(b"recorded-avatar"),
            body)
     expect("agents sync leaves host.json and docker untouched",
            (hosts_repo / "hosts/demo-host/host.json").is_file()
@@ -1082,6 +1206,8 @@ def main():
         os.environ.pop("HM_GH_LOG", None)
         os.environ.pop("HM_GH_STATE", None)
 
+    if saved_config_dir is not None:
+        os.environ["OPENBOT_CONFIG_DIR"] = saved_config_dir
     shutil.rmtree(tmp, ignore_errors=True)
     if previous_agent_id is None:
         os.environ.pop("OPENBOT_AGENT_ID", None)

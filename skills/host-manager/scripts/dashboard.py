@@ -383,10 +383,7 @@ def render_all(entries, cfg):
 
 
 def openbot_dir():
-    override = os.environ.get("OPENBOT_CONFIG_DIR")
-    if override:
-        return pathlib.Path(override).expanduser()
-    return pathlib.Path("~/.config/OpenBot").expanduser()
+    return config.openbot_dir()
 
 
 def find_page(title=TITLE):

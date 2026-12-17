@@ -427,6 +427,41 @@ def main():
     expect("transcript gate wakes when the chat store is missing", awake(lines) and
            "not found" in " ".join(lines), " ".join(lines[-2:]))
 
+    recorded_dir = tmp / "recorded-openbot"
+    recorded_dir.mkdir(parents=True, exist_ok=True)
+    (recorded_dir / "openbot.db").write_bytes(b"")
+    record_file = tmp / "host.json"
+    record_file.write_text(json.dumps({
+        "schema": 3, "host": "demo-host", "os": "linux", "runtime": "native",
+        "paths": {"agents_root": str(tmp / "Agents"),
+                  "shared_root": str(tmp / "Shared"),
+                  "openbot_config": str(recorded_dir)},
+    }), encoding="utf-8")
+    saved_config_dir = os.environ.pop("OPENBOT_CONFIG_DIR", None)
+    try:
+        raw = json.loads(config.config_path().read_text(encoding="utf-8"))
+        raw["host_record"] = str(record_file)
+        raw["chat_db_path"] = str(chat_db)
+        config.save(raw)
+        loaded = config.load()
+        expect("agent-manager reads chat_db_path from the host record",
+               loaded["chat_db_path"] == str(recorded_dir / "openbot.db"),
+               str(loaded.get("chat_db_path")))
+        raw.pop("host_record", None)
+        config.save(raw)
+        fallback = config.load()
+        expect("agent-manager keeps the configured chat path when the record is absent",
+               fallback["chat_db_path"] == str(chat_db),
+               str(fallback.get("chat_db_path")))
+        os.environ["OPENBOT_CONFIG_DIR"] = str(recorded_dir)
+        overridden = config.load()
+        expect("OPENBOT_CONFIG_DIR overrides the record for one run",
+               overridden["chat_db_path"] == str(recorded_dir / "openbot.db"),
+               str(overridden.get("chat_db_path")))
+    finally:
+        if saved_config_dir is not None:
+            os.environ["OPENBOT_CONFIG_DIR"] = saved_config_dir
+
     prove_window_quiet(cases)
     prove_context_reset(cases)
 

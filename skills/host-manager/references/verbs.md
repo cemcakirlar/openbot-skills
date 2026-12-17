@@ -161,7 +161,7 @@ bin/hm prepare --host test01 --os linux --runtime docker --agents-root ~/OpenBot
 ```
 
 The pre-registration path for a host that cannot run `hm register` yet. It
-writes the empty first state of `hosts/<name>/host.json` (`schema 2`, no repos,
+writes the empty first state of `hosts/<name>/host.json` (`schema 3`, no repos,
 accounts or parked checks) and, when `runtime` is `docker`, renders
 `hosts/<name>/docker/` from `templates/docker/` in the same call. Both land in
 one commit, `hosts: prepare <name>`. `--push` publishes that commit on
@@ -203,7 +203,7 @@ The file is built from the config, one field at a time, and nothing else:
 
 | Host file | Comes from |
 |---|---|
-| `schema` | the constant `2` |
+| `schema` | `3` (schema 2 records are still accepted) |
 | `host` | `--name`, else `host_name` in the config, else the machine hostname |
 | `os` | the running platform: `linux`, `macos` or `windows` |
 | `runtime` | `runtime` in the config (`docker` or `native`); empty means `docker` on Linux and `native` on macOS and Windows |
@@ -355,7 +355,9 @@ workspace files come from disk. An agent without a workspace or a profile record
 is skipped with a warning. `agents/.sync-manifest.json` records one sha256 per
 tracked file. The command reads no other host folder and never touches
 `host.json` or `docker/`. Names come from the same config keys as `register`:
-`host_name`, `hosts_repo`, `hosts_remote`.
+`host_name`, `hosts_repo`, `hosts_remote`; `paths.openbot_config` is exported as
+`paths.openbot_config` in the host record and omitted when setup found no
+`openbot.db` folder.
 
 Files are compared byte for byte before anything is written. A run with no
 change prints `in sync: nothing to write or remove` and makes no commit. A

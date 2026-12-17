@@ -32,9 +32,15 @@ python3 scripts/setup.py
 
 Setup probes the Hindsight base URL from `--url`, then `HINDSIGHT_BASE_URL` or
 the existing config, falling back to the service default `http://hindsight:8888`.
-It checks `/health`, reads `GET /v1/default/banks`, saves the config, notes
-which local session sources are present, creates the golden question file with
-one empty entry per bank, and writes the ownership manifest. It also adds any
+It checks `/health`, reads `GET /v1/default/banks`, records `host_record` when
+`--host-record PATH` is given or exactly one host record in
+`<Shared>/openbot-hosts/hosts/*/host.json` names the same OpenBot folder, saves
+the config, notes which local session sources are present, creates the golden
+question file with one empty entry per bank, and writes the ownership manifest.
+When `host_record` is set and its `paths.openbot_config` is present, the report
+reads `openbot.db` from that folder; `OPENBOT_CONFIG_DIR` overrides it for one
+run and `OPENBOT_DB` names the file directly. With no record it keeps the
+configured `openbot_db` path. It also adds any
 new bank to an existing file without touching existing questions or claims.
 When the server cannot be reached, it prints one `ASK:` line and exits `2`:
 
@@ -43,7 +49,7 @@ python3 scripts/setup.py --url http://hindsight.example:8888
 ```
 
 Everything lives under `<Shared>/openbot-config/skills/hindsight-value-check/`:
-`config.json` (`hindsight_url`, `openbot_db`, `opencode_db`, `grok_sessions`),
+`config.json` (`hindsight_url`, `host_record`, `openbot_db`, `opencode_db`, `grok_sessions`),
 `golden-questions.json` (the host's curated questions), `state/golden-probes.json`
 (probe counter), `temp/` and `manifest.json`. None of it is inside the skill
 folder, so an update never erases it. Exit 0 configured, 2 an answer is needed,

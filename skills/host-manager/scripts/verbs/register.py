@@ -20,7 +20,7 @@ import identity
 import publish
 import schema
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 REPO_FIELDS = ("id", "path", "remote", "scope")
 ACCOUNT_FIELDS = ("id", "match", "lane")
 PARK_FIELDS = ("id", "reason")
@@ -87,12 +87,16 @@ def _repository(opts, data, paths):
 
 def _payload(name, data, os_code, runtime):
     """The host file this machine's config describes. Config keys only."""
+    paths = {key: str(data["paths"].get(key, "")) for key in ("agents_root", "shared_root")}
+    openbot_config = str(data["paths"].get("openbot_config") or "").strip()
+    if openbot_config:
+        paths["openbot_config"] = openbot_config
     return {
         "schema": SCHEMA_VERSION,
         "host": name,
         "os": os_code,
         "runtime": runtime,
-        "paths": {key: str(data["paths"].get(key, "")) for key in ("agents_root", "shared_root")},
+        "paths": paths,
         "repos": [{key: row[key] for key in REPO_FIELDS if key in row}
                   for row in data.get("repos", []) if isinstance(row, dict)],
         "accounts": [{key: row[key] for key in ACCOUNT_FIELDS if key in row}

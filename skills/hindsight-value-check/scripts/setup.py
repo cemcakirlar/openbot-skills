@@ -137,10 +137,73 @@ def ensure_golden(path, banks):
 
 def source_status(values):
     return {
-        "openbot_db": pathlib.Path(os.path.expanduser(values["openbot_db"])).is_file(),
+        "openbot_db": pathlib.Path(config.openbot_db_path(values)).is_file(),
         "opencode_db": pathlib.Path(os.path.expanduser(values["opencode_db"])).is_file(),
         "grok_sessions": pathlib.Path(os.path.expanduser(values["grok_sessions"])).is_dir(),
     }
+
+
+def find_openbot_dir(values):
+    """The OpenBot data folder that actually holds openbot.db."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return pathlib.Path(override).expanduser()
+    seen = []
+    record = config.record_openbot_config(values)
+    if record:
+        seen.append(record)
+    current = str(values.get("openbot_db") or "")
+    if current and pathlib.Path(current).name == "openbot.db":
+        seen.append(str(pathlib.Path(os.path.expanduser(current)).parent))
+    seen.append(str(config.default_openbot_dir()))
+    seen.append(str(pathlib.Path.home() / ".openbot"))
+    for candidate in seen:
+        folder = pathlib.Path(candidate)
+        if (folder / "openbot.db").is_file():
+            return folder
+    return None
+
+
+def discover_host_record(openbot_dir):
+    """Unique host record whose openbot_config matches this OpenBot folder."""
+    if openbot_dir is None:
+        return ""
+    try:
+        home = config.config_home()
+    except config.ConfigMissing:
+        return ""
+    if home.name == config.CONFIG_HOME_NAME:
+        shared = home.parent
+    else:
+        env_shared = os.environ.get("OPENBOT_SHARED_DIR")
+        env_home = os.environ.get("OPENBOT_HOME")
+        if env_shared:
+            shared = pathlib.Path(env_shared).expanduser()
+        elif env_home:
+            shared = pathlib.Path(env_home).expanduser() / "Shared"
+        else:
+            shared = home
+    hosts = shared / "openbot-hosts" / "hosts"
+    if not hosts.is_dir():
+        return ""
+    wanted = str(openbot_dir.expanduser().resolve())
+    matches = []
+    for path in sorted(hosts.glob("*/host.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(document, dict):
+            continue
+        paths = document.get("paths")
+        if not isinstance(paths, dict):
+            continue
+        value = paths.get("openbot_config")
+        if not isinstance(value, str) or not value.strip():
+            continue
+        if str(pathlib.Path(os.path.expanduser(value.strip())).resolve()) == wanted:
+            matches.append(path)
+    return str(matches[0]) if len(matches) == 1 else ""
 
 
 def main(argv):
@@ -148,6 +211,7 @@ def main(argv):
     parser.add_argument("--shared-root",
                         help="the host's Shared folder, holding openbot-config")
     parser.add_argument("--url", help="Hindsight base URL reachable from this host")
+    parser.add_argument("--host-record", help="path to this host's host.json record")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
@@ -169,6 +233,16 @@ def main(argv):
         print(f"config exists but is unusable: {exc}", file=sys.stderr)
         return 1
     values = config.merge(existing)
+    if args.host_record:
+        record_path = pathlib.Path(os.path.expanduser(args.host_record))
+        if not record_path.is_file():
+            print(f"error: host record not found at {record_path}", file=sys.stderr)
+            return 1
+        values["host_record"] = str(record_path)
+    elif not values.get("host_record"):
+        discovered = discover_host_record(find_openbot_dir(values))
+        if discovered:
+            values["host_record"] = discovered
 
     explicit = args.url or os.environ.get("HINDSIGHT_BASE_URL") or os.environ.get("HINDSIGHT_URL")
     candidate = explicit or str(values.get("hindsight_url") or DEFAULT_URL)
@@ -198,6 +272,7 @@ def main(argv):
         "status": "configured",
         "config": str(written),
         "hindsight_url": url,
+        "host_record": values.get("host_record") or "",
         "banks": banks,
         "golden_questions": str(golden_file),
         "golden_created": created,

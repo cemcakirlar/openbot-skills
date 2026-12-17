@@ -93,6 +93,7 @@ SETTING_NOTES = {
         "role_heading": "AGENTS.md içinde ajana özel rol bölümünü başlatan başlık.",
         "agent_prefix": "Ajan klasör adlarının öneki.",
         "notes_template": "Not denetiminde kullanılacak özel şablon (boş: skill'in kendi şablonu).",
+        "host_record": "Bu makinenin host.json kaydının yolu; OpenBot veri klasörü oradan okunur.",
         "chat_db_path": "Sohbet kayıtlarının tutulduğu OpenBot SQLite dosyası.",
         "chat_agents_table": "Sohbet DB'sindeki ajan kayıtları tablosu.",
         "chat_threads_table": "Sohbet DB'sindeki sohbet thread'leri tablosu.",
@@ -119,6 +120,7 @@ SETTING_NOTES = {
     "host-manager": {
         "paths.agents_root": "Ajan çalışma alanlarının kök klasörü.",
         "paths.shared_root": "Paylaşılan dosyaların kök klasörü.",
+        "paths.openbot_config": "Bu makinedeki OpenBot veri klasörü (openbot.db, pano sayfaları, avatarlar).",
         "accounts": "Host'un beklediği hesap tanımları (boş: tanımlı hesap yok).",
         "checks_disabled": "Doğrulamadan çıkarılan kontroller (boş: hiçbiri atlanmıyor).",
         "state_version": "Host'un kabul ettiği son standart sürümü; hm apply günceller.",
