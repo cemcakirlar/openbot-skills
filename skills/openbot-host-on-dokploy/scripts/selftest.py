@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline selftest for helper cleanup, command quoting and container lookup.
+"""Offline selftest for helper cleanup, command quoting, lookup and delete.
 
     python3 scripts/selftest.py
 
@@ -300,9 +300,76 @@ def create_cases():
     return results
 
 
+def delete_cases():
+    results = []
+    original = (hostctl.load_cfg, hostctl.Api, hostctl.resolve_compose,
+                hostctl.ops.list_containers)
+    calls = []
+    listed = []
+
+    class FakeApi:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        def post(self, endpoint, payload):
+            calls.append(("post", endpoint, dict(payload)))
+            if endpoint == "compose.delete":
+                return {}
+            raise AssertionError(endpoint)
+
+        def get(self, endpoint, **params):
+            calls.append(("get", endpoint, params))
+            if endpoint == "compose.one":
+                raise hostctl.ApiError(endpoint, 404, "not found")
+            raise AssertionError(endpoint)
+
+    def fake_list(api, app_name, name=None):
+        listed.append((app_name, name))
+        return []
+
+    hostctl.load_cfg = lambda: {"panel_url": "https://panel.invalid"}
+    hostctl.Api = FakeApi
+    hostctl.resolve_compose = lambda api, cfg, slug, compose_id: {
+        "composeId": "compose-1", "appName": "openbot-demo", "name": "demo"}
+    hostctl.ops.list_containers = fake_list
+    try:
+        args = SimpleNamespace(slug="demo", name=None, compose_id=None,
+                               delete_volumes=True)
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            removed = hostctl.cmd_delete(args)
+        results.append(check("delete removes the app with its volume",
+                             removed is True and ("post", "compose.delete",
+                             {"composeId": "compose-1", "deleteVolumes": True}) in calls,
+                             f"calls: {calls!r}"))
+        results.append(check("delete does not run a container command",
+                             all(endpoint not in {"schedule.create", "schedule.runManually"}
+                                 for _, endpoint, *_ in calls),
+                             f"calls: {calls!r}"))
+        results.append(check("delete verifies the container lookup by stored appName",
+                             listed == [("openbot-demo", "demo")],
+                             f"listed: {listed!r}"))
+
+        calls.clear()
+        listed.clear()
+        args.delete_volumes = False
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            removed = hostctl.cmd_delete(args)
+        results.append(check("delete without volumes reports the volume left in place",
+                             removed is True and "volumes left in place" in captured.getvalue()
+                             and calls[0] == ("post", "compose.delete",
+                                              {"composeId": "compose-1", "deleteVolumes": False}),
+                             f"calls: {calls!r}, out: {captured.getvalue()!r}"))
+    finally:
+        (hostctl.load_cfg, hostctl.Api, hostctl.resolve_compose,
+         hostctl.ops.list_containers) = original
+    return results
+
+
 def main():
     results = (quoting_cases() + status_cases() + container_lookup_cases()
-               + create_cases())
+               + create_cases() + delete_cases())
     failed = [item for item in results if not item]
     print(f"selftest: {len(results) - len(failed)}/{len(results)} case(s) ok")
     return 1 if failed else 0

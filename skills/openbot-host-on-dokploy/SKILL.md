@@ -1,6 +1,6 @@
 ---
 name: openbot-host-on-dokploy
-description: "Create an OpenBot host as a Dokploy compose app, deploy it, register it to the owner's account with a one-time claim, and set the name the account shows. Use when the owner asks for a new OpenBot host or test host on the panel, or when an existing host has to be rebuilt (its name fixed, its status proven) entirely over the panel API."
+description: "Create an OpenBot host as a Dokploy compose app, deploy it, register it to the owner's account with a one-time claim, set the name the account shows, or remove the host's Dokploy app and data volume. Use when the owner asks for a new OpenBot host or test host on the panel, to rebuild one, or to remove one."
 ---
 
 # OpenBot host on Dokploy
@@ -180,29 +180,24 @@ one command, not a redeploy.
 
 ## Removing a host
 
-Removal has two separate steps. **Logout** signs the host out of the OpenBot
-account; `openbot logout` does not delete the account's server record, so the
-owner removes the remaining entry in the app with **Remove server** under Server
-settings. The Dokploy app, its container and its data stay where they are:
+Removal has two jobs: Dokploy cleanup and the hosts repository record. Dokploy
+cleanup deletes the app directly; no restart or redeploy is needed.
+
+**Dokploy cleanup.** Delete the compose app together with its data volume:
 
 ```bash
-python3 scripts/hostctl.py logout --slug <slug>
+python3 scripts/hostctl.py delete --slug <slug> --delete-volumes
 ```
 
-**Delete** removes the compose app from Dokploy. Add `--logout` to sign out in
-the same call, and `--delete-volumes` to also remove the compose volumes and the
-data they hold. Without `--delete-volumes` the volume stays on disk:
+`--delete-volumes` runs compose down with `--volumes`, so the app, its
+containers and the volume holding the host's data are removed. Without it the
+volume stays on disk. The command verifies the panel answers 404 for the
+compose app and reports no container. Deleting an app or its volumes is
+irreversible. The app name, slug and compose id all identify the same app; pass
+`--name`, `--slug` or `--compose-id`.
 
-```bash
-python3 scripts/hostctl.py delete --slug <slug> --logout --delete-volumes
-```
-
-`logout` reads `openbot status` before and after `openbot logout` and succeeds
-only when the host reports `Account: signed out`. `delete` verifies the panel
-answers 404 for the compose app and no container remains; a stopped container
-skips `--logout` with a note. Deleting an app or its volumes is irreversible:
-the volume holds the host's data. The app name, slug and compose id all identify
-the same app; pass `--name`, `--slug` or `--compose-id`.
+**Repository cleanup.** After the Dokploy app is gone, remove `hosts/<name>/`
+from the hosts repository in a pull request that names who removed the host.
 
 ## Limits and traps
 
@@ -228,10 +223,10 @@ the same app; pass `--name`, `--slug` or `--compose-id`.
 | `config.example.json` | shape of the machine-local config and its defaults |
 | `scripts/setup.py` | probes, asks the three setup questions and writes the config outside the skill |
 | `scripts/config.py` | resolves the shared `openbot-config` root and reads `skills/openbot-host-on-dokploy/config.json` |
-| `scripts/hostctl.py` | CLI: `create`, `register`, `status`, `rename`, `logout`, `delete` |
+| `scripts/hostctl.py` | CLI: `create`, `register`, `status`, `rename`, `delete` |
 | `scripts/dokploy_api.py` | panel client, project/environment/provider resolution |
 | `scripts/container_ops.py` | run a command inside a host container, read its output |
-| `scripts/selftest.py` | offline checks for helper cleanup, argument quoting and container lookup |
+| `scripts/selftest.py` | offline checks for helper cleanup, argument quoting, container lookup and delete |
 | `scripts/register.sh` | runs inside the container: spends the claim, prints status |
 | `references/panel-api.md` | endpoints in use, what is proven, failure paths |
 | `references/host-paths.md` | the one container folder this skill writes into and its config key |

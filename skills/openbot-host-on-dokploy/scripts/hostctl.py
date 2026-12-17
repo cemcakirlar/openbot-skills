@@ -7,8 +7,7 @@ Subcommands, each one step of the host lifecycle, all over the panel API:
     hostctl.py register --name test02 --claim-stdin   # claim arrives on stdin, never via a saved file
     hostctl.py status   --name test02
     hostctl.py rename   --name "Test 02" --slug test02
-    hostctl.py logout   --slug test02                # sign out of the OpenBot account
-    hostctl.py delete   --slug test02 --logout --delete-volumes   # remove the Dokploy app
+    hostctl.py delete   --slug test02 --delete-volumes   # remove the Dokploy app and its volumes
 
 The panel address, project, template repository, service name and container
 work folder come from the skill config. The compose path is never a config
@@ -298,9 +297,7 @@ echo "--- status ---"
 openbot status 2>&1
 """
 
-LOGOUT_SCRIPT = "openbot logout 2>&1\n"
 STATUS_SCRIPT = "openbot status 2>&1\n"
-SIGNED_OUT = "Account: signed out"
 
 
 def shows_name(output, name):
@@ -418,47 +415,8 @@ def cmd_rename(args):
     return True
 
 
-def sign_out_host(api, container_id, compose_id, service_name, work_dir, timeout):
-    """Run openbot logout inside a running host container and verify signed out."""
-    try:
-        before = ops.run_script(api, container_id, compose_id, service_name,
-                                STATUS_SCRIPT, work_dir, timeout=timeout)
-        if SIGNED_OUT in before:
-            print("  already signed out")
-            return True
-        output = ops.run_script(api, container_id, compose_id, service_name,
-                                LOGOUT_SCRIPT, work_dir, timeout=timeout)
-        print(output.replace("== done ==", "").rstrip())
-        after = ops.run_script(api, container_id, compose_id, service_name,
-                               STATUS_SCRIPT, work_dir, timeout=timeout)
-        return SIGNED_OUT in after
-    finally:
-        blank_helpers(api, container_id, work_dir)
-
-
-def cmd_logout(args):
-    """Sign the host out of the OpenBot account; the Dokploy app stays in place."""
-    cfg = load_cfg()
-    api = Api(panel=cfg["panel_url"])
-    slug = args.slug or (slugify(args.name) if args.name else None)
-    if not slug and not args.compose_id:
-        die("give --name, --slug or --compose-id")
-    compose, container = resolve_target(api, cfg, slug, args.compose_id)
-    if container.get("state") != "running":
-        die(f"container of '{compose['name']}' is {container.get('state')}; start it first")
-    service_name = args.service_name or cfg["service_name"]
-    work_dir = cfg["container_work_dir"]
-    print(f"signing out '{compose['name']}' on '{compose['appName']}'")
-    if not sign_out_host(api, container["containerId"], compose["composeId"],
-                         service_name, work_dir, args.timeout):
-        print("result: NOT signed out; the host still reports an account", file=sys.stderr)
-        return False
-    print(f"result: '{compose['name']}' is signed out")
-    return True
-
-
 def cmd_delete(args):
-    """Delete the compose app from Dokploy; logout and volume removal are explicit."""
+    """Delete the compose app from Dokploy; volume removal is explicit."""
     cfg = load_cfg()
     api = Api(panel=cfg["panel_url"])
     slug = args.slug or (slugify(args.name) if args.name else None)
@@ -468,17 +426,6 @@ def cmd_delete(args):
     compose_id = compose["composeId"]
     app_name = compose.get("appName")
     name = compose.get("name")
-    if args.logout:
-        container = ops.find_container(api, app_name, name) if app_name else None
-        if container and container.get("state") == "running":
-            service_name = args.service_name or cfg["service_name"]
-            work_dir = cfg["container_work_dir"]
-            print(f"signing out '{name}' on '{app_name}' before delete")
-            if not sign_out_host(api, container["containerId"], compose_id,
-                                 service_name, work_dir, args.timeout):
-                die("logout did not finish; app was not deleted")
-        else:
-            print(f"note: no running container for '{name}', skipping logout before delete")
     suffix = " with its volumes" if args.delete_volumes else " (volumes left in place)"
     print(f"deleting compose app '{name}' ({app_name}){suffix}")
     api.post("compose.delete", {"composeId": compose_id,
@@ -558,24 +505,12 @@ def main():
     rename.add_argument("--timeout", type=int, default=120)
     rename.set_defaults(func=cmd_rename)
 
-    logout = sub.add_parser("logout", help="sign the host out of the OpenBot account")
-    logout.add_argument("--name")
-    logout.add_argument("--slug")
-    logout.add_argument("--compose-id")
-    logout.add_argument("--service-name", help="compose service name, default from config")
-    logout.add_argument("--timeout", type=int, default=120)
-    logout.set_defaults(func=cmd_logout)
-
     delete = sub.add_parser("delete", help="delete the compose app from Dokploy")
     delete.add_argument("--name")
     delete.add_argument("--slug")
     delete.add_argument("--compose-id")
-    delete.add_argument("--logout", action="store_true",
-                        help="sign the host out of OpenBot before deleting it")
     delete.add_argument("--delete-volumes", action="store_true",
                         help="also remove the compose volumes and the data they hold")
-    delete.add_argument("--service-name", help="compose service name, default from config")
-    delete.add_argument("--timeout", type=int, default=120)
     delete.set_defaults(func=cmd_delete)
 
     args = parser.parse_args()
