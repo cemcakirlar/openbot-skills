@@ -233,12 +233,12 @@ def selftest():
         "insert into threads values (?, ?, ?)",
         ("thread-a", "agent-a", "main"),
     )
-    secret = "PHRASE_DO_NOT_PRINT"
+    marker = "thought-text-stays-out"
     db.execute(
         "insert into messages values (?, ?, ?, ?, ?, ?)",
         ("m1:thought:1", "thread-a", "assistant", "thought",
          "2026-12-16T20:40:00",
-         json.dumps({"text": secret})),
+         json.dumps({"text": marker})),
     )
     db.commit()
     since, until = "2026-12-16T20:00:00", "2026-12-16T21:00:00"
@@ -250,7 +250,7 @@ def selftest():
     if data["agent-a"]["items"]:
         print("selftest: a thinking step was quoted")
         return 1
-    if secret in text:
+    if marker in text:
         print("selftest: thinking text leaked into the report")
         return 1
     if window_exit(data) != 0:
