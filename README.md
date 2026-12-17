@@ -205,6 +205,17 @@ reject the push; it turns the commit red.
 See [CHANGELOG.md](CHANGELOG.md). The version is tracked there;
 `0.10.0` is the current one.
 
+Three words, and they are not the same:
+
+- **release** is a GitHub Release. This repository does not cut one.
+- **tag** is a git tag. This repository does not create one.
+- **changelog closing**, also called a version bump, moves the `[Unreleased]`
+  notes under a dated version heading in `CHANGELOG.md` and updates the
+  current version named above.
+
+A skill that ships its own site may still use a tag for that site. That rule
+belongs to the skill, not to this repository.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
