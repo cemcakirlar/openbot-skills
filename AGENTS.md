@@ -6,7 +6,10 @@ other half is a judgement call this file describes.
 
 A first clone on an OpenBot host that does not yet have host-manager's config
 follows **First clone on an OpenBot host** in `README.md` before anything else.
-Adding or editing a skill starts with the rules below.
+An agent, or the main agent of a host, that has not worked in this repository
+and wants to offer a skill it already runs follows **Offer a skill you already
+run** in `README.md` before the first edit. Adding or editing a skill starts
+with the rules below.
 
 ## Layout
 
