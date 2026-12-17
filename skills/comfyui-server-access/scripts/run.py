@@ -61,17 +61,36 @@ def _node_label(workflow: dict[str, Any], node_id: str | None) -> str:
     return str(node_id)
 
 
+def _last_frame(traceback_lines: Any) -> str | None:
+    """The raise site only. A full traceback in the agent context gets repeated."""
+    if not isinstance(traceback_lines, list):
+        return None
+    for line in reversed(traceback_lines):
+        text = str(line).strip()
+        if text:
+            return text
+    return None
+
+
 def format_runtime_error(err: dict[str, Any]) -> str:
     node_id = err.get("node_id")
     node_type = err.get("node_type") or "?"
     exc_type = err.get("exception_type") or "ExecutionError"
     exc_msg = str(err.get("exception_message") or "Execution failed").strip()
     lines = [f"Node {node_id} ({node_type}): {exc_type}: {exc_msg}"]
-    traceback_lines = err.get("traceback")
-    if isinstance(traceback_lines, list) and traceback_lines:
-        lines.append("Traceback:")
-        lines.extend(f"  {str(line).rstrip()}" for line in traceback_lines)
+    last = _last_frame(err.get("traceback"))
+    if last:
+        lines.append(f"Last frame: {last}")
     return "\n".join(lines)
+
+
+def compact_error_detail(err: dict[str, Any]) -> dict[str, Any]:
+    """Drop the traceback list. Keep the last frame so JSON output stays short."""
+    detail = {key: value for key, value in err.items() if key != "traceback"}
+    last = _last_frame(err.get("traceback"))
+    if last:
+        detail["traceback_tail"] = last
+    return detail
 
 
 def _extract_history_error(status_block: dict[str, Any]) -> dict[str, Any] | None:
@@ -266,7 +285,7 @@ def execute_workflow(
         "outputs": outputs,
         "downloaded": downloaded,
         "error": err_text,
-        "error_detail": err_data,
+        "error_detail": compact_error_detail(err_data) if err_data else None,
     }
 
 
