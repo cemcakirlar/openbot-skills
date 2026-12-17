@@ -162,10 +162,11 @@ the command reads the claim from a file in the configured container work folder.
 the schedule (`enabled: false`), `runManually`, poll for the `== done ==` marker,
 delete the schedule in a `finally`. The helper script, claim file and output
 file live in the `container_work_dir` folder named in `references/host-paths.md`
-and are removed as soon as the call ends. Container lookup first asks for
-Dokploy's generated `appName`, then for the rendered template's fixed
-`openbot-<host>` container name when the first lookup returns nothing. Read
-`references/panel-api.md` for the exact calls and the failure paths.
+and are removed as soon as the call ends. Container lookup makes one panel call
+with the stored compose `appName` and `appType=docker-compose`, so it matches the
+compose project label even when the rendered template sets a fixed
+`openbot-<host>` container name. Read `references/panel-api.md` for the exact
+calls and the failure paths.
 
 ## Fixing a host that already exists
 

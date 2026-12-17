@@ -27,7 +27,7 @@ line says otherwise.
 | `compose.one` | GET | read `composeStatus`, `appName` |
 | `compose.deploy` | POST | build and start |
 | `compose.delete` | POST | remove the app; `deleteVolumes` also drops its compose volumes |
-| `docker.getContainersByAppNameMatch` | GET | container id and state by generated `appName`, then by fixed `openbot-<host>` name |
+| `docker.getContainersByAppNameMatch` | GET | container id and state by stored compose `appName` with `appType=docker-compose` |
 | `docker.writeContainerFile` | POST | put a file in (docker cp, works stopped) |
 | `docker.readContainerFile` | GET | read a file back (docker exec, needs running) |
 | `docker.deleteContainerFile` | POST | delete a file (docker exec, needs running) |
@@ -77,9 +77,8 @@ read from a file instead of appearing in the command.
 `false`. With `deleteVolumes: true` the panel runs compose down with `--volumes`,
 so containers and the compose volume are removed; with `false` the volume stays.
 The panel returns the deleted record and swallows cleanup errors, so the client
-reads `compose.one` back until it answers 404 and checks that neither the
-generated `appName` nor the fixed `openbot-<host>` lookup returns a container
-before reporting success.
+reads `compose.one` back until it answers 404 and checks that the stored
+`appName` lookup returns no container before reporting success.
 
 Signing out first uses the same schedule mechanism to run `openbot logout`
 inside the running container. `openbot status` must report `Account: signed out`
@@ -120,8 +119,11 @@ block and reported failure after a successful login. It now judges only the
 `== after ==` block and also requires `login exit=0`.
 
 On 2026-12-17 a fresh host built from a per-host `hosts/<name>/docker/` folder
-showed the lookup split: `docker.getContainersByAppNameMatch` returned no rows
-for Dokploy's generated `appName` because the rendered template sets
-`container_name: openbot-<host>`, while searching for that fixed name returned
-the running container. `find_container` now tries the generated `appName`,
-then the fixed name; `list_containers` checks both for post-delete leftovers.
+showed why the lookup needs `appType=docker-compose`: without it the panel
+greps the container name, so Dokploy's generated `appName` returned no rows
+when the rendered template set `container_name: openbot-<host>`. The panel's
+`settings.getOpenApiDocument` schema lists `appType` as `stack` or
+`docker-compose`; with `appType=docker-compose` the call filters by the compose
+project label instead. `find_container` and `list_containers` make one call
+with the stored `appName` and `appType=docker-compose`; a running container
+wins, otherwise the first row. No fallback container-name query is made.
