@@ -12,14 +12,16 @@ from the local store instead: no agent turn runs and no chat is touched.
 Run `scripts/setup.py` once first; it writes the config this script reads.
 Every known agent is listed even when it wrote nothing: silence is a finding, so
 the text ends with a `silent (...)` line and JSON carries `"silent": true` on an
-empty agent. Agents that share a name carry their id in that line, and a message
+empty agent. A thinking step (message id containing `:thought:`) is counted on
+`thoughts` and is not quoted. An agent with only those steps is not silent.
+Agents that share a name carry their id in that line, and a message
 whose thread row is gone is reported as unattributable instead of being counted
 as silence. The agents table has no creation time, so an agent created after the
 window reads as silent for it.
 
 Exit codes: 0 ok; 1 a bad argument or an unknown `--agent` id; 2 the chat store
-is missing or not configured (run setup); 3 no messages at all in the window
-(the silent line still prints).
+is missing or not configured (run setup); 3 no quoted message and no thinking
+step in the window (the silent line still prints).
 """
 
 import argparse
@@ -86,8 +88,8 @@ def agents(db, table):
 
 def messages(db, cfg, since, until):
     sql = f"""
-    select t.agent_id, t.thread_id, t.title, m.author, m.item_type,
-           m.created_at, m.message_json
+    select t.agent_id, t.thread_id, t.title, m.message_id, m.author,
+           m.item_type, m.created_at, m.message_json
     from {cfg['chat_messages_table']} m
     join {cfg['chat_threads_table']} t on t.thread_id = m.thread_id
     where m.created_at >= ? and m.created_at <= ?
@@ -122,12 +124,25 @@ def collect(db, cfg, names, since, until, only=None, chars=400):
     wanted = {only: names[only]} if only else names
     chars = max(1, chars)
     data = {
-        agent_id: {"name": name, "threads": {}, "items": [], "silent": True}
+        agent_id: {"name": name, "threads": {}, "items": [], "thoughts": 0,
+                   "silent": True}
         for agent_id, name in wanted.items()
     }
     for row, body in messages(db, cfg, since, until):
         agent_id = row["agent_id"]
         if only and agent_id != only:
+            continue
+        # Thinking steps stay out of the quoted lines. The count is enough
+        # for a later pass to open the store itself; dumping them floods
+        # the window and copies private reasoning into a report.
+        if ":thought:" in (row["message_id"] or ""):
+            bucket = data.setdefault(
+                agent_id,
+                {"name": names.get(agent_id, agent_id), "threads": {},
+                 "items": [], "thoughts": 0, "silent": True},
+            )
+            bucket["thoughts"] += 1
+            bucket["silent"] = False
             continue
         author = row["author"]
         item = row["item_type"] or body.get("itemType") or ""
@@ -143,7 +158,7 @@ def collect(db, cfg, names, since, until, only=None, chars=400):
         bucket = data.setdefault(
             agent_id,
             {"name": names.get(agent_id, agent_id), "threads": {}, "items": [],
-             "silent": True},
+             "thoughts": 0, "silent": True},
         )
         bucket["silent"] = False
         bucket["threads"].setdefault(row["thread_id"], row["title"])
@@ -164,14 +179,17 @@ def render_text(data, since, until, orphaned=0):
         name = bucket["name"]
         return f"{name} ({agent_id})" if seen[name] > 1 else name
 
-    quiet = sorted((shown(a, b) for a, b in data.items() if not b["items"]),
+    quiet = sorted((shown(a, b) for a, b in data.items()
+                    if not b["items"] and not b.get("thoughts")),
                    key=str.lower)
-    loud = sorted(((a, b) for a, b in data.items() if b["items"]),
-                  key=lambda pair: -len(pair[1]["items"]))
+    loud = sorted(((a, b) for a, b in data.items()
+                   if b["items"] or b.get("thoughts")),
+                  key=lambda pair: -(len(pair[1]["items"]) + pair[1].get("thoughts", 0)))
     for agent_id, bucket in loud:
         users = sum(1 for i in bucket["items"] if i["kind"] != "agent")
         lines.append(f"## {shown(agent_id, bucket)} — {users} user msgs, "
-                     f"{len(bucket['items']) - users} agent answers")
+                     f"{len(bucket['items']) - users} agent answers, "
+                     f"{bucket.get('thoughts', 0)} thinking steps")
         for item in bucket["items"]:
             who = "user" if item["kind"] == "user" else (
                 "routine" if item["kind"] == "routine" else "agent")
@@ -187,7 +205,69 @@ def render_text(data, since, until, orphaned=0):
     return "\n".join(lines).rstrip() + "\n"
 
 
+def window_exit(data):
+    """3 when the window has no quoted line and no thinking step."""
+    if any(bucket["items"] or bucket.get("thoughts") for bucket in data.values()):
+        return 0
+    return 3
+
+
+def selftest():
+    """A thought-only window is a window. The thought text stays out of it."""
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.executescript(
+        """
+        create table threads (thread_id text, agent_id text, title text);
+        create table messages (
+            message_id text, thread_id text, author text, item_type text,
+            created_at text, message_json text);
+        """
+    )
+    cfg = {
+        "chat_messages_table": "messages",
+        "chat_threads_table": "threads",
+    }
+    names = {"agent-a": "A"}
+    db.execute(
+        "insert into threads values (?, ?, ?)",
+        ("thread-a", "agent-a", "main"),
+    )
+    marker = "thought-text-stays-out"
+    db.execute(
+        "insert into messages values (?, ?, ?, ?, ?, ?)",
+        ("m1:thought:1", "thread-a", "assistant", "thought",
+         "2026-12-16T20:40:00",
+         json.dumps({"text": marker})),
+    )
+    db.commit()
+    since, until = "2026-12-16T20:00:00", "2026-12-16T21:00:00"
+    data = collect(db, cfg, names, since, until)
+    text = render_text(data, since, until)
+    if data["agent-a"]["thoughts"] != 1 or data["agent-a"]["silent"]:
+        print("selftest: a thought-only agent was treated as silent")
+        return 1
+    if data["agent-a"]["items"]:
+        print("selftest: a thinking step was quoted")
+        return 1
+    if marker in text:
+        print("selftest: thinking text leaked into the report")
+        return 1
+    if window_exit(data) != 0:
+        print("selftest: a thought-only window exited as empty")
+        return 1
+    empty = collect(db, cfg, names, "2026-12-15T20:00:00", "2026-12-15T21:00:00")
+    if window_exit(empty) != 3 or not empty["agent-a"]["silent"]:
+        print("selftest: an empty window did not exit 3")
+        return 1
+    print("selftest: 2 case(s) ok")
+    return 0
+
+
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv == ["--selftest"]:
+        return selftest()
     ap = config.Parser()
     ap.add_argument("--since", required=True, type=iso_time,
                     help="ISO time, UTC, e.g. 2026-12-09T04:44")
@@ -231,9 +311,7 @@ def main(argv=None):
         print(json.dumps(data, ensure_ascii=False, indent=1))
     else:
         print(render_text(data, args.since, until, orphaned))
-    if not any(bucket["items"] for bucket in data.values()):
-        return 3
-    return 0
+    return window_exit(data)
 
 
 if __name__ == "__main__":
