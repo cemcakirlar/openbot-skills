@@ -166,6 +166,21 @@ python3 scripts/routine_health.py --json
 Fold findings into the fleet audit report without touching a routine; the owner
 picks fixes and applies them with `update_routine` or `delete_routine`.
 
+## Routine runs
+
+A clock wake is a row in the run table. Read that row before treating a user
+line in the fleet window as a person. `references/routine-runs.md` has the
+match rule and the exit codes.
+
+```bash
+python3 scripts/routine_runs.py --since 2026-12-16T20:40
+python3 scripts/routine_runs.py --since 2026-12-16T20:40 --check
+```
+
+The script prints the name, kind, status and time. It does not print the
+instruction or the message. `--check` exits 3 when a run was stored as a
+person. It does not edit a routine.
+
 ## Update
 
 Read the agent first, change one thing, read it back.
@@ -276,6 +291,7 @@ Before saying done, every item must be true:
 - `references/transcript-healthcheck.md`: window, collector, judgement, ledger and report for chat friction reviews.
 - `references/routine-health.md`: routine health findings, thresholds and exit codes.
 - `references/instruction-size.md`: the length check for a live routine instruction.
+- `references/routine-runs.md`: how a scheduled run is read, and when it was stored as a person.
 - `references/install.md`: fresh-host sequence, routine catalog, commands, install order and gates.
 - `references/manager-notes.md`: why the layers exist, and how to verify a change.
 - `references/routines/`: one file per routine this skill owns, read by
