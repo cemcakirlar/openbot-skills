@@ -10,6 +10,7 @@ usual store locations and asks for `--db` only when none works.
     python3 scripts/setup.py --shared-root PATH    # answer the ASK line for Shared
     python3 scripts/setup.py --agents-root PATH    # answer the ASK line
     python3 scripts/setup.py --db PATH             # point at openbot.db
+    python3 scripts/setup.py --host-record PATH    # this host's host.json record
     python3 scripts/setup.py --json                # machine-readable result
 
 The config is written to
@@ -84,12 +85,98 @@ def inspect(path):
     return True, "empty, no agent-* folder yet"
 
 
-def chat_candidates():
+def openbot_dir_candidates(cfg):
+    """Folders that could hold openbot.db on this machine, most likely first."""
+    seen = []
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        seen.append(str(pathlib.Path(override).expanduser()))
+    record = config.record_openbot_config(cfg)
+    if record:
+        seen.append(record)
+    current = str(cfg.get("chat_db_path") or "")
+    if current and pathlib.Path(current).name == "openbot.db":
+        seen.append(str(pathlib.Path(current).expanduser().parent))
+    seen.append(str(config.default_openbot_dir()))
+    seen.append(str(pathlib.Path.home() / ".openbot"))
+    out = []
+    for path in seen:
+        if path not in out:
+            out.append(path)
+    return out
+
+
+def find_openbot_dir(cfg):
+    """The OpenBot data folder that actually holds openbot.db."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return pathlib.Path(override).expanduser()
+    for candidate in openbot_dir_candidates(cfg):
+        folder = pathlib.Path(candidate)
+        if (folder / "openbot.db").is_file():
+            return folder
+    return None
+
+
+def discover_host_record(openbot_dir):
+    """Unique host record whose openbot_config matches this OpenBot folder."""
+    if openbot_dir is None:
+        return ""
+    try:
+        home = config.config_home()
+    except config.ConfigMissing:
+        return ""
+    if home.name == config.CONFIG_HOME_NAME:
+        shared = home.parent
+    else:
+        env_shared = os.environ.get("OPENBOT_SHARED_DIR")
+        env_home = os.environ.get("OPENBOT_HOME")
+        if env_shared:
+            shared = pathlib.Path(env_shared).expanduser()
+        elif env_home:
+            shared = pathlib.Path(env_home).expanduser() / "Shared"
+        else:
+            shared = home
+    hosts = shared / "openbot-hosts" / "hosts"
+    if not hosts.is_dir():
+        return ""
+    wanted = str(openbot_dir.expanduser().resolve())
+    matches = []
+    for path in sorted(hosts.glob("*/host.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(document, dict):
+            continue
+        paths = document.get("paths")
+        if not isinstance(paths, dict):
+            continue
+        value = paths.get("openbot_config")
+        if not isinstance(value, str) or not value.strip():
+            continue
+        if str(pathlib.Path(os.path.expanduser(value.strip())).resolve()) == wanted:
+            matches.append(path)
+    return str(matches[0]) if len(matches) == 1 else ""
+
+
+def chat_candidates(cfg=None):
     """Usual local OpenBot chat store locations, most likely first."""
     seen = []
     env = os.environ.get("OPENBOT_DB")
     if env:
         seen.append(os.path.expanduser(env))
+    if isinstance(cfg, dict):
+        effective = config.openbot_db_path(cfg)
+        if effective:
+            seen.append(effective)
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        seen.append(str(pathlib.Path(override).expanduser() / "openbot.db"))
+    if isinstance(cfg, dict):
+        record = config.record_openbot_config(cfg)
+        if record:
+            seen.append(str(pathlib.Path(record).expanduser() / "openbot.db"))
     home = pathlib.Path.home()
     openbot_home = os.environ.get("OPENBOT_HOME")
     if openbot_home:
@@ -97,6 +184,7 @@ def chat_candidates():
         seen.append(str(base / "openbot.db"))
         seen.append(str(base / "openbot.db" / "openbot.db"))
     seen.extend([
+        str(config.default_openbot_dir() / "openbot.db"),
         str(home / ".config/OpenBot/openbot.db"),
         str(home / ".openbot/openbot.db"),
         str(home / ".openbot/openbot.db/openbot.db"),
@@ -189,6 +277,7 @@ def main(argv):
                     help="the host's Shared folder, holding openbot-config")
     ap.add_argument("--agents-root")
     ap.add_argument("--db", help="path to the local OpenBot chat store (openbot.db)")
+    ap.add_argument("--host-record", help="path to this host's host.json record")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -214,6 +303,19 @@ def main(argv):
         cfg = dict(config.DEFAULTS)
     if not cfg.get("directives_path"):
         cfg["directives_path"] = directives_default
+
+    if args.host_record:
+        record_path = pathlib.Path(os.path.expanduser(args.host_record))
+        if not record_path.is_file():
+            print(f"error: host record not found at {record_path}")
+            return 1
+        cfg["host_record"] = str(record_path)
+    elif not cfg.get("host_record"):
+        discovered = discover_host_record(find_openbot_dir(cfg))
+        if discovered:
+            cfg["host_record"] = discovered
+    if cfg.get("host_record"):
+        cfg["chat_db_path"] = config.openbot_db_path(cfg)
 
     pool = [os.path.expanduser(args.agents_root)] if args.agents_root else candidates()
     found = []
@@ -265,7 +367,7 @@ def main(argv):
             if ok:
                 chat_path = current
         if not chat_path:
-            for candidate in chat_candidates():
+            for candidate in chat_candidates(cfg):
                 ok, note = inspect_chat(candidate, cfg)
                 if ok:
                     chat_path, chat_detail = candidate, note
@@ -282,6 +384,7 @@ def main(argv):
                "machine? Run `python3 scripts/setup.py --db <path>` with the answer.")
         result = {"status": "chat_missing", "config": str(written),
                   "agents_root": chosen, "detail": detail, "chat_detail": chat_detail,
+                  "host_record": cfg.get("host_record") or "",
                   "ask": ask[5:], "state": state_of_install(cfg),
                   "next": routine_steps()}
         if args.json:
@@ -296,12 +399,15 @@ def main(argv):
     result = {"status": "configured", "config": str(written),
               "agents_root": chosen, "detail": detail,
               "chat_db_path": chat_path, "chat_detail": chat_detail,
+              "host_record": cfg.get("host_record") or "",
               "state": state_of_install(cfg), "next": routine_steps()}
     if args.json:
         print(json.dumps(result))
     else:
         print(f"agents root: {chosen} ({detail})")
         print(f"chat store: {chat_path} ({chat_detail})")
+        if cfg.get("host_record"):
+            print(f"host record: {cfg['host_record']}")
         print(f"config: {written}")
         for line in result["state"]:
             print(f"state: {line}")

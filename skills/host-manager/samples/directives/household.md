@@ -51,7 +51,7 @@
 - **One memory authority:** when a harness brings its own memory, the notes file and saved memories stay the source; two places must never hold different versions of the same fact.
 - **Shared assets:** edit the source copy, then publish with the owner's publisher. Never edit an installed copy, a marketplace file, or another agent's copy, because an update replaces them. Each harness installs skills in its own folder, so a skill is published only when the harness can see it.
 - **Other workspaces:** write in another agent's workspace only when the owner asks for it.
-- **Installed state belongs to the owner:** never delete entries under `~/.config/OpenBot` by hand, including skills, caches and database rows. The owner removes a library skill in the Skills panel; when a leftover stays behind, report it and wait.
+- **Installed state belongs to the owner:** never delete entries under OpenBot's own data folder by hand, including skills, caches and database rows. The owner removes a library skill in the Skills panel; when a leftover stays behind, report it and wait.
 
 # Teammate Contact & Fleet Audits
 - **A teammate is never a data source:** never ask another agent to summarise its chats or answer a fleet-wide question. Each message lands in that agent's main chat, so the owner sees it, the target spends tokens answering, and the answer is that agent's own reading of events, not raw data.

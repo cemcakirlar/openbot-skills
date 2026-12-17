@@ -11,8 +11,11 @@ Usage:
       [--golden PATH] [--state PATH] [--skip-golden] [--json]
 
 Host values come from <Shared>/openbot-config/skills/hindsight-value-check/config.json:
-hindsight_url, openbot_db, opencode_db and grok_sessions. HINDSIGHT_BASE_URL,
-OPENBOT_DB, OPENCODE_DB and GROK_SESSIONS override them for a single command.
+hindsight_url, host_record, openbot_db, opencode_db and grok_sessions.
+HINDSIGHT_BASE_URL, OPENBOT_DB, OPENCODE_DB and GROK_SESSIONS override them for a
+single command; OPENBOT_CONFIG_DIR overrides the recorded OpenBot data folder for
+one run. When host_record names this host's host.json and its paths.openbot_config
+is set, openbot.db is read from that folder instead of the old default.
 The curated golden questions live in the same skill data folder as
 golden-questions.json; the probe accounting state is state/golden-probes.json
 there. Both stay outside the installed skill folder.
@@ -33,10 +36,12 @@ import glob
 import json
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -885,6 +890,57 @@ def render(report: dict) -> str:
     return "\n".join(lines)
 
 
+def selftest() -> int:
+    """Prove host-record lookup and fallback without a live OpenBot store."""
+    base = config.temp_root() / f"selftest-{uuid.uuid4().hex[:8]}"
+    base.mkdir(parents=True, exist_ok=True)
+    cases = []
+    try:
+        recorded_dir = base / "recorded-openbot"
+        recorded_dir.mkdir()
+        (recorded_dir / "openbot.db").write_bytes(b"")
+        old_db = base / "old-openbot" / "openbot.db"
+        old_db.parent.mkdir()
+        old_db.write_bytes(b"")
+        record = base / "host.json"
+        record.write_text(json.dumps({
+            "schema": 3, "host": "demo-host", "os": "linux", "runtime": "native",
+            "paths": {"openbot_config": str(recorded_dir)},
+        }), encoding="utf-8")
+        saved_env = os.environ.pop("OPENBOT_CONFIG_DIR", None)
+        try:
+            from_record = config.openbot_db_path({
+                "host_record": str(record), "openbot_db": str(old_db)})
+            cases.append(("host record drives openbot_db",
+                          from_record == str(recorded_dir / "openbot.db"), from_record))
+            fallback = config.openbot_db_path({"host_record": "", "openbot_db": str(old_db)})
+            cases.append(("missing record keeps the configured openbot_db",
+                          fallback == str(old_db), fallback))
+            missing_file = config.openbot_db_path({
+                "host_record": str(base / "missing.json"), "openbot_db": str(old_db)})
+            cases.append(("missing record file falls back",
+                          missing_file == str(old_db), missing_file))
+            os.environ["OPENBOT_CONFIG_DIR"] = str(recorded_dir)
+            overridden = config.openbot_db_path({
+                "host_record": str(record), "openbot_db": str(old_db)})
+            cases.append(("OPENBOT_CONFIG_DIR overrides the record for one run",
+                          overridden == str(recorded_dir / "openbot.db"), overridden))
+        finally:
+            os.environ.pop("OPENBOT_CONFIG_DIR", None)
+            if saved_env is not None:
+                os.environ["OPENBOT_CONFIG_DIR"] = saved_env
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+    failed = [case for case in cases if not case[1]]
+    for label, ok, detail in cases:
+        print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {detail}"))
+    if failed:
+        print(f"selftest: {len(failed)} of {len(cases)} case(s) failed")
+        return 1
+    print(f"selftest: {len(cases)} case(s) ok, host record and fallback")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="7d", help="runtime log window: 7d, 24h or ISO UTC timestamp")
@@ -893,7 +949,11 @@ def main() -> int:
     ap.add_argument("--state", default=None, help="path to the golden-probe accounting state file")
     ap.add_argument("--skip-golden", action="store_true", help="skip golden recall probes and runtime recall audit")
     ap.add_argument("--json", action="store_true", help="print JSON instead of markdown")
+    ap.add_argument("--selftest", action="store_true",
+                    help="prove host-record lookup and fallback on a temporary folder")
     args = ap.parse_args()
+    if args.selftest:
+        return selftest()
 
     global BASE, OPENBOT_DB, OPENCODE_DB, GROK_SESSIONS
     try:
@@ -908,7 +968,7 @@ def main() -> int:
         return 2
     try:
         BASE = (os.environ.get("HINDSIGHT_BASE_URL") or str(values["hindsight_url"])).rstrip("/")
-        OPENBOT_DB = os.path.expanduser(os.environ.get("OPENBOT_DB") or str(values["openbot_db"]))
+        OPENBOT_DB = os.path.expanduser(os.environ.get("OPENBOT_DB") or config.openbot_db_path(values))
         OPENCODE_DB = os.path.expanduser(os.environ.get("OPENCODE_DB") or str(values["opencode_db"]))
         GROK_SESSIONS = os.path.expanduser(os.environ.get("GROK_SESSIONS") or str(values["grok_sessions"]))
         golden_path = Path(args.golden) if args.golden else skill_root / "golden-questions.json"

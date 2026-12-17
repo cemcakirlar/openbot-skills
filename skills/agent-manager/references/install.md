@@ -11,14 +11,20 @@ the one-line purpose; this file keeps the steps.
 - `OPENBOT_AGENTS_ROOT`, then the configured value, then the usual per-OS
   folders, then a scan for a folder whose children start with `agent-` and carry
   `AGENTS.md`. One candidate means it writes the config and moves on.
-- The chat store for the transcript healthcheck is probed in `OPENBOT_DB`, the
-  configured path, then the usual `openbot.db` locations, and opened read-only
-  to prove the expected tables exist. When none works, one question asks for
-  `--db <path>`.
+- The chat store for the transcript healthcheck is probed in `OPENBOT_DB`, then
+  the configured `host_record` (its host record's `paths.openbot_config` plus
+  `/openbot.db`), then the configured path and the usual `openbot.db` locations,
+  and opened read-only to prove the expected tables exist. `--host-record PATH`
+  names this host's `host.json` explicitly; when it is omitted, setup records it
+  only when exactly one record in `<Shared>/openbot-hosts/hosts/*/host.json`
+  names the same OpenBot folder. `OPENBOT_CONFIG_DIR` overrides the folder for
+  one run. When no store works, one question asks for `--db <path>`.
 - Zero or several agents-root candidates print an `ASK:` line. Put that one
   question to the owner, then rerun with `--agents-root <path>`. Never invent a
   path.
-- Config lives in `<Shared>/openbot-config/skills/agent-manager/config.json`, outside
+- Config lives in `<Shared>/openbot-config/skills/agent-manager/config.json` and
+  carries optional `host_record` beside `chat_db_path`; with no record or
+  matching folder the previous configured-path behavior is unchanged. It lives outside
   the skill folder, so a new revision never erases it and deleting the
   `openbot-config` root leaves no skill trace behind. State, scratch work and
   the ownership manifest sit beside it in that skill folder (`state/`, `temp/`,

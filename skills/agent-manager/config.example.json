@@ -4,6 +4,7 @@
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",
   "notes_template": "",
+  "host_record": "",
   "chat_db_path": "~/.config/OpenBot/openbot.db",
   "chat_agents_table": "projection_agents",
   "chat_threads_table": "projection_threads",

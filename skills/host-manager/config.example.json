@@ -1,7 +1,8 @@
 {
   "paths": {
     "agents_root": "~/OpenBot/Agents",
-    "shared_root": "~/OpenBot/Shared"
+    "shared_root": "~/OpenBot/Shared",
+    "openbot_config": ""
   },
   "repos": [
     {

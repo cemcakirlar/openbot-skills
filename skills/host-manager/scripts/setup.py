@@ -89,17 +89,66 @@ def openbot_dir():
     override = os.environ.get("OPENBOT_CONFIG_DIR")
     if override:
         return pathlib.Path(override).expanduser()
-    return pathlib.Path("~/.config/OpenBot").expanduser()
+    return config.default_openbot_dir()
 
 
-def chat_candidates():
+def openbot_candidates(data):
+    """Folders that could be this machine's OpenBot data folder, in order."""
+    seen = []
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return [str(pathlib.Path(override).expanduser())]
+    recorded = config.record_openbot_config(data)
+    if recorded:
+        seen.append(recorded)
+    own = data.get("paths") if isinstance(data.get("paths"), dict) else {}
+    value = own.get("openbot_config")
+    if isinstance(value, str) and value.strip():
+        seen.append(config.expand(value.strip()))
+    seen.append(str(config.default_openbot_dir()))
+    chat = str(data.get("chat_db_path") or "").strip()
+    if chat:
+        chat_path = pathlib.Path(config.expand(chat))
+        if chat_path.name == "openbot.db":
+            seen.append(str(chat_path.parent))
+    seen.append(str(pathlib.Path.home() / ".openbot"))
+    out = []
+    for path in seen:
+        if path not in out:
+            out.append(path)
+    return out
+
+
+def detect_openbot_dir(data):
+    """The OpenBot data folder that actually holds openbot.db."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return pathlib.Path(override).expanduser()
+    for candidate in openbot_candidates(data):
+        folder = pathlib.Path(candidate)
+        if (folder / "openbot.db").is_file():
+            return folder
+    return None
+
+
+def chat_candidates(data=None):
     seen = []
     env = os.environ.get("OPENBOT_DB")
     if env:
         seen.append(str(pathlib.Path(env).expanduser()))
+    if isinstance(data, dict):
+        own = data.get("paths") if isinstance(data.get("paths"), dict) else {}
+        value = own.get("openbot_config")
+        if isinstance(value, str) and value.strip():
+            seen.append(str(pathlib.Path(config.expand(value.strip())).expanduser() / "openbot.db"))
+        recorded = config.record_openbot_config(data)
+        if recorded:
+            seen.append(str(pathlib.Path(recorded).expanduser() / "openbot.db"))
+        if data.get("chat_db_path"):
+            seen.append(str(pathlib.Path(config.expand(data["chat_db_path"]))))
     seen.append(str(openbot_dir() / "openbot.db"))
-    seen.append(str(pathlib.Path("~/.openbot/openbot.db").expanduser()))
-    seen.append(str(pathlib.Path("~/.openbot/openbot.db/openbot.db").expanduser()))
+    seen.append(str(pathlib.Path.home() / ".openbot" / "openbot.db"))
+    seen.append(str(pathlib.Path.home() / ".openbot" / "openbot.db" / "openbot.db"))
     out = []
     for path in seen:
         if path not in out:
@@ -316,7 +365,12 @@ def main(argv):
               f"Run: python3 scripts/setup.py --set {key}=<path>")
         return 2
 
-    data["paths"] = {"agents_root": found["agents_root"], "shared_root": found["shared_root"]}
+    previous_paths = data.get("paths") if isinstance(data.get("paths"), dict) else {}
+    data["paths"] = {
+        "agents_root": found["agents_root"],
+        "shared_root": found["shared_root"],
+        "openbot_config": str(previous_paths.get("openbot_config") or ""),
+    }
     for key, value in explicit.items():
         data[key] = value
     if not data.get("runtime"):
@@ -325,20 +379,29 @@ def main(argv):
         print(f"error: runtime must be one of {list(config.RUNTIMES)}, got {data['runtime']!r}")
         return 1
 
+    detected = detect_openbot_dir(data)
+    if detected is not None:
+        data["paths"]["openbot_config"] = str(detected)
+
     chat_path = data.get("chat_db_path") or ""
     chat_detail = ""
-    if chat_path:
+    if "chat_db_path" in explicit:
         ok, chat_detail = inspect_chat(chat_path)
-        if not ok and "chat_db_path" in explicit:
+        if not ok:
             print(f"error: chat store unusable at {chat_path} ({chat_detail})")
             return 1
-    if not chat_path or not inspect_chat(chat_path)[0]:
-        for candidate in chat_candidates():
+    else:
+        chat_path = ""
+        for candidate in chat_candidates(data):
             ok, detail = inspect_chat(candidate)
             if ok:
                 chat_path, chat_detail = candidate, detail
                 data["chat_db_path"] = candidate
                 break
+        if not chat_path:
+            old = data.get("chat_db_path") or ""
+            ok, detail = inspect_chat(old) if old else (False, "not found")
+            chat_path, chat_detail = old, detail
     path = config.save(data)
     config.write_manifest(shared_refs=("host/directives.md",))
 
@@ -381,6 +444,7 @@ def main(argv):
     if args.json:
         payload = {
             "config": str(path), "paths": data["paths"],
+            "openbot_config": data["paths"].get("openbot_config") or "",
             "chat_db_path": data.get("chat_db_path") or "",
             "chat_store": store_detail if store_ok else "not found",
             "runtime": data.get("runtime") or "",
@@ -397,6 +461,10 @@ def main(argv):
         print(f"configured {path}")
         print(f"  agents root   {data['paths']['agents_root']}")
         print(f"  shared root   {data['paths']['shared_root']}")
+        if data["paths"].get("openbot_config"):
+            print(f"  openbot       {data['paths']['openbot_config']}")
+        else:
+            print("  openbot       not found (no openbot.db in the probed folder)")
         if data.get("chat_db_path"):
             print(f"  chat store    {data['chat_db_path']} ({store_detail})")
         else:

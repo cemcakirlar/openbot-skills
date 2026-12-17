@@ -83,12 +83,12 @@ def _workdirs(agents_root, prefix):
                   if p.is_dir() and p.name.startswith(prefix) and (p / "AGENTS.md").is_file())
 
 
-def _read_avatar(agent_id, url):
+def _read_avatar(agent_id, url, data):
     match = AVATAR_URL.match(url or "")
     if not match or match["agent"] != agent_id:
         print(f"warn: unreadable avatar URL for {agent_id}, skipped")
         return None
-    folder = probe.openbot_dir() / "avatars" / "agents" / agent_id
+    folder = probe.openbot_dir(data) / "avatars" / "agents" / agent_id
     if not folder.is_dir():
         print(f"warn: avatar folder for {agent_id} is missing, skipped")
         return None
@@ -144,7 +144,7 @@ def _collect(data, paths):
             desired[f"{prefix_path}_my_agent_notes.md"] = notes.read_bytes()
         desired[f"{prefix_path}setup.json"] = _stable_json(record)
         if isinstance(record.get("avatarUrl"), str):
-            avatar = _read_avatar(workspace.name, record["avatarUrl"])
+            avatar = _read_avatar(workspace.name, record["avatarUrl"], data)
             if avatar:
                 name, blob = avatar
                 desired[f"{prefix_path}{name}"] = blob

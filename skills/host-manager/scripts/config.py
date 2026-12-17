@@ -57,6 +57,7 @@ DEFAULTS = {
     "paths": {
         "agents_root": "~/OpenBot/Agents",
         "shared_root": "~/OpenBot/Shared",
+        "openbot_config": "",
     },
     "repos": [],
     "accounts": [],
@@ -95,6 +96,105 @@ def machine_os(system=None):
 def default_runtime(os_code):
     """Docker on Linux, native everywhere else unless the config says otherwise."""
     return "docker" if os_code == "linux" else "native"
+
+
+def default_openbot_dir(system=None):
+    """The OS default OpenBot data folder, used only when no record names one."""
+    home = pathlib.Path.home()
+    name = system or platform.system()
+    if name == "Darwin":
+        return home / "Library" / "Application Support" / "OpenBot"
+    if name == "Windows":
+        return home / "AppData" / "Roaming" / "OpenBot"
+    return home / ".config" / "OpenBot"
+
+
+def _load_quiet():
+    try:
+        return _read_local(config_path())
+    except ConfigMissing:
+        return None
+
+
+def host_record_path(data=None):
+    """This host's host.json in the hosts repository clone, or None."""
+    if data is None:
+        data = _load_quiet()
+    if not isinstance(data, dict):
+        return None
+    host = str(data.get("host_name") or "").strip()
+    if not host:
+        return None
+    raw_paths = data.get("paths") if isinstance(data.get("paths"), dict) else {}
+    paths = {key: expand(value) for key, value in raw_paths.items()
+             if isinstance(value, str) and value}
+    raw_repo = str(data.get("hosts_repo") or "").strip()
+    try:
+        if raw_repo:
+            repo = pathlib.Path(render(raw_repo, paths))
+        else:
+            shared = paths.get("shared_root")
+            if not shared:
+                return None
+            repo = pathlib.Path(shared) / "openbot-hosts"
+    except (ConfigMissing, MeFolderUnknown, KeyError):
+        return None
+    return repo / "hosts" / host / "host.json"
+
+
+def record_openbot_config(data=None):
+    """paths.openbot_config from this host's record, or empty when absent."""
+    record = host_record_path(data)
+    if not record or not record.is_file():
+        return ""
+    try:
+        document = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(document, dict):
+        return ""
+    paths = document.get("paths")
+    if not isinstance(paths, dict):
+        return ""
+    value = paths.get("openbot_config")
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    return expand(value.strip())
+
+
+def openbot_dir(data=None):
+    """OpenBot's own data folder: env override, host record, own config, OS default."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return pathlib.Path(override).expanduser()
+    if data is None:
+        data = _load_quiet()
+    if isinstance(data, dict):
+        recorded = record_openbot_config(data)
+        if recorded:
+            return pathlib.Path(recorded).expanduser()
+        own = data.get("paths") if isinstance(data.get("paths"), dict) else {}
+        value = own.get("openbot_config")
+        if isinstance(value, str) and value.strip():
+            return pathlib.Path(expand(value.strip())).expanduser()
+    return default_openbot_dir()
+
+
+def chat_store_path(data):
+    """The chat store file: env override, host record, configured path, OS default."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return pathlib.Path(override).expanduser() / "openbot.db"
+    recorded = record_openbot_config(data)
+    if recorded:
+        return pathlib.Path(recorded).expanduser() / "openbot.db"
+    own = data.get("paths") if isinstance(data.get("paths"), dict) else {}
+    value = own.get("openbot_config")
+    if isinstance(value, str) and value.strip():
+        return pathlib.Path(expand(value.strip())).expanduser() / "openbot.db"
+    if data.get("chat_db_path"):
+        return pathlib.Path(expand(data["chat_db_path"]))
+    return openbot_dir(data) / "openbot.db"
 
 
 class ConfigMissing(Exception):
