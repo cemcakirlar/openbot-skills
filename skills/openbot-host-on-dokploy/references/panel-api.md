@@ -80,11 +80,8 @@ The panel returns the deleted record and swallows cleanup errors, so the client
 reads `compose.one` back until it answers 404 and checks that the stored
 `appName` lookup returns no container before reporting success.
 
-Signing out first uses the same schedule mechanism to run `openbot logout`
-inside the running container. `openbot status` must report `Account: signed out`
-afterwards; an already signed-out host is left untouched. Logout only closes the
-host's session: it does not remove the account's server record. The owner
-removes that record in the app with **Remove server** under Server settings.
+`compose.delete` acts directly on the panel: it needs no command inside the
+container, so a stopped or unreachable host is removed the same way.
 
 ## Failure paths
 
@@ -105,9 +102,8 @@ Proven on 2026-12-14: `compose.create`, `compose.update`, `compose.one`,
 `schedule.runManually`, `schedule.delete`, `compose.delete` with
 `deleteVolumes: true`, and the display-name change through `openbot name` with a
 spaced, Turkish-lettered name. Removing five unregistered hosts through
-`compose.delete` left `compose.one` answering 404 and no containers behind, and
-`openbot logout` inside each container was followed by `openbot status` reporting
-`Account: signed out`.
+`compose.delete` with `deleteVolumes: true` left `compose.one` answering 404 and
+no containers behind.
 
 Proven end to end on a fresh host: `create` and deploy, one-time claim minted
 and spent with `openbot login --claim` (`login exit=0`), `openbot status`
