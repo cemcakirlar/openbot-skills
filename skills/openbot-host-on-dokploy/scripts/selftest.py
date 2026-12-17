@@ -223,8 +223,86 @@ def container_lookup_cases():
     return results
 
 
+def create_cases():
+    results = []
+    original = (hostctl.load_cfg, hostctl.Api, hostctl.resolve_project,
+                hostctl.resolve_environment, hostctl.resolve_provider,
+                hostctl.compose_names)
+    calls = {"post": [], "get": []}
+    stored = {}
+    stored_name = "openbot-demo-host-a1b2c3"
+
+    class FakeApi:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        def post(self, endpoint, payload):
+            calls["post"].append((endpoint, dict(payload)))
+            if endpoint == "compose.create":
+                return {"composeId": "compose-1"}
+            if endpoint == "compose.update":
+                stored.update(payload)
+                return {}
+            raise AssertionError(endpoint)
+
+        def get(self, endpoint, **params):
+            calls["get"].append((endpoint, params))
+            if endpoint == "compose.one":
+                record = dict(stored)
+                record["appName"] = stored_name
+                record["composeStatus"] = "done"
+                return record
+            raise AssertionError(endpoint)
+
+    hostctl.load_cfg = lambda: {
+        "panel_url": "https://panel.invalid",
+        "project": "proj",
+        "service_name": "openbot",
+        "template": {"owner": "o", "repository": "r", "branch": "main",
+                     "compose_type": "docker-compose"},
+    }
+    hostctl.Api = FakeApi
+    hostctl.resolve_project = lambda api, name: {"name": "proj"}
+    hostctl.resolve_environment = lambda project, name: {"environmentId": "env-1"}
+    hostctl.resolve_provider = lambda api, name: {"githubId": "gh-1"}
+    hostctl.compose_names = lambda project: []
+    args = SimpleNamespace(
+        name="Demo Host", slug=None, server_name=None, project=None,
+        environment=None, provider=None, owner=None, repository=None,
+        branch=None, compose_path="./hosts/demo-host/docker/docker-compose.yml",
+        deploy=False, wait=1, json=True)
+    try:
+        captured = io.StringIO()
+        with contextlib.redirect_stdout(captured):
+            result = hostctl.cmd_create(args)
+        output = captured.getvalue()
+        create_payload = next(payload for endpoint, payload in calls["post"]
+                              if endpoint == "compose.create")
+        update_payload = next(payload for endpoint, payload in calls["post"]
+                              if endpoint == "compose.update")
+        results.append(check("create sends the openbot-<slug> appName",
+                             create_payload.get("appName") == "openbot-demo-host"
+                             and create_payload.get("name") == "demo-host",
+                             f"got: {create_payload.get('appName')!r}"))
+        results.append(check("update does not send appName",
+                             "appName" not in update_payload,
+                             f"got: {update_payload.get('appName')!r}"))
+        results.append(check("create prints the stored appName from compose.one",
+                             f"  appName   {stored_name}\n" in output,
+                             output))
+        results.append(check("create returns the stored appName",
+                             result.get("appName") == stored_name,
+                             f"got: {result.get('appName')!r}"))
+    finally:
+        (hostctl.load_cfg, hostctl.Api, hostctl.resolve_project,
+         hostctl.resolve_environment, hostctl.resolve_provider,
+         hostctl.compose_names) = original
+    return results
+
+
 def main():
-    results = quoting_cases() + status_cases() + container_lookup_cases()
+    results = (quoting_cases() + status_cases() + container_lookup_cases()
+               + create_cases())
     failed = [item for item in results if not item]
     print(f"selftest: {len(results) - len(failed)}/{len(results)} case(s) ok")
     return 1 if failed else 0

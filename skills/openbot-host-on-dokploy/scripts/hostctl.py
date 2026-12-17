@@ -202,6 +202,8 @@ def cmd_create(args):
     payload = dict(template)
     payload.update({
         "name": name,
+        # compose.update strips appName, so the base name is set only on create.
+        "appName": f"openbot-{name}",
         "environmentId": environment["environmentId"],
         "githubId": provider["githubId"],
         "owner": owner,
