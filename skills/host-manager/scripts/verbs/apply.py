@@ -8,6 +8,7 @@ import check
 import config
 import directives
 import report
+import workspace_gate as own_gate
 
 
 def _mkdir(target):
@@ -27,23 +28,12 @@ def _clone(remote, target, dry):
 
 
 def workspace_gate(workspace, target):
-    """Ask the sibling repo-workspace-gate skill before an agent-scoped clone.
+    """Check an agent-scoped clone with the gate carried in this skill.
 
     Returns an empty string when the target is the agent's own
-    developer/<repo> checkout, else the one-line refusal or installation gap.
+    developer/<repo> checkout, else the one-line refusal.
     """
-    gate = pathlib.Path(__file__).resolve().parents[3] / "repo-workspace-gate" / "scripts" / "check.py"
-    if not gate.is_file():
-        return f"workspace gate missing at {gate}; install repo-workspace-gate next to host-manager"
-    done = subprocess.run(
-        [sys.executable, str(gate), "check", str(target), "--repo", pathlib.Path(target).name,
-         "--workspace", str(workspace)],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
-    )
-    output = done.stdout.decode("utf-8", "replace").strip()
-    if done.returncode != 0:
-        return output or f"workspace gate exited {done.returncode}"
-    return ""
+    return own_gate.check(workspace, target, pathlib.Path(target).name)
 
 
 def _directives_only(context, dry):

@@ -43,6 +43,7 @@ import probe  # noqa: E402
 import register  # noqa: E402
 import setup as setup_script  # noqa: E402
 import state  # noqa: E402
+import workspace_gate as host_gate  # noqa: E402
 
 SOURCE = "# Test Directives\n\n- One rule every agent shares.\n"
 
@@ -891,6 +892,19 @@ def main():
                                    tmp / "Agents" / "agent-bbb" / "developer" / "demo-repo")
     expect("workspace gate refuses another agent's folder and names the allowed path",
            "refused:" in refusal and "another agent's folder" in refusal
+           and f"allowed clone path: {gate_allowed}" in refusal, refusal)
+    expect("workspace gate ships inside host-manager and needs no sibling skill",
+           pathlib.Path(host_gate.__file__).resolve().parent
+           == pathlib.Path(apply.__file__).resolve().parent.parent
+           and "repo-workspace-gate" not in pathlib.Path(apply.__file__).read_text(encoding="utf-8"),
+           str(host_gate.__file__))
+    expect("workspace gate allows a path inside the own checkout",
+           host_gate.check(gate_workspace, gate_own / "src" / "file.py", "demo-repo") == "",
+           gate_allowed)
+    refusal = host_gate.check(gate_workspace, pathlib.Path(os.sep) / "elsewhere" / "demo-repo",
+                              "demo-repo")
+    expect("workspace gate refuses a path outside the agent workspace",
+           "outside this agent's workspace" in refusal
            and f"allowed clone path: {gate_allowed}" in refusal, refusal)
 
     # Onboard prints four values from the live config and writes nothing.
