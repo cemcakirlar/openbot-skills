@@ -97,6 +97,16 @@ def default_runtime(os_code):
     return "docker" if os_code == "linux" else "native"
 
 
+def openbot_dir(system=None):
+    """OpenBot's own state folder: OPENBOT_CONFIG_DIR, else the OS default."""
+    override = os.environ.get("OPENBOT_CONFIG_DIR")
+    if override:
+        return pathlib.Path(override).expanduser()
+    if (system or platform.system()) == "Darwin":
+        return pathlib.Path("~/Library/Application Support/OpenBot").expanduser()
+    return pathlib.Path("~/.config/OpenBot").expanduser()
+
+
 class ConfigMissing(Exception):
     pass
 

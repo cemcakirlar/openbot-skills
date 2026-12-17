@@ -99,6 +99,19 @@ def main():
 
     item = {"id": "directives.workspaces", "lane": "owner", "fix": "fix by hand"}
 
+    saved_openbot_dir = os.environ.pop("OPENBOT_CONFIG_DIR", None)
+    mac_dir = config.openbot_dir("Darwin")
+    linux_dir = config.openbot_dir("Linux")
+    expect("OpenBot store is Application Support on macOS and .config elsewhere",
+           mac_dir == pathlib.Path("~/Library/Application Support/OpenBot").expanduser()
+           and linux_dir == pathlib.Path("~/.config/OpenBot").expanduser(),
+           f"{mac_dir} | {linux_dir}")
+    expect("setup probes the chat store inside the OpenBot config folder",
+           pathlib.Path(setup_script.chat_candidates()[0]).parent == config.openbot_dir(),
+           str(setup_script.chat_candidates()[0]))
+    if saved_openbot_dir is not None:
+        os.environ["OPENBOT_CONFIG_DIR"] = saved_openbot_dir
+
     sample_names = setup_script.samples()
     expect("shipped directives sample is listed", "household" in sample_names,
            str(sample_names))

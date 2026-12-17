@@ -260,10 +260,8 @@ def account(entry):
 
 def openbot_dir():
     """Where this OpenBot keeps its own state, which the dashboard lives in."""
-    override = os.environ.get("OPENBOT_CONFIG_DIR")
-    if override:
-        return pathlib.Path(override).expanduser()
-    return pathlib.Path("~/.config/OpenBot").expanduser()
+    import config
+    return config.openbot_dir()
 
 
 def dashboard(item):

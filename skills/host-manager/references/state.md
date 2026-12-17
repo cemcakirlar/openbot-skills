@@ -8,7 +8,7 @@ Two places, and no fact lives in both of them.
 | `<Shared>/openbot-config/skills/host-manager/config.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, the agent email form, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
 | `<Shared>/openbot-config/host/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --directives empty` writes an empty skeleton, `--directives sample:<name>` copies a sample from `samples/directives/` |
 | `<Shared>/openbot-config/skills/host-manager/state/` | the host | verify history and routine gate fingerprints | `hm verify` and the gate scripts |
-| `~/.config/OpenBot/` | the host | OpenBot's own store: `openbot.db` and the dashboard JSON files, read-only for this skill | OpenBot itself, never this skill |
+| OpenBot config folder (`OPENBOT_CONFIG_DIR` when set, else `~/.config/OpenBot`, or `~/Library/Application Support/OpenBot` on macOS) | the host | OpenBot's own store: `openbot.db` and the dashboard JSON files, read-only for this skill | OpenBot itself, never this skill |
 
 `<Shared>` is the host's Shared folder, found beside its Agents folder. The
 shared config root is `<Shared>/openbot-config`; it resolves from
@@ -139,7 +139,8 @@ Ships with the skill, so every host reads the same standard.
   folder with another prefix is reported under `UNEXPECTED`.
 - **`chat_db_path`** overrides the OpenBot chat store path. Empty means
   `<OpenBot config folder>/openbot.db`, where the OpenBot config folder is
-  `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot`.
+  `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot` (or
+  `~/Library/Application Support/OpenBot` on macOS).
 - **`dashboard_timezone`** is the IANA timezone used by the report page's
   timestamps, run labels and summary; default `Europe/Istanbul`.
 - **`dashboard_runs`** is how many recent runs feed the page's recent-runs
@@ -156,7 +157,7 @@ from the config or probes the machine, never from hard-coded text in a procedure
 | shared folder | `paths.shared_root` | `path.shared_root`, `disk.shared_root` |
 | skills per workspace | `<workspace>/.agents/skills` and `<workspace>/.claude/skills` | `info.skills` |
 | shared config root | `<Shared>/openbot-config` (resolver order in the overview above) | every skill config, state and temp file |
-| OpenBot config folder | `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot` | dashboard checks, `dashboard.content`, `openbot.chat_store` |
+| OpenBot config folder | `OPENBOT_CONFIG_DIR` when set, otherwise `~/.config/OpenBot`, or `~/Library/Application Support/OpenBot` on macOS | dashboard checks, `dashboard.content`, `openbot.chat_store` |
 | dashboard template | `references/dashboard.md`, rendered by `scripts/dashboard.py` | `dashboard.content`; gate `scripts/dashboard_gate.py` |
 | standing directives | `directives_path` (empty means `<Shared>/openbot-config/host/directives.md`) | `directives.workspaces` |
 | host verify history | `<Shared>/openbot-config/skills/host-manager/state/history.jsonl` (or `OPENBOT_SKILLS_STATE`) | `history.verify` |

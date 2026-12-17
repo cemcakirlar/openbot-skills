@@ -50,6 +50,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Fixed
 
+- `host-manager`: setup and verify find OpenBot's own store on macOS. The OpenBot config folder is `~/Library/Application Support/OpenBot` on Darwin and `~/.config/OpenBot` elsewhere unless `OPENBOT_CONFIG_DIR` is set; the chat store, dashboard pages and avatars resolve from that one folder, so `setup.py` probes the real `openbot.db` instead of reporting "not found" and needing `--set chat_db_path=...`.
 - `openbot-host-on-dokploy`: container lookup for a compose app now makes one `docker.getContainersByAppNameMatch` call with the stored `appName` and `appType=docker-compose`, so a template's fixed `container_name` of `openbot-<host>` no longer hides the host; `find_container` prefers a running container and `list_containers` uses the same single response, with `selftest.py` proving one call per lookup, the compose type, an empty response and a differing stored `appName`.
 
 ## [0.10.0] - 2026-12-16

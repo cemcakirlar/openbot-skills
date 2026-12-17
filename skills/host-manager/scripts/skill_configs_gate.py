@@ -43,10 +43,7 @@ def now():
 
 
 def openbot_dir():
-    override = os.environ.get("OPENBOT_CONFIG_DIR")
-    if override:
-        return pathlib.Path(override).expanduser()
-    return pathlib.Path("~/.config/OpenBot").expanduser()
+    return config.openbot_dir()
 
 
 def page_store_path():
