@@ -814,20 +814,27 @@ def main():
 
     before_files = sorted(str(path) for path in tmp.rglob("*"))
     code, body = onboard_call(host="home-office")
-    expect("onboard fills the host name, config path and hosts remote from live state",
-           code == 0 and "Sen `home-office` hostundaki OpenBot ajanısın." in body
+    shared_root = config.resolve_paths(onboard_cfg).get("shared_root") or ""
+    template = onboard.TEMPLATE.read_text(encoding="utf-8")
+    expect("onboard fills the four values and names the README section",
+           code == 0 and "host: home-office" in body
+           and "First clone on an OpenBot host" in body
            and str(config.config_path()) in body
+           and shared_root in body and shared_root != ""
            and "https://example.com/example-hosts.git" in body
-           and "example-hosts" in body and "{{" not in body
-           and "scripts/setup.py" in body and "bin/hm register --name home-office" in body,
-           body[:400])
+           and "(repository example-hosts)" in body and "{{" not in body
+           and "bin/hm " not in body and "scripts/setup.py" not in body
+           and "cemcakirlar" not in body,
+           body[:500])
     expect("onboard renders nothing hardcoded and writes no files",
            sorted(str(path) for path in tmp.rglob("*")) == before_files
-           and "home-office" not in onboard.TEMPLATE.read_text(encoding="utf-8")
-           and "cennet" not in onboard.TEMPLATE.read_text(encoding="utf-8"), "")
+           and "home-office" not in template
+           and "cennet" not in template
+           and "cemcakirlar" not in template
+           and "bin/hm register" not in template, "")
     code, body = onboard_call()
     expect("onboard defaults the host name to host_name in the config",
-           code == 0 and "Sen `demo-host` hostundaki" in body, body[:200])
+           code == 0 and "host: demo-host" in body, body[:200])
     code, body = onboard_call(host="a")
     expect("onboard refuses a slug that is too short", code == 1 and "host slug" in body, body)
     code, body = onboard_call(host="abcdef123456")

@@ -1,9 +1,10 @@
-"""Render the new-host onboarding prompt from the template and live config.
+"""Print the four values a new host needs, from the template and live config.
 
 `hm onboard --host <name>` reads `references/onboarding-prompt.md` from this
 skill and fills `{{host}}`, `{{config_path}}`, `{{shared_root}}`,
 `{{hosts_repo}}` and `{{hosts_remote}}` from the command line and this host's
-config. It prints the prompt and writes nothing on the host.
+config. The ordered steps stay in the repository README. This command prints
+the filled values and writes nothing on the host.
 
 Exit codes: 0 rendered, 1 error or bad usage, 2 setup required (missing config
 or no host name to fill).

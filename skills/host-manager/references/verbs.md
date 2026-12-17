@@ -14,7 +14,7 @@ without parsing prose.
 | `hm prepare` | `hosts/<name>/host.json` and, for a docker host, `hosts/<name>/docker/` in a hosts repository clone | the host folder is prepared or already current | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
 | `hm docker render` | `hosts/<name>/docker/` in a hosts repository clone | the folder matches a fresh render, or was just written | refused, template error, failed commit or push, or bad usage | no or incomplete config | not used |
 | `hm docker check` | nothing | every host matches its declaration | template or repository error, or bad usage | no or incomplete config | a rendered folder differs or a native host carries one |
-| `hm onboard` | nothing | `--host <name>` is filled into the prompt | bad host slug, missing `hosts_remote`, or unreadable template | no or incomplete config or no host name | not used |
+| `hm onboard` | nothing | the four values are filled and the README section is named | bad host slug, missing `hosts_remote`, or unreadable template | no or incomplete config or no host name | not used |
 
 ## `hm update`
 
@@ -286,16 +286,19 @@ is refused, and so is a host that has not registered. `--host` defaults to
 ## `hm onboard`
 
 ```bash
-bin/hm onboard --host demo-host        # print the fresh-host prompt for that slug
+bin/hm onboard --host demo-host        # print the four values for that slug
 bin/hm onboard                         # use host_name from the config
 bin/hm onboard --host demo-host --hosts-remote https://example.com/hosts.git
 ```
 
-Renders `references/onboarding-prompt.md` and prints the block to paste into a
-fresh host's agent. It fills `{{host}}`, `{{config_path}}`, `{{shared_root}}`,
-`{{hosts_repo}}` and `{{hosts_remote}}` from `--host` or `host_name` and this
-host's config, refuses a container id or empty `hosts_remote`, and writes
-nothing on the host. No target host name sits in the template body.
+Prints the values a configured host already knows, for an agent following
+"First clone on an OpenBot host" in the repository README: the host slug, the
+config path, the shared root, and the hosts repository remote, plus the
+repository name taken from that remote. It does not print the steps. It fills
+`{{host}}`, `{{config_path}}`, `{{shared_root}}`, `{{hosts_repo}}` and
+`{{hosts_remote}}` from `--host` or `host_name` and this host's config, refuses
+a container id or empty `hosts_remote`, and writes nothing on the host. No
+target host name sits in the template.
 
 ## Failure paths, one command at a time
 

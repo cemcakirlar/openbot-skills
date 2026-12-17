@@ -8,7 +8,7 @@
     hm agents     copy this host's agent workspaces into hosts/<name>/agents/
     hm prepare    declare a host that does not exist yet and render its docker folder
     hm docker render|check   render hosts/<name>/docker/ and check its drift
-    hm onboard    print the new-host onboarding prompt from live config values
+    hm onboard    print the four values a new host needs; the steps live in the README
 
 Exit codes: 0 the host matches, 1 error, failed action or bad usage, 2 setup
 required (missing or incomplete config; run `python3 scripts/setup.py`), 3 drift
@@ -72,7 +72,7 @@ def main(argv):
                         help="prepare/docker: the host slug (docker defaults to this host; prepare requires it)")
     parser.add_argument("--repo", metavar="PATH", help="prepare/register/docker: the hosts repository clone")
     parser.add_argument("--remote", metavar="URL", help="register: open the clone from this URL")
-    parser.add_argument("--hosts-remote", metavar="URL", help="onboard: hosts repository remote shown in the prompt")
+    parser.add_argument("--hosts-remote", metavar="URL", help="onboard: hosts repository remote printed with the four values")
     parser.add_argument("--push", action="store_true", help="prepare/register/docker render: send the commit to origin")
     parser.add_argument("--force", action="store_true", help="prepare/register: overwrite a differing file")
     parser.add_argument("--message", metavar="TEXT", help="agents sync: commit message override")
