@@ -94,8 +94,9 @@ Use `references/host-checklist.md` as the working checklist and evidence sheet.
    not delete or rewrite memories, and mental model content is generated
    asynchronously. Reuse an existing bank untouched; never clear, reset or
    overwrite one, and import the template into an existing bank only when the
-   owner asks. Do not add a shared fleet bank unless the owner explicitly asks
-   for one.
+   owner asks. The shared bank id is `fleet`. Enrollment does not create it
+   and does not import the teammate template into it. Create `fleet` only when
+   the owner asks and that id is missing. Leave an existing `fleet` untouched.
 5. **Install the memory skill on selected agents only.** For each selected agent,
    read its setup first, then install the current `hindsight-memory` local skill
    revision and make sure it is enabled. If it is already installed and enabled,
@@ -107,7 +108,7 @@ Use `references/host-checklist.md` as the working checklist and evidence sheet.
    ```markdown
    ## Hindsight memory
 
-   - **Your bank:** `<bank-id>`. Follow the `hindsight-memory` skill for recall, retain and correction, pass this bank on every call, and never read or write another bank.
+   - **Your bank:** `<bank-id>`. The shared bank is `fleet`. Follow the `hindsight-memory` skill for recall, retain and correction, pass the bank on every call, and never read or write another agent's bank.
    ```
 
    Make sure the line appears exactly once and names the same bank id created in

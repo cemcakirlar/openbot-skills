@@ -101,7 +101,7 @@ identifiers unchanged.
       banks. Leave existing banks untouched unless the owner asks to apply the
       template to one.
 - [ ] Do not clear, reset, delete or rename an existing bank as part of setup.
-- [ ] Add a shared bank only when the owner explicitly requests one.
+- [ ] The shared bank is `fleet`. Create it only when the owner asks and it is missing. Never import the teammate template into it. Leave an existing `fleet` untouched.
 
 ## 6. Per-agent enrollment
 
@@ -116,7 +116,7 @@ For each selected agent only:
 ```markdown
 ## Hindsight memory
 
-- **Your bank:** `<bank-id>`. Follow the `hindsight-memory` skill for recall, retain and correction, pass this bank on every call, and never read or write another bank.
+- **Your bank:** `<bank-id>`. The shared bank is `fleet`. Follow the `hindsight-memory` skill for recall, retain and correction, pass the bank on every call, and never read or write another agent's bank.
 ```
 
 - [ ] Do not edit shared directives, host-management configuration or installed

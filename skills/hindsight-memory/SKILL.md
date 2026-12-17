@@ -1,12 +1,13 @@
 ---
 name: hindsight-memory
-description: "Keep an agent's long-term memory in its assigned Hindsight bank: recall durable context before every reply that could depend on past work, retain lasting decisions, facts and lessons after every reply that produced one, and correct stale entries. Use when AGENTS.md assigns a Hindsight bank, when past work or a preference may change the answer, or when the owner says to remember or forget something."
+description: "Keep an agent's long-term memory in its assigned Hindsight bank, and a fact every host needs in the shared fleet bank: recall durable context before every reply that could depend on past work, retain lasting decisions, facts and lessons after every reply that produced one, and correct stale entries. Use when AGENTS.md assigns a Hindsight bank, when past work or a preference may change the answer, or when the owner says to remember or forget something."
 ---
 
 # Hindsight memory
 
 Outcome: durable facts, decisions and lessons live in the agent's own Hindsight
-bank and come back when they matter; secrets and passing chatter never enter it.
+bank and come back when they matter; a fact every host needs lives in `fleet`;
+secrets and passing chatter never enter either.
 
 ## When to use
 
@@ -27,10 +28,20 @@ Hindsight is not copied into built-in memory.
 
 ## Bank rule
 
-Every call passes `bank_id` explicitly; the server exposes many banks and has no
-default. Use only the bank named for you. Never read or write another agent's
-bank, and never create, clear or delete a bank unless the owner asks directly.
-If the bank does not exist, report it; do not create it yourself.
+Every call passes `bank_id` explicitly. The server exposes many banks. An
+omitted id falls through to `default`, which is not a memory. Never pass
+`default`.
+
+Two banks are allowed:
+
+- Your own bank, the id named in your `AGENTS.md`.
+- `fleet`, the one shared bank for every enrolled agent on every host.
+
+Never read or write another agent's bank. Never create, clear or delete a bank
+unless the owner asks directly. If your own bank does not exist, report it; do
+not create it. If `fleet` is missing, report it; do not create a second shared
+bank. An agent whose `AGENTS.md` names no bank is not enrolled and does not
+write to `fleet`.
 
 The tools are the `hindsight` MCP tools: `recall`, `reflect`, `retain`,
 `sync_retain`, `list_memories`, `update_memory`, `invalidate_memory`. If they are
@@ -45,6 +56,12 @@ let the result shape the answer. If nothing relevant comes back, answer without
 it and do not mention the check. Never tell the owner you do not know something
 about past work before Hindsight has been checked.
 
+Choose the bank, then ask one specific question:
+
+- Your own work, lesson or decision: your own bank.
+- A rule for every agent, another agent, or another host: `fleet`.
+- Two calls only when the question truly needs both.
+
 1. Ask a specific question: a project, a person, a decision or a past task, not
    "everything". Pass `bank_id` and start with the low or mid budget; use `high`
    only for a hard question or a synthesis.
@@ -55,8 +72,8 @@ about past work before Hindsight has been checked.
    service or a newer statement from the owner, the current state wins; correct
    the stale entry with `update_memory` or `invalidate_memory` instead of
    repeating it.
-3. One focused query per reply; do not loop. Say nothing about the check unless
-   the owner asked about memory.
+3. One focused query per reply, or the two calls the bank choice names. Do not
+   loop. Say nothing about the check unless the owner asked about memory.
 4. Use `recall` for "what was said or decided about X". Use `reflect` for "what
    patterns or recommendation follow from what you know", since it reasons across
    memories instead of returning raw facts.
@@ -74,6 +91,17 @@ Write when the information should still be true and useful in a later chat:
 - a lesson from a failure or a repeated correction;
 - a stable project fact that files alone do not make obvious: who owns what,
   which service or path matters, which convention the team follows.
+
+Where it goes:
+
+- A personal lesson or a fact about your own work goes to your own bank.
+- A fact with no file home that every host needs goes to `fleet`. A sentence
+  that already lives in a repository, a shared directive, or `AGENTS.md` stays
+  in that file.
+- A `fleet` fact is one English sentence naming the writer, the host and the
+  date, tagged `from:<your-bank-id>`. Example: `On 2026-12-17 Vera at cennet
+  recorded that the owner chose X because Y.` Tag: `from:vera@cennet`.
+- Correct a `fleet` fact in place. Do not copy a personal fact into `fleet`.
 
 Write rules:
 
@@ -108,8 +136,8 @@ Write rules:
 
 ## Failure paths
 
-- Bank missing or tool error: report the actual error, do not fall back to another
-  bank, and never claim the fact was saved.
+- Bank missing or tool error: report the actual error, do not fall back to
+  `default` or to another agent's bank, and never claim the fact was saved.
 - No Hindsight tools on the host or no bank named in `AGENTS.md`: you are not
   enrolled. Report the gap, point the operator to the `hindsight-setup` skill,
   and continue the task without it; never register MCP, create a bank or install
@@ -123,4 +151,4 @@ Write rules:
   focused `recall` that returns the fact in your bank.
 - A correction or removal is confirmed by the tool result for that `memory_id`.
 - No secret, transient mood or unverified claim was written, and nothing was
-  written outside the assigned bank.
+  written to `default` or to another agent's bank.
