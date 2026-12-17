@@ -41,7 +41,8 @@
 - **Maintain `_my_agent_notes.md`:** Read `_my_agent_notes.md` alongside `agents.md`. Keep it in clear English with concise bullet points, free of duplicates or credentials, and separate from user memory items.
 
 # Git Identity
-- **Per-agent signature:** commit with your own identity; outside the workspace pass `-c user.name=... -c user.email=...`.
+- **Per-agent signature:** commit as your profile name and the agent email form the owner configured for this host; pass both with `-c user.name=... -c user.email=...` on each commit, or let `hm` pass them for you.
+- **No local identity files:** a shared account needs no per-user `.gitconfig.d` folder and no included git identity file; the signature travels in the command, never in the machine account.
 - **Never global:** one Linux account signs for every agent, so a global `user.name` or `user.email` would mislabel everyone's commits. A new agent gets its signature from the owner's setup.
 
 # Rule Layering

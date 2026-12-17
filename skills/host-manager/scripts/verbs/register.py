@@ -16,6 +16,7 @@ import socket
 import subprocess
 
 import config
+import identity
 import schema
 
 SCHEMA_VERSION = 2
@@ -128,13 +129,13 @@ def _remember(data, name, repo, remote):
     return config.save(values)
 
 
-def _push(repo):
+def _push(repo, identity_args=()):
     """One push, one rebase retry. A failure is returned, never hidden."""
     code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
     if code == 0:
         return "origin", ""
     first = output
-    code, output = _git(repo, "pull", "--rebase", "--quiet")
+    code, output = _git(repo, *identity_args, "pull", "--rebase", "--quiet")
     if code != 0:
         return "", f"push rejected and the rebase failed: {output[:200] or first[:200]}"
     code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
@@ -149,10 +150,10 @@ def run(opts):
     force = bool(opts.get("force"))
     title = f"host-manager register{' (dry run)' if dry else ''}"
 
-    def fail(message):
+    def fail(message, code=1):
         print(f"{title}\n{message}")
-        print("\nexit 1")
-        return 1
+        print(f"\nexit {code}")
+        return code
 
     try:
         data = config.load()
@@ -242,6 +243,12 @@ def run(opts):
         print("\nexit 0")
         return 0
 
+    try:
+        ident = identity.resolve(data, host=name)
+    except identity.IdentityError as exc:
+        return fail(f"  {exc}", exc.code)
+    identity_args = identity.git_args(ident)
+
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"\n{_line('written', relative)}")
@@ -249,15 +256,16 @@ def run(opts):
     code, output = _git(repo, "add", "--", relative.as_posix())
     if code != 0:
         return fail(f"  git add failed: {output[:200]}")
-    code, output = _git(repo, "commit", "--quiet", "-m", f"hosts: register {name}",
-                        "--", relative.as_posix())
+    code, output = _git(repo, *identity_args, "commit", "--quiet", "-m",
+                        f"hosts: register {name}", "--", relative.as_posix())
     if code != 0:
         return fail(f"  git commit failed: {output[:200]}")
+    print(_line("signed", f"{ident['name']} <{ident['email']}>"))
     print(_line("committed", f"hosts: register {name}"))
 
     pushed, problem = ("", "")
     if push:
-        pushed, problem = _push(repo)
+        pushed, problem = _push(repo, identity_args)
         print(_line("pushed", pushed or "no"))
     else:
         print(_line("pushed", "no, the commit stays local; --push sends it"))

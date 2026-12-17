@@ -5,7 +5,7 @@ Two places, and no fact lives in both of them.
 | Place | Lives | Holds | Written by |
 |---|---|---|---|
 | `state/declared.json` | inside the skill | the standard: kinds, thresholds, lanes, a version | the skill's revision |
-| `<Shared>/openbot-config/skills/host-manager/config.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
+| `<Shared>/openbot-config/skills/host-manager/config.json` | the host | the intent: paths, repos, accounts, parked checks, the accepted version, the standing-directives path and how a workspace file is framed, the chat-store path, the agent email form, and where this host registers itself | `scripts/setup.py` on a first run, `hm apply` for `state_version`, `hm register` for the bootstrap keys |
 | `<Shared>/openbot-config/host/directives.md` | the host | the owner's standing rules, one block carried into every workspace | the owner and the installing agent, once per machine; `setup.py --directives empty` writes an empty skeleton, `--directives sample:<name>` copies a sample from `samples/directives/` |
 | `<Shared>/openbot-config/skills/host-manager/state/` | the host | verify history and routine gate fingerprints | `hm verify` and the gate scripts |
 | `~/.config/OpenBot/` | the host | OpenBot's own store: `openbot.db` and the dashboard JSON files, read-only for this skill | OpenBot itself, never this skill |
@@ -90,6 +90,7 @@ Ships with the skill, so every host reads the same standard.
   "header_note": "Read this file alongside `_my_agent_notes.md`.",
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",
+  "agent_email_pattern": "{agent}@{host}.example.com",
   "chat_db_path": "",
   "dashboard_timezone": "Europe/Istanbul",
   "dashboard_runs": 12,
@@ -103,6 +104,12 @@ Ships with the skill, so every host reads the same standard.
   skill sits in. It is filled only when that copy lives under `agents_root`;
   otherwise the line is `unverified` with the reason, because a config read by
   every agent must never guess which one is asking.
+- **`agent_email_pattern`** is the owner's email form for agent commits. `{agent}`
+  and `{host}` are required and are replaced by the running agent's profile-name
+  slug and the host slug; setup validates the form with `--set
+  agent_email_pattern=...` and asks with exit 2 while it is missing, and
+  committing commands pass the filled value to git with `-c user.name=... -c
+  user.email=...`. No per-user identity file is read.
 - **`repos`** is intent: which repositories this host follows. A missing clone is
   created by `hm apply`; an existing clone is never pulled by it.
 - **`scope`** on a repo is `host` by default, meaning the clone must sit at that

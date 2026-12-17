@@ -52,7 +52,11 @@ written in this file.
    folder the owner names. A missing directives file prints `ASK:`; ask the
    owner whether to start from an empty scaffold (`--directives empty`) or a
    shipped sample (`--directives sample:<name>`). `setup.py --list-samples`
-   lists the samples. Do not guess.
+   lists the samples. Do not guess. The owner also states the email form for
+   agent commits once; when it is missing setup prints `ASK:` and exits 2.
+   Answer with `--set agent_email_pattern='{agent}@{host}.example.com'`;
+   `{agent}` is replaced by the agent's profile-name slug and `{host}` by the
+   host slug.
 4. From the installed host-manager folder, close the host lane and read the
    result:
 
@@ -73,8 +77,12 @@ written in this file.
    ```
 
    The first run writes `hosts/<slug>/host.json` from this machine's config.
-   Sign that commit as yourself, not as the owner. If this host has an email
-   form for agents, the owner states it. Do not invent one.
+   It signs that commit with your profile name and the email form in
+   `agent_email_pattern`, passed to git as `-c user.name=... -c user.email=...`.
+   For a commit you make outside `hm`, pass the same two values the same way;
+   never change global git config and do not depend on a per-user
+   `.gitconfig.d` folder. If the pattern is missing, the committing command
+   exits 2 with the setup command instead of inventing an address.
 
 Report the config path, the verify exit and counts, the `host.json` path, the
 pushed commit, and the owner-lane lines you closed.
@@ -91,7 +99,7 @@ pushed commit, and the owner-lane lines you closed.
 | [hindsight-memory](skills/hindsight-memory/SKILL.md) | Keeps an agent's long-term memory in its assigned Hindsight bank: recall durable context, retain lasting facts and decisions, correct stale entries | none |
 | [hindsight-setup](skills/hindsight-setup/SKILL.md) | Onboard an OpenBot host and selected agents to Hindsight: verify the server and Docker network, register the host MCP server, create each agent's bank, install the memory skill, add the AGENTS.md bank line, and prove recall works. | none |
 | [hindsight-value-check](skills/hindsight-value-check/SKILL.md) | Measures Hindsight memory with a host-curated golden question set: retrieval hits, freshness, stale-claim leaks in stored facts and real recalls, token cost, mental models and actual tool calls | needs the Hindsight URL; the golden questions are curated on the host |
-| [host-manager](skills/host-manager/SKILL.md) | Takes a bare machine to a fleet-ready host and keeps it there: update the declared state, verify the machine against it, apply the diff, carry the owner's standing directives into every workspace, check the OpenBot chat store and the verify dashboard template, register the host into a hosts repository as one file, and keep its agents folder there. Use on a new host, after drift, or when a working host enters the fleet's record. | needs the host folders and a directives choice (empty or a shipped sample); probes the OpenBot chat store |
+| [host-manager](skills/host-manager/SKILL.md) | Takes a bare machine to a fleet-ready host and keeps it there: update the declared state, verify the machine against it, apply the diff, carry the owner's standing directives into every workspace, check the OpenBot chat store and the verify dashboard template, register the host into a hosts repository as one file, and keep its agents folder there. Use on a new host, after drift, or when a working host enters the fleet's record. | needs the host folders, a directives choice (empty or a shipped sample) and the owner's agent email form; probes the OpenBot chat store |
 | [long-job-runner](skills/long-job-runner/SKILL.md) | Own waiting and progress for any job that can outlive a turn: detach it, return a stable handle with log path and step counter, report step k/n, heartbeat after configurable silence, and stay quiet on success. | needs one host value |
 | [openbot-host-on-dokploy](skills/openbot-host-on-dokploy/SKILL.md) | Creates an OpenBot host as a Dokploy compose app, deploys it, registers it with a one-time claim and sets its display name | needs one-time setup (panel, project, template repo) and the panel key from the OpenBot vault or environment |
 | [portable-skill-repo-porting](skills/portable-skill-repo-porting/SKILL.md) | Turns local skills into one public repository with a probe-first setup and a portability gate | none |

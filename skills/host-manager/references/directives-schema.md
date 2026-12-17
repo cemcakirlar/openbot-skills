@@ -79,6 +79,13 @@ empty.
 
 Total target: under 5 KB. A block longer than that stops being read every turn.
 
+Git identity is carried per commit, not by a shared account: `user.name` is the
+agent's profile name and `user.email` comes from the host's
+`agent_email_pattern` (`{agent}` and `{host}` filled with their slugs).
+Host-manager's committing commands pass both with `-c user.name=... -c
+user.email=...`; a manual commit uses the same flags. No per-user
+`.gitconfig.d` folder and no global `user.name` or `user.email` is needed.
+
 ## Header line
 
 `hm apply` writes a short header before a block it inserts, so the block itself
