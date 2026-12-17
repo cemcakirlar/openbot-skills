@@ -133,6 +133,15 @@ def main():
     expect("wait stays silent on success and exits 0",
            code == 0 and out == "" and err == "", f"code={code} out={out!r} err={err!r}")
 
+    code, out, err = call(["start", "--name", "handle", "--steps", "1", "--json",
+                           "--", sys.executable, "-c", "print('STEP 1/1 ok', flush=True)"])
+    handle = json.loads(out) if out.strip().startswith("{") else {}
+    expect("start --json returns one object the next step can read",
+           code == 0 and handle.get("status") == "running" and handle.get("step") == 0
+           and handle.get("total") == 1 and str(handle.get("id", "")).startswith("handle-")
+           and handle.get("log") and pathlib.Path(handle["log"]).is_file()
+           and "job:" not in out, out + err)
+
     code, out, err = call(["status", "missing-job"])
     expect("status refuses an unknown job id", code == 1 and "unknown job" in out, out + err)
     config.config_path().unlink()
