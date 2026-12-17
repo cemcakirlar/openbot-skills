@@ -156,59 +156,70 @@ def container_lookup_cases():
     class FakeApi:
         def __init__(self, answers):
             self.answers = answers
-            self.asked = []
+            self.calls = []
 
         def get(self, endpoint, **params):
             if endpoint != "docker.getContainersByAppNameMatch":
                 raise AssertionError(endpoint)
-            wanted = params.get("appName")
-            self.asked.append(wanted)
-            return self.answers.get(wanted, [])
+            self.calls.append((endpoint, params))
+            return self.answers.get(params.get("appName"), [])
+
+    def expected_call(app_name):
+        return [("docker.getContainersByAppNameMatch",
+                 {"appName": app_name, "appType": "docker-compose"})]
 
     results = []
-    legacy = {"name": "compose-forest-openbot-1", "state": "running", "containerId": "legacy"}
+    legacy = {"name": "compose-forest", "state": "running", "containerId": "legacy"}
     fixed = {"name": "openbot-demo-home", "state": "running", "containerId": "fixed"}
     stopped = {"name": "openbot-demo-home", "state": "exited", "containerId": "stopped"}
 
-    api = FakeApi({"compose-forest": [legacy], "openbot-demo-home": [fixed]})
+    api = FakeApi({"compose-forest": [fixed]})
     found = ops.find_container(api, "compose-forest", "demo-home")
-    results.append(check("legacy appName lookup still wins", found == legacy,
-                         f"got: {found!r}"))
-    results.append(check("appName hit does not query the fallback",
-                         api.asked == ["compose-forest"], f"asked: {api.asked!r}"))
-
-    api = FakeApi({"openbot-demo-home": [fixed]})
-    found = ops.find_container(api, "compose-missing", "demo-home")
-    results.append(check("fixed host container is found when appName has no match",
+    results.append(check("stored appName lookup returns fixed-named container",
                          found == fixed, f"got: {found!r}"))
-    results.append(check("fallback queries the rendered container name",
-                         api.asked == ["compose-missing", "openbot-demo-home"],
-                         f"asked: {api.asked!r}"))
-
-    api = FakeApi({"openbot-demo-home": [stopped, fixed]})
-    found = ops.find_container(api, "compose-missing", "demo-home")
-    results.append(check("running container is preferred", found == fixed,
-                         f"got: {found!r}"))
-
-    api = FakeApi({"openbot-demo-home": [stopped]})
-    found = ops.find_container(api, "compose-missing", "demo-home")
-    results.append(check("stopped fixed container is returned with its state",
-                         found == stopped, f"got: {found!r}"))
+    results.append(check("find_container makes one appName query with compose type",
+                         api.calls == expected_call("compose-forest"),
+                         f"calls: {api.calls!r}"))
 
     api = FakeApi({})
     found = ops.find_container(api, "compose-missing", "demo-home")
-    results.append(check("no container returns None", found is None,
+    results.append(check("empty response returns None", found is None,
                          f"got: {found!r}"))
+    results.append(check("empty response does not query the fixed container name",
+                         api.calls == expected_call("compose-missing"),
+                         f"calls: {api.calls!r}"))
 
-    api = FakeApi({"compose-forest": [legacy], "openbot-demo-home": [stopped]})
-    listed = ops.list_containers(api, "compose-forest", "demo-home")
-    results.append(check("delete check sees both appName and fixed containers",
-                         listed == [legacy, stopped], f"got: {listed!r}"))
+    api = FakeApi({"compose-missing": [stopped, fixed]})
+    found = ops.find_container(api, "compose-missing", "demo-home")
+    results.append(check("running container is preferred", found == fixed,
+                         f"got: {found!r}"))
+    results.append(check("running preference still uses one query",
+                         api.calls == expected_call("compose-missing"),
+                         f"calls: {api.calls!r}"))
 
-    api = FakeApi({"compose-forest": [legacy], "openbot-demo-home": [legacy]})
+    api = FakeApi({"compose-missing": [stopped]})
+    found = ops.find_container(api, "compose-missing", "demo-home")
+    results.append(check("stopped container is returned with its state",
+                         found == stopped, f"got: {found!r}"))
+
+    api = FakeApi({"compose-forest": [legacy, fixed]})
     listed = ops.list_containers(api, "compose-forest", "demo-home")
-    results.append(check("delete check deduplicates a container returned twice",
+    results.append(check("list_containers returns rows beside a fixed-named container",
+                         listed == [legacy, fixed], f"got: {listed!r}"))
+    results.append(check("list_containers makes one appName query with compose type",
+                         api.calls == expected_call("compose-forest"),
+                         f"calls: {api.calls!r}"))
+
+    api = FakeApi({"compose-forest": [legacy, legacy]})
+    listed = ops.list_containers(api, "compose-forest", "demo-home")
+    results.append(check("list_containers deduplicates rows in one response",
                          listed == [legacy], f"got: {listed!r}"))
+
+    api = FakeApi({})
+    listed = ops.list_containers(api, "compose-missing", "demo-home")
+    results.append(check("list_containers empty response returns no rows after one call",
+                         listed == [] and api.calls == expected_call("compose-missing"),
+                         f"got: {listed!r}, calls: {api.calls!r}"))
     return results
 
 

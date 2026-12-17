@@ -43,7 +43,7 @@ OpenBot's library and moves when that one skill is republished.
 
 ### Fixed
 
-- `openbot-host-on-dokploy`: a compose app whose rendered template sets a fixed `container_name` of `openbot-<host>` is now found when Dokploy's generated `appName` returns no match. `find_container` keeps the `appName` lookup first and falls back to the fixed name; `create` reports the real container and running state, `status`, `rename`, `logout` and `delete --logout` find the container, and `delete` checks both names before reporting it gone. `selftest.py` covers legacy priority, fallback lookup, running preference, stopped state and deduplication.
+- `openbot-host-on-dokploy`: container lookup for a compose app now makes one `docker.getContainersByAppNameMatch` call with the stored `appName` and `appType=docker-compose`, so a template's fixed `container_name` of `openbot-<host>` no longer hides the host; `find_container` prefers a running container and `list_containers` uses the same single response, with `selftest.py` proving one call per lookup, the compose type, an empty response and a differing stored `appName`.
 
 ## [0.10.0] - 2026-12-16
 
