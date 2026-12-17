@@ -46,7 +46,7 @@ tie there is a wrong pick, not a coin toss.
 | `routine_health.py` | routine frequency, long-chat, quiet-case, pause, duplicate and trigger findings from the local store | 0, 1 error or bad usage, 2 setup or store missing, 3 findings with `--check` |
 | `instruction_size.py` | an active routine whose live instruction is longer than a short pointer | 0, 1 error or bad usage, 2 setup or store missing, 3 findings with `--check` |
 | `routine_runs.py` | scheduled and webhook runs since a time, and a wake stored as a person | 0, 1 bad usage, 2 setup or store missing, 3 stored as a person with `--check` |
-| `fleet_window.py` | one read-only, time-boxed transcript window across every local agent | 0, 1 bad argument or unknown agent, 2 store missing or not configured, 3 no messages |
+| `fleet_window.py` | one read-only, time-boxed transcript window across every local agent, including a quiet routine finish | 0, 1 bad argument or unknown agent, 2 store missing or not configured, 3 no messages |
 | `notes_gate.py` | whether a notes pass has a file to read this week | 0 (decision only) |
 | `fleet_audit_gate.py` | the same, plus installed skill names, routine definitions and a 14-day age limit | 0 (decision only) |
 | `transcript_gate.py` | whether the chat store has changed since the last transcript pass | 0 (decision only) |

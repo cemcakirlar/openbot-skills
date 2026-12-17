@@ -147,9 +147,10 @@ python3 scripts/fleet_window.py --since 2026-12-09T04:44 --chars 200
 ```
 
 Read the local chat store instead of messaging agents: a message lands in a
-teammate's main chat, costs a turn, and shows up in the owner's chat. Exit 1
-means a bad argument or unknown agent id, 2 means the chat store is missing or
-not configured, 3 means no agent wrote in the window.
+teammate's main chat, costs a turn, and shows up in the owner's chat. A
+finished routine that stayed quiet is a `[quiet]` line plus a `[done]` line,
+not silence. Exit 1 means a bad argument or unknown agent id, 2 means the chat
+store is missing or not configured, 3 means no agent wrote in the window.
 
 ## Routine healthcheck
 
