@@ -27,6 +27,8 @@ is still running.
 
    The command prints one line like `STEP 2/4 migrating data` at each milestone.
    The runner returns at once with a job id, `step: 0/4` and the log path.
+   `start --json` prints that handle as one object, the same fields `status
+   --json` reads back, so the next step does not split three lines.
 2. **Keep the handle.** Tell the owner the job id and log path when the job
    outlives the turn. Do not poll in a tight loop.
 3. **Follow or wait.** `watch` prints `step k/n, log at <path>` for every
@@ -55,12 +57,14 @@ configured, 2 one answer needed, 1 error.
 ## Commands
 
 ```bash
-python3 scripts/job.py start --name <label> --steps <n> [--heartbeat <seconds>] -- <command...>
+python3 scripts/job.py start --name <label> --steps <n> [--heartbeat <seconds>] [--json] -- <command...>
 python3 scripts/job.py watch <job-id> [--quiet]
 python3 scripts/job.py wait <job-id>
 python3 scripts/job.py status <job-id> [--json]
 ```
 
+- `start --json` prints the saved progress object and nothing else. Without
+  it, start still prints the three lines `job:`, `step:` and `log:`.
 - `--heartbeat` overrides the configured threshold for one job. When no output
   arrives for that many seconds the worker records a heartbeat event and `watch`
   prints it.

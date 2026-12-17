@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Detach a long job, keep its log and step counter, and report progress.
 
-    python3 scripts/job.py start --name build --steps 4 --heartbeat 60 -- <command>
+    python3 scripts/job.py start --name build --steps 4 --heartbeat 60 [--json] -- <command>
     python3 scripts/job.py watch <job-id>
     python3 scripts/job.py wait <job-id>
     python3 scripts/job.py status <job-id> [--json]
 
 `start` launches the command in a detached worker and returns at once with the
-job id, the log path and the starting step. The command marks each milestone by
+job id, the log path and the starting step. `--json` prints that same handle
+as one object, the shape `status --json` reads back. The command marks each
+milestone by
 printing a `STEP k/n label` line to stdout; the worker counts it, appends the
 output to the job log, and records a heartbeat event whenever no output arrives
 for the configured threshold. `watch` prints each milestone as `step k/n, log at
@@ -107,6 +109,7 @@ def start(argv):
     parser.add_argument("--name", default="job")
     parser.add_argument("--steps", type=int, required=True)
     parser.add_argument("--heartbeat", type=float, default=None)
+    parser.add_argument("--json", action="store_true")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     try:
         args = parser.parse_args(argv)
@@ -185,9 +188,12 @@ def start(argv):
     meta["worker_pid"] = worker.pid
     write_json(folder / META, meta)
 
-    print(f"job: {job_id}")
-    print(f"step: 0/{args.steps}")
-    print(f"log: {log_path}")
+    if args.json:
+        print(json.dumps(read_progress(folder), ensure_ascii=False))
+    else:
+        print(f"job: {job_id}")
+        print(f"step: 0/{args.steps}")
+        print(f"log: {log_path}")
     return 0
 
 
