@@ -211,6 +211,14 @@ the wording can be edited in this repository without touching an installed
 routine. The scope, both tiers, the maturity gate and the report shape all live in
 the spec.
 
+```bash
+python3 scripts/instruction_size.py --check
+```
+
+An active routine whose instruction is longer than 1000 characters is one
+finding. The line gives the length, not the text. Exit 3 means at least one
+is wide. The script does not edit the routine.
+
 One rule for names: the skill that owns the routine comes first, then the job, as
 in `agent-manager-notes-promotion`. A prefixed name is found again on the next
 install instead of being created a second time, and the owner can tell from the
@@ -267,6 +275,7 @@ Before saying done, every item must be true:
 - `references/profile-schema.md`: profile budget, role section shape, note rules.
 - `references/transcript-healthcheck.md`: window, collector, judgement, ledger and report for chat friction reviews.
 - `references/routine-health.md`: routine health findings, thresholds and exit codes.
+- `references/instruction-size.md`: the length check for a live routine instruction.
 - `references/install.md`: fresh-host sequence, routine catalog, commands, install order and gates.
 - `references/manager-notes.md`: why the layers exist, and how to verify a change.
 - `references/routines/`: one file per routine this skill owns, read by
