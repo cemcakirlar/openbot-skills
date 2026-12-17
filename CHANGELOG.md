@@ -40,6 +40,10 @@ OpenBot's library and moves when that one skill is republished.
 - `dokploy-panel-access`: adds `references/api.md` with the call shape, common read endpoints, write endpoints that need the owner's explicit request, payload rules and the failure table; `SKILL.md` points there and names `settings.getOpenApiDocument` as the final field reference for the panel release. Removed the unused `--force` flag from `setup.py`, made `setup.py --json` return a JSON object when it asks for the panel address or rejects an unusable config, made `--shared-root` answer an ambiguous root by setting the config root explicitly, and `config.load()` now rejects a non-object config file with a clear error instead of a traceback.
 - `dokploy-resource-setup` renamed to `dokploy-postgres-setup`: the Postgres and optional app procedure now owns only that job; its Setup section, API key flow, duplicate config/client scripts and old README row are gone. It assumes panel access configured by `dokploy-panel-access` and calls that skill's shipped panel client; `AGENTS.md` records the designed exception, and the `Skill config'leri` page labels in `host-manager` follow both names.
 
+### Fixed
+
+- `openbot-host-on-dokploy`: a compose app whose rendered template sets a fixed `container_name` of `openbot-<host>` is now found when Dokploy's generated `appName` returns no match. `find_container` keeps the `appName` lookup first and falls back to the fixed name; `create` reports the real container and running state, `status`, `rename`, `logout` and `delete --logout` find the container, and `delete` checks both names before reporting it gone. `selftest.py` covers legacy priority, fallback lookup, running preference, stopped state and deduplication.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added

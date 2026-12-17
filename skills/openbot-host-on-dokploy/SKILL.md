@@ -162,8 +162,10 @@ the command reads the claim from a file in the configured container work folder.
 the schedule (`enabled: false`), `runManually`, poll for the `== done ==` marker,
 delete the schedule in a `finally`. The helper script, claim file and output
 file live in the `container_work_dir` folder named in `references/host-paths.md`
-and are removed as soon as the call ends. Read `references/panel-api.md` for the
-exact calls and the failure paths.
+and are removed as soon as the call ends. Container lookup first asks for
+Dokploy's generated `appName`, then for the rendered template's fixed
+`openbot-<host>` container name when the first lookup returns nothing. Read
+`references/panel-api.md` for the exact calls and the failure paths.
 
 ## Fixing a host that already exists
 
@@ -228,7 +230,7 @@ the same app; pass `--name`, `--slug` or `--compose-id`.
 | `scripts/hostctl.py` | CLI: `create`, `register`, `status`, `rename`, `logout`, `delete` |
 | `scripts/dokploy_api.py` | panel client, project/environment/provider resolution |
 | `scripts/container_ops.py` | run a command inside a host container, read its output |
-| `scripts/selftest.py` | offline checks for helper cleanup and argument quoting |
+| `scripts/selftest.py` | offline checks for helper cleanup, argument quoting and container lookup |
 | `scripts/register.sh` | runs inside the container: spends the claim, prints status |
 | `references/panel-api.md` | endpoints in use, what is proven, failure paths |
 | `references/host-paths.md` | the one container folder this skill writes into and its config key |
