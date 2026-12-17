@@ -802,7 +802,7 @@ def main():
            "refused:" in refusal and "another agent's folder" in refusal
            and f"allowed clone path: {gate_allowed}" in refusal, refusal)
 
-    # Onboarding prompt: rendered from the template and live config, writes nothing.
+    # Onboard prints four values from the live config and writes nothing.
     onboard_cfg = dict(agents_cfg, hosts_remote="https://example.com/example-hosts.git")
     config.save(onboard_cfg)
 
@@ -815,7 +815,7 @@ def main():
     before_files = sorted(str(path) for path in tmp.rglob("*"))
     code, body = onboard_call(host="home-office")
     shared_root = config.resolve_paths(onboard_cfg).get("shared_root") or ""
-    template = onboard.TEMPLATE.read_text(encoding="utf-8")
+    source = pathlib.Path(onboard.__file__).read_text(encoding="utf-8")
     expect("onboard fills the four values and names the README section",
            code == 0 and "host: home-office" in body
            and "First clone on an OpenBot host" in body
@@ -826,12 +826,12 @@ def main():
            and "bin/hm " not in body and "scripts/setup.py" not in body
            and "cemcakirlar" not in body,
            body[:500])
-    expect("onboard renders nothing hardcoded and writes no files",
+    expect("onboard keeps no host name in its source and writes no files",
            sorted(str(path) for path in tmp.rglob("*")) == before_files
-           and "home-office" not in template
-           and "cennet" not in template
-           and "cemcakirlar" not in template
-           and "bin/hm register" not in template, "")
+           and "home-office" not in source
+           and "cennet" not in source
+           and "cemcakirlar" not in source
+           and "onboarding-prompt.md" not in source, "")
     code, body = onboard_call()
     expect("onboard defaults the host name to host_name in the config",
            code == 0 and "host: demo-host" in body, body[:200])
