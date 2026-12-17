@@ -312,21 +312,26 @@ def fold_same_flag(findings):
     for group in grouped.values():
         by_routine = collections.OrderedDict()
         for item in group:
-            by_routine.setdefault(item["routine_id"], item)
+            by_routine.setdefault(item["routine_id"], []).append(item)
         if len(by_routine) < 2:
             folded.extend(group)
             continue
-        first = next(iter(by_routine.values()))
-        names = [item["routine"] for item in by_routine.values()]
+        # The shared line uses the first finding of each routine. A second
+        # finding of one of those routines, such as a second fast schedule,
+        # stays its own line.
+        representatives = [items[0] for items in by_routine.values()]
+        extras = [item for items in by_routine.values() for item in items[1:]]
+        first = representatives[0]
+        names = [item["routine"] for item in representatives]
         n = len(names)
         word = "routine" if n == 1 else "routines"
-        fixes = list(dict.fromkeys(item["fix"] for item in by_routine.values()))
-        details = list(dict.fromkeys(item["detail"] for item in by_routine.values()))
+        fixes = list(dict.fromkeys(item["fix"] for item in representatives))
+        details = list(dict.fromkeys(item["detail"] for item in representatives))
         if len(details) == 1:
             detail = (f"{n} active {word} ({', '.join(names)}): {details[0]}")
         else:
             detail = "; ".join(
-                f"{item['routine']}: {item['detail']}" for item in by_routine.values())
+                f"{item['routine']}: {item['detail']}" for item in representatives)
         fix = fixes[0] if len(fixes) == 1 else " | ".join(fixes)
         if first["flag"] == "long_chat":
             fix = "give these routines their own short-chat agent"
@@ -339,6 +344,7 @@ def fold_same_flag(findings):
             "detail": detail,
             "fix": fix,
         })
+        folded.extend(extras)
     return folded
 
 

@@ -347,6 +347,20 @@ def main():
            and "2 active routines" in long_lines[0],
            " | ".join(long_lines))
 
+    kept = routine_health.fold_same_flag([
+        {"agent_id": "a", "agent": "A", "routine_id": "r1", "routine": "one",
+         "flag": "too_frequent", "detail": "every 5 min", "fix": "slow it"},
+        {"agent_id": "a", "agent": "A", "routine_id": "r1", "routine": "one",
+         "flag": "too_frequent", "detail": "every 10 min", "fix": "slow it"},
+        {"agent_id": "a", "agent": "A", "routine_id": "r2", "routine": "two",
+         "flag": "too_frequent", "detail": "every 2 min", "fix": "slow it"},
+    ])
+    second = [item for item in kept if item["detail"] == "every 10 min"]
+    expect("a second fast schedule stays its own line when the flag is shared",
+           len(kept) == 2 and len(second) == 1 and second[0]["routine_id"] == "r1"
+           and any(item["routine_id"] == "" for item in kept),
+           str(kept))
+
     old = (datetime.datetime.now(datetime.timezone.utc)
            - datetime.timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
     db.execute(
