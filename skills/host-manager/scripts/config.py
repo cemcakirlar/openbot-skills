@@ -23,8 +23,9 @@ A few host files sit beside it as config keys: `directives_path` (the owner's
 standing directives, carried into every workspace; empty means
 host/directives.md), `chat_db_path` (the OpenBot chat store, empty means the
 store inside the OpenBot config folder), `header_note` and `role_heading` (how a
-workspace `AGENTS.md` is framed) and `agent_prefix` (which folders under the
-agents root are agent workspaces).
+workspace `AGENTS.md` is framed), `agent_prefix` (which folders under the
+agents root are agent workspaces) and `agent_email_pattern` (the owner's email
+form for agent commits, with `{agent}` and `{host}` placeholders).
 
 Three bootstrap keys do sit here: `host_name`, `hosts_repo` and `hosts_remote`
 remember which slug and which clone this host registers into, so a second
@@ -65,6 +66,7 @@ DEFAULTS = {
     "header_note": "Read this file alongside `_my_agent_notes.md`.",
     "role_heading": "# Role Specifics",
     "agent_prefix": "agent-",
+    "agent_email_pattern": "",
     "chat_db_path": "",
     "dashboard_timezone": "Europe/Istanbul",
     "dashboard_runs": 12,
@@ -76,6 +78,7 @@ DEFAULTS = {
 
 KEYS = set(DEFAULTS)
 TOKENS = ("agents_root", "shared_root", "me_folder")
+IDENTITY_TOKENS = ("agent", "host")
 PATH_KEYS = ("directives_path", "chat_db_path")
 
 OS_CODES = {"Linux": "linux", "Darwin": "macos", "Windows": "windows"}

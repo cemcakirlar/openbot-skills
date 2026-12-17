@@ -29,6 +29,7 @@
   "header_note": "Read this file alongside `_my_agent_notes.md`.",
   "role_heading": "# Role Specifics",
   "agent_prefix": "agent-",
+  "agent_email_pattern": "{agent}@{host}.example.com",
   "chat_db_path": "",
   "dashboard_timezone": "Europe/Istanbul",
   "dashboard_runs": 12,

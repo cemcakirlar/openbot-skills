@@ -20,6 +20,7 @@ import socket
 import subprocess
 
 import config
+import identity
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
 CONTAINER = re.compile(r"^[0-9a-f]{12}$")
@@ -50,13 +51,13 @@ def _git(repo, *args):
     return _run(["git", "-C", str(repo), *args], 120)
 
 
-def _push(repo):
+def _push(repo, identity_args=()):
     """One push, one rebase retry. A failure is returned, never hidden."""
     code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
     if code == 0:
         return "origin", ""
     first = output
-    code, output = _git(repo, "pull", "--rebase", "--quiet")
+    code, output = _git(repo, *identity_args, "pull", "--rebase", "--quiet")
     if code != 0:
         return "", f"push rejected and the rebase failed: {output[:200] or first[:200]}"
     code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
@@ -246,9 +247,9 @@ def render(opts):
     push = bool(opts.get("push"))
     title = f"host-manager docker render{' (dry run)' if dry else ''}"
 
-    def fail(message):
-        print(f"{title}\n{message}\n\nexit 1")
-        return 1
+    def fail(message, code=1):
+        print(f"{title}\n{message}\n\nexit {code}")
+        return code
 
     try:
         data = config.load()
@@ -314,6 +315,12 @@ def render(opts):
         return 0
 
     try:
+        ident = identity.resolve(data, host=data.get("host_name") or host)
+    except identity.IdentityError as exc:
+        return fail(f"  {exc}", exc.code)
+    identity_args = identity.git_args(ident)
+
+    try:
         folder.mkdir(parents=True, exist_ok=True)
         for name in missing + changed:
             (folder / name).write_bytes(fresh[name])
@@ -330,14 +337,16 @@ def render(opts):
         print("\nno tracked change to commit")
     else:
         message = f"hosts: render docker for {host}"
-        code, output = _git(repo, "commit", "--quiet", "-m", message, "--", relative.as_posix())
+        code, output = _git(repo, *identity_args, "commit", "--quiet", "-m", message,
+                            "--", relative.as_posix())
         if code != 0:
             return fail(f"  git commit failed: {output[:200]}")
-        print(f"\n{_line('committed', message)}")
+        print(f"\n{_line('signed', ident['name'] + ' <' + ident['email'] + '>')}")
+        print(_line("committed", message))
 
     pushed, problem = ("", "")
     if push:
-        pushed, problem = _push(repo)
+        pushed, problem = _push(repo, identity_args)
         print(_line("pushed", pushed or "no"))
     else:
         print(_line("pushed", "no, the commit stays local; --push sends it"))

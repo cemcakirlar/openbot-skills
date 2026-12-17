@@ -177,7 +177,7 @@ def check_state():
                  "or nothing tells it apart from the other workspaces")
     for text in _strings(shown):
         for name in re.findall(r"\{(\w+)\}", text):
-            if name not in config.TOKENS:
+            if name not in config.TOKENS and name not in config.IDENTITY_TOKENS:
                 fail(f"config.example.json: {text} fills {{{name}}}, which is not a token this skill knows")
 
 

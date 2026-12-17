@@ -15,6 +15,7 @@ files such as the standing directives stay under <Shared>/openbot-config/host/.
     python3 scripts/setup.py --set dashboard_timezone=Europe/Warsaw
     python3 scripts/setup.py --set dashboard_runs=12
     python3 scripts/setup.py --set runtime=docker
+    python3 scripts/setup.py --set agent_email_pattern='{agent}@{host}.example.com'
     python3 scripts/setup.py --list-samples
     python3 scripts/setup.py --directives empty
     python3 scripts/setup.py --directives sample:<name>
@@ -25,9 +26,11 @@ exits 2 so the owner can choose an empty scaffold or one of the samples under
 `samples/directives/`. Answer with `--directives empty` or
 `--directives sample:<name>`; `--scaffold` is kept as an alias for
 `--directives empty`. It refuses to overwrite an existing directives file
-unless `--force` is passed.
+unless `--force` is passed. When `agent_email_pattern` is missing or invalid,
+setup also prints an `ASK:` line and exits 2; answer with `--set
+agent_email_pattern=...`.
 
-Exit 0 configured, exit 2 one answer needed, exit 1 error or bad usage.
+Exit 0 configured, exit 2 one or more answers needed, exit 1 error or bad usage.
 """
 
 import argparse
@@ -45,9 +48,11 @@ SAMPLES = SKILL_DIR / "samples" / "directives"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import config  # noqa: E402
+import identity  # noqa: E402
 
 FOLDERS = {"agents_root": "Agents", "shared_root": "Shared"}
-SETTABLE = ("chat_db_path", "directives_path", "dashboard_timezone", "dashboard_runs", "runtime")
+SETTABLE = ("chat_db_path", "directives_path", "dashboard_timezone", "dashboard_runs",
+            "runtime", "agent_email_pattern")
 CHAT_TABLES = ("projection_agents", "projection_threads", "projection_thread_messages")
 
 
@@ -283,6 +288,12 @@ def main(argv):
                     print("error: dashboard_runs must be a number from 1 to 60")
                     return 1
                 explicit[key] = runs
+            elif key == "agent_email_pattern":
+                problem = identity.pattern_problem(value)
+                if problem:
+                    print(f"error: {problem}")
+                    return 1
+                explicit[key] = value.strip()
             else:
                 explicit[key] = os.path.expanduser(value)
         else:
@@ -348,13 +359,22 @@ def main(argv):
         directives_needed = True
 
     sample_names = samples()
-    ask = None
+    ask_lines = []
     if directives_needed:
         options = ", ".join(sample_names) or "none shipped"
-        ask = ("ASK: standing directives are not written. Start with an empty scaffold "
-               f"or copy a sample ({options})? Run `python3 scripts/setup.py "
-               "--directives empty` or `python3 scripts/setup.py "
-               "--directives sample:<name>`.")
+        ask_lines.append(
+            "ASK: standing directives are not written. Start with an empty scaffold "
+            f"or copy a sample ({options})? Run `python3 scripts/setup.py "
+            "--directives empty` or `python3 scripts/setup.py "
+            "--directives sample:<name>`."
+        )
+    pattern_problem = identity.pattern_problem(data.get("agent_email_pattern") or "")
+    if pattern_problem:
+        ask_lines.append(
+            f"ASK: {pattern_problem}. Run `python3 scripts/setup.py --set "
+            "agent_email_pattern='{agent}@{host}.example.com'` with this host's "
+            "email form."
+        )
 
     store_ok, store_detail = inspect_chat(data.get("chat_db_path") or "") \
         if data.get("chat_db_path") else (False, "not found")
@@ -364,12 +384,14 @@ def main(argv):
             "chat_db_path": data.get("chat_db_path") or "",
             "chat_store": store_detail if store_ok else "not found",
             "runtime": data.get("runtime") or "",
+            "agent_email_pattern": data.get("agent_email_pattern") or "",
             "directives_path": data["directives_path"],
             "directives": directives_note,
             "samples": sample_names,
         }
-        if ask:
-            payload.update(status="directives_needed", ask=ask[5:])
+        if ask_lines:
+            status = "directives_needed" if directives_needed else "agent_email_pattern_needed"
+            payload.update(status=status, ask=" ".join(line[5:] for line in ask_lines))
         print(json.dumps(payload, indent=2))
     else:
         print(f"configured {path}")
@@ -381,6 +403,8 @@ def main(argv):
             print("  chat store    not found; hm verify names the missing store")
         if data.get("runtime"):
             print(f"  runtime       {data['runtime']}")
+        if data.get("agent_email_pattern"):
+            print(f"  agent email   {data['agent_email_pattern']}")
         if directives_note:
             print(f"  directives    {directives_note}")
         elif directive_file.is_file() and directive_file.read_text(
@@ -388,11 +412,11 @@ def main(argv):
             print(f"  directives    {directive_file} ({directive_file.stat().st_size} bytes)")
         else:
             print(f"  directives    not written yet at {directive_file}")
-        if ask:
-            print(ask)
-        else:
+        for line in ask_lines:
+            print(line)
+        if not ask_lines:
             print("next: bin/hm apply")
-    return 2 if ask else 0
+    return 2 if ask_lines else 0
 
 
 if __name__ == "__main__":

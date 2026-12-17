@@ -10,13 +10,13 @@ drift. Exit 0 ok, 1 error or refused, 2 setup required, 3 drift from check.
 
 import hashlib
 import json
-import os
 import pathlib
 import re
 import sqlite3
 import subprocess
 
 import config
+import identity
 import probe
 
 AGENT_FIELDS = (
@@ -47,20 +47,12 @@ SECRET_NAME = (".env", ".pem", ".key", "id_rsa", "credential")
 AVATAR_URL = re.compile(r"^openbot-avatar://agent/(?P<agent>[^/?]+)\?v=(?P<version>[^&]+)")
 TEXT_SUFFIXES = (".md", ".json", ".py", ".sh", ".yaml", ".yml", ".txt")
 MANIFEST = ".sync-manifest.json"
-GIT_IDENTITY_DIR = pathlib.Path.home() / ".gitconfig.d"
 
 
 class AgentsError(Exception):
     def __init__(self, message, code=1):
         super().__init__(message)
         self.code = code
-
-
-def _slugify(name):
-    table = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
-    value = str(name).translate(table).lower()
-    value = re.sub(r"[^a-z0-9]+", "-", value).strip("-")
-    return value or "agent"
 
 
 def _stable_json(payload):
@@ -138,7 +130,7 @@ def _collect(data, paths):
         if not record:
             print(f"warn: database has no profile for {workspace.name}, skipped")
             continue
-        slug = _slugify(record.get("name") or workspace.name)
+        slug = identity.slugify(record.get("name") or workspace.name)
         if slug in seen:
             slug = f"{slug}-{workspace.name[-6:]}"
             print(f"warn: agent slug collision with {seen[slug.rsplit('-', 1)[0]]}, using {slug}")
@@ -241,34 +233,12 @@ def _git(repo, *args):
     return done.returncode, done.stdout.decode("utf-8", "replace").strip()
 
 
-def _identity_args():
-    """Read this agent's git identity when the hosts clone sits outside a workspace."""
-    agent_id = os.environ.get("OPENBOT_AGENT_ID", "").strip()
-    if not agent_id:
-        for parent in pathlib.Path(__file__).resolve().parents:
-            if re.fullmatch(r"agent-[0-9a-f-]{36}", parent.name):
-                agent_id = parent.name
-                break
-    if not agent_id:
-        return []
-    path = GIT_IDENTITY_DIR / f"{agent_id}.gitconfig"
-    if not path.is_file():
-        return []
-    text = path.read_text(encoding="utf-8", errors="replace")
-    name = re.search(r"^\s*name\s*=\s*(.+)$", text, re.MULTILINE)
-    email = re.search(r"^\s*email\s*=\s*(.+)$", text, re.MULTILINE)
-    if name and email:
-        return ["-c", f"user.name={name.group(1).strip()}",
-                "-c", f"user.email={email.group(1).strip()}"]
-    return []
-
-
-def _push(repo):
+def _push(repo, identity_args=()):
     code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
     if code == 0:
         return "origin", ""
     first = output
-    code, output = _git(repo, "pull", "--rebase", "--quiet")
+    code, output = _git(repo, *identity_args, "pull", "--rebase", "--quiet")
     if code != 0:
         return "", f"push rejected and the rebase failed: {output[:200] or first[:200]}"
     code, output = _git(repo, "push", "--quiet", "origin", "HEAD")
@@ -363,6 +333,12 @@ def run(opts):
         print("\nexit 0")
         return 0
 
+    try:
+        ident = identity.resolve(data, host=host)
+    except identity.IdentityError as exc:
+        print(f"{title}\n  {exc}\n\nexit {exc.code}")
+        return exc.code
+    identity_args = identity.git_args(ident)
     _apply(repo, relative, desired, writes, deletes)
     code, output = _git(repo, "add", "-A", "--", target_label)
     if code != 0:
@@ -378,17 +354,17 @@ def run(opts):
         return 0
     changed = len(staged.splitlines())
     message = opts.get("message") or f"hosts: sync {host} agents"
-    identity = _identity_args()
-    code, output = _git(repo, *identity, "commit", "--quiet", "-m", message, "--", target_label)
+    code, output = _git(repo, *identity_args, "commit", "--quiet", "-m", message, "--", target_label)
     if code != 0:
         print(f"{title}\ngit commit failed: {output[:240]}\n\nexit 1")
         return 1
     print(line("written", f"{relative.as_posix()}/  ({changed} file{'' if changed == 1 else 's'})"))
+    print(line("signed", f"{ident['name']} <{ident['email']}>"))
     print(line("committed", message))
 
     pushed, problem = ("", "")
     if push:
-        pushed, problem = _push(repo)
+        pushed, problem = _push(repo, identity_args)
         print(line("pushed", pushed or "no"))
     else:
         print(line("pushed", "no, the commit stays local; --push sends it"))

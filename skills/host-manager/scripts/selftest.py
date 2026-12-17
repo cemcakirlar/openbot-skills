@@ -34,10 +34,12 @@ import dashboard_gate  # noqa: E402
 import directives  # noqa: E402
 import directives_gate  # noqa: E402
 import docker  # noqa: E402
+import identity  # noqa: E402
 import journal  # noqa: E402
 import onboard  # noqa: E402
 import prepare  # noqa: E402
 import probe  # noqa: E402
+import register  # noqa: E402
 import setup as setup_script  # noqa: E402
 import state  # noqa: E402
 
@@ -71,6 +73,9 @@ def main():
     os.environ["OPENBOT_SKILLS_HOME"] = str(tmp)
     os.environ.pop("OPENBOT_SKILLS_CONFIG", None)
     os.environ.pop("OPENBOT_SKILLS_STATE", None)
+    runner_id = "agent-00000000-0000-0000-0000-000000000001"
+    previous_agent_id = os.environ.get("OPENBOT_AGENT_ID")
+    os.environ["OPENBOT_AGENT_ID"] = runner_id
     openbot_store = tmp / "OpenBot"
     openbot_store.mkdir(parents=True, exist_ok=True)
     os.environ["OPENBOT_CONFIG_DIR"] = str(openbot_store)
@@ -81,6 +86,7 @@ def main():
                      "shared_root": str(tmp / "Shared")}
     data["directives_path"] = str(directives_file)
     data["chat_db_path"] = str(tmp / "openbot.db")
+    data["agent_email_pattern"] = "{agent}@{host}.example.com"
     config.save(data)
     cfg = config.load()
     paths = config.resolve_paths(cfg)
@@ -221,11 +227,56 @@ def main():
     db.execute("create table projection_agents (agent_id text, agent_json text)")
     db.execute("create table projection_threads (id text)")
     db.execute("insert into projection_thread_messages values ('t1', '2026-12-14T10:00:00')")
+    db.execute("insert into projection_agents values (?, ?)",
+               (runner_id, json.dumps({"id": runner_id, "name": "Nora"})))
     db.commit()
     db.close()
     line = probe.openbot(store_item, cfg)
     expect("complete chat store is ok", line.status == "ok" and "1 messages" in line.detail,
            str(line))
+
+    ident = identity.resolve(cfg, host="demo-host")
+    expected_email = "nora@" + "demo-host.example.com"
+    expect("identity builds the commit signature from profile, host and pattern",
+           ident["name"] == "Nora" and ident["email"] == expected_email
+           and identity.git_args(ident) == [
+               "-c", "user.name=Nora", "-c", f"user.email={expected_email}"],
+           str(ident))
+    expect("identity pattern rejects missing placeholders, unknown tokens and spaces",
+           "must contain {host}" in identity.pattern_problem("{agent}@example.com")
+           and "unknown placeholder" in identity.pattern_problem("{agent}@{host}.example.com{team}")
+           and "whitespace" in identity.pattern_problem("{agent} @{host}.example.com"), "")
+    try:
+        identity.resolve(dict(cfg, agent_email_pattern=""), host="demo-host")
+        empty_identity = None
+    except identity.IdentityError as exc:
+        empty_identity = exc
+    expect("missing agent_email_pattern needs setup and names the --set command",
+           empty_identity is not None and empty_identity.code == 2
+           and "--set agent_email_pattern" in str(empty_identity), str(empty_identity))
+    setup_out = io.StringIO()
+    with contextlib.redirect_stdout(setup_out):
+        setup_code = setup_script.main(
+            ["--set", "agent_email_pattern={agent}@example.com", "--json"])
+    expect("setup rejects an email pattern without {host} before writing config",
+           setup_code == 1 and "must contain {host}" in setup_out.getvalue(),
+           setup_out.getvalue())
+    setup_root = tmp / "setup-missing-pattern"
+    old_home = os.environ["OPENBOT_SKILLS_HOME"]
+    os.environ["OPENBOT_SKILLS_HOME"] = str(setup_root)
+    missing_out = io.StringIO()
+    with contextlib.redirect_stdout(missing_out):
+        missing_setup = setup_script.main(["--directives", "empty", "--json"])
+    os.environ["OPENBOT_SKILLS_HOME"] = old_home
+    try:
+        missing_payload = json.loads(missing_out.getvalue())
+    except ValueError:
+        missing_payload = {}
+    expect("setup asks for agent_email_pattern with exit 2 when only directives are answered",
+           missing_setup == 2 and missing_payload.get("status") == "agent_email_pattern_needed"
+           and "agent_email_pattern" in missing_payload.get("ask", "")
+           and (setup_root / "skills/host-manager/config.json").is_file(),
+           missing_out.getvalue())
 
     # Report page template, generator, verify content check and refresh gate.
     page_store = openbot_store / "openbot-dashboard-pages-v1.json"
@@ -492,6 +543,14 @@ def main():
     git_in_repo("add", "-A")
     git_in_repo("commit", "-q", "-m", "fixture")
 
+    def last_git_identity():
+        done = git_in_repo("log", "-1", "--format=%an <%ae>|%cn <%ce>")
+        return done.stdout.decode("utf-8", "replace").strip()
+
+    def signed_as(host):
+        pair = f"Nora <nora@{host}.example.com>"
+        return f"{pair}|{pair}"
+
     def docker_call(**opts):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -538,6 +597,8 @@ def main():
     after_commits = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
     expect("render commits only after writing",
            int(after_commits) == int(before_commits) + 1, f"{before_commits} -> {after_commits}")
+    expect("render signs its commit with the running agent name and host email",
+           last_git_identity() == signed_as("demo-host"), last_git_identity())
 
     code, lines, body = docker_call(sub="render", repo=str(hosts_repo), host="demo-host")
     expect("a second render reports no change and makes no commit",
@@ -655,12 +716,13 @@ def main():
            code == 1 and "--host <name> is required" in body, body)
 
     commits_before_prepare = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
-    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo), dry_run=True)
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo),
+                                     runtime="docker", dry_run=True)
     expect("prepare --dry-run plans host.json and docker files and writes nothing",
            code == 0 and "write" in body and "would touch 3 file(s)" in body
            and not (hosts_repo / "hosts/test01").exists(), body)
 
-    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo))
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo), runtime="docker")
     host_file = hosts_repo / "hosts/test01/host.json"
     doc = json.loads(host_file.read_text(encoding="utf-8"))
     compose01 = (hosts_repo / "hosts/test01/docker/docker-compose.yml").read_text(encoding="utf-8")
@@ -678,8 +740,10 @@ def main():
     expect("prepare commits the host folder once",
            int(after_prepare) == int(commits_before_prepare) + 1,
            f"{commits_before_prepare} -> {after_prepare}")
+    expect("prepare signs its commit with the running agent name and host email",
+           last_git_identity() == signed_as("test01"), last_git_identity())
 
-    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo))
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo), runtime="docker")
     expect("a second prepare reports no change and makes no commit",
            code == 0 and "already prepared, no change" in body
            and git_in_repo("rev-list", "--count", "HEAD").stdout.strip() == after_prepare, body)
@@ -688,12 +752,13 @@ def main():
     expect("docker check accepts the folder prepare rendered",
            code == 0 and "matches fresh render (2 files)" in body, body)
 
-    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo), state_version=99)
+    code, lines, body = prepare_call(host="test01", repo=str(hosts_repo),
+                                     runtime="docker", state_version=99)
     expect("prepare refuses to overwrite a registered host file without --force",
            code == 1 and "already exists and differs" in body
            and json.loads(host_file.read_text(encoding="utf-8"))["state_version"] != 99, body)
     code, lines, body = prepare_call(host="test01", repo=str(hosts_repo),
-                                     state_version=99, force=True)
+                                     runtime="docker", state_version=99, force=True)
     expect("prepare --force writes the new host declaration",
            code == 0 and json.loads(host_file.read_text(encoding="utf-8"))["state_version"] == 99,
            body)
@@ -703,6 +768,19 @@ def main():
     expect("prepare for a native host writes host.json only",
            code == 0 and (hosts_repo / "hosts/win-box2/host.json").is_file()
            and not (hosts_repo / "hosts/win-box2/docker").exists(), body)
+
+    def register_call(**opts):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = register.run(opts)
+        body = out.getvalue()
+        return code, body
+
+    code, body = register_call(name="reg-host", repo=str(hosts_repo))
+    expect("register signs its commit with the running agent name and host email",
+           code == 0 and "committed" in body
+           and last_git_identity() == signed_as("reg-host")
+           and (hosts_repo / "hosts/reg-host/host.json").is_file(), body)
 
     # Agents folder export into the hosts repository clone.
     db = sqlite3.connect(cfg["chat_db_path"])
@@ -757,6 +835,8 @@ def main():
     expect("agents sync commits its folder once",
            int(after_agents) == int(commits_before_agents) + 1,
            f"{commits_before_agents} -> {after_agents}")
+    expect("agents sync signs its commit with the running agent name and host email",
+           last_git_identity() == signed_as("demo-host"), last_git_identity())
 
     code, lines, body = agents_call(sub="sync")
     expect("a second agents sync reports no change and makes no commit",
@@ -770,6 +850,16 @@ def main():
 
     (workspace_a / "scripts" / "helper.sh").write_text("#!/bin/sh\necho changed\n",
                                                       encoding="utf-8")
+    config.save(dict(agents_cfg, agent_email_pattern=""))
+    commits_before_refusal = git_in_repo("rev-list", "--count", "HEAD").stdout.strip()
+    code, lines, body = agents_call(sub="sync")
+    expect("agents sync exits 2 on a missing email pattern before writing anything",
+           code == 2 and "agent_email_pattern" in body
+           and "--set agent_email_pattern" in body
+           and "echo changed" not in (agents_dir / "a/scripts/helper.sh").read_text(encoding="utf-8")
+           and git_in_repo("rev-list", "--count", "HEAD").stdout.strip() == commits_before_refusal,
+           body)
+    config.save(agents_cfg)
     _, lines = run(agents_gate, [])
     expect("agents gate wakes on a changed workspace script", awake(lines), "\n".join(lines))
     code, lines, body = agents_call(sub="check")
@@ -853,6 +943,10 @@ def main():
            code == 2 and "scripts/setup.py" in body, body)
 
     shutil.rmtree(tmp, ignore_errors=True)
+    if previous_agent_id is None:
+        os.environ.pop("OPENBOT_AGENT_ID", None)
+    else:
+        os.environ["OPENBOT_AGENT_ID"] = previous_agent_id
     failed = [case for case in cases if not case[1]]
     for label, ok, detail in cases:
         print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {detail}"))

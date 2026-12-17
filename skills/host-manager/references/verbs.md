@@ -319,6 +319,23 @@ id or an empty `hosts_remote` is refused, and the command writes nothing.
 file, a template error or a failed push; `hm docker check` exits 1 on the same
 template or repository errors and 3 on any drift line.
 
+## Commit identity
+
+Every command that commits (`register`, `prepare`, `docker render`, `agents
+sync`) signs its commit, and the rebase retry in `--push`, with the running
+agent's profile name and an email built from `agent_email_pattern`: `{agent}`
+is the profile name slugged and `{host}` is the host slug. The values are
+passed to git as `-c user.name=... -c user.email=...`; `~/.gitconfig.d`, a
+repository-local identity and the global git identity are neither read nor
+written. The same two `-c` values sign a manual commit by the agent.
+
+A missing or invalid `agent_email_pattern` exits 2 with the
+`scripts/setup.py --set agent_email_pattern=...` command before anything is
+written. A missing profile for the running agent, or a missing host slug in
+`agents sync`, exits 1. The running agent is found from `OPENBOT_AGENT_ID` or
+the skill path inside its workspace folder, and its profile name is read from
+the OpenBot store.
+
 ## `hm agents`
 
 ```bash
@@ -343,5 +360,5 @@ change prints `in sync: nothing to write or remove` and makes no commit. A
 secret-looking file name or token stops the run with exit 1 before any write.
 A push rejection gets one rebase retry, then reports the error; the local commit
 stays until the remote has it. The commit is scoped to `hosts/<name>/agents/`
-alone, and uses this agent's identity file when the clone sits outside every
-workspace.
+alone, and signs with the running agent's identity from the Commit identity
+section above.

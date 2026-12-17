@@ -17,6 +17,7 @@ import pathlib
 
 import config
 import docker
+import identity
 import register
 import schema
 import state
@@ -50,9 +51,9 @@ def run(opts):
     force = bool(opts.get("force"))
     title = f"host-manager prepare{' (dry run)' if dry else ''}"
 
-    def fail(message):
-        print(f"{title}\n{message}\n\nexit 1")
-        return 1
+    def fail(message, code=1):
+        print(f"{title}\n{message}\n\nexit {code}")
+        return code
 
     try:
         data = config.load()
@@ -184,6 +185,12 @@ def run(opts):
         return 0
 
     try:
+        ident = identity.resolve(data, host=data.get("host_name") or host)
+    except identity.IdentityError as exc:
+        return fail(f"  {exc}", exc.code)
+    identity_args = identity.git_args(ident)
+
+    try:
         target.parent.mkdir(parents=True, exist_ok=True)
         if host_change:
             target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -204,14 +211,16 @@ def run(opts):
         print("\nno tracked change to commit")
     else:
         message = f"hosts: prepare {host}"
-        code, output = docker._git(repo, "commit", "--quiet", "-m", message, "--", host_rel.as_posix())
+        code, output = docker._git(repo, *identity_args, "commit", "--quiet", "-m",
+                                   message, "--", host_rel.as_posix())
         if code != 0:
             return fail(f"  git commit failed: {output[:200]}")
-        print(f"\n{_line('committed', message)}")
+        print(f"\n{_line('signed', ident['name'] + ' <' + ident['email'] + '>')}")
+        print(_line("committed", message))
 
     pushed, problem = ("", "")
     if push:
-        pushed, problem = docker._push(repo)
+        pushed, problem = docker._push(repo, identity_args)
         print(_line("pushed", pushed or "no"))
     else:
         print(_line("pushed", "no, the commit stays local; --push sends it"))
