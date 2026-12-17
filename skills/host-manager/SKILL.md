@@ -11,7 +11,7 @@ agents folder into the hosts repository.
 
 ## When to use
 
-- A host is new and has to become fleet-ready, or a working host has to enter the fleet's record.
+- A host is new and has to become fleet-ready, or a working host has to enter the fleet's record. The ordered first-clone steps are **First clone on an OpenBot host** in the repository README. `hm onboard` only prints four values for that section.
 - A machine drifted (folder, tool, clone, directives file or chat store), a requirement changed, or someone asks what this machine has.
 
 Not for: creating repositories or deploys, installing OpenBot, or editing a host file by hand.
@@ -29,7 +29,7 @@ bin/hm register   # export this host into the hosts repository, one file
 bin/hm agents sync|check  # copy this host's agent workspaces into hosts/<name>/agents
 bin/hm prepare --host <name>  # declare a host that does not exist yet and render its docker folder
 bin/hm docker render|check  # fill hosts/<name>/docker from templates/docker, or check its drift
-bin/hm onboard --host <name>  # print the new-host onboarding prompt from the template and live config
+bin/hm onboard --host <name>  # print the four values a new host needs; the steps are in the README
 ```
 
 1. `hm update` then `hm verify`: verify prints DECLARED, DRIFT and UNEXPECTED, exits 0 when clean and 3 on drift. Each drift line names its lane: `host` is closed by `hm apply`; `owner` is tried by the agent when it needs no `sudo`, secret or decision (`references/owner-fixes.md`), then verified again. `--no-record` skips history.

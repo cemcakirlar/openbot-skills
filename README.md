@@ -4,6 +4,68 @@ Portable skills for OpenBot agents, written for our own fleet but usable by
 anyone: no host names, no private paths, no personal data. Anything a machine
 has to know is asked once by the skill's own setup step and stored on that host.
 
+## First clone on an OpenBot host
+
+Read this before the catalog when this machine runs OpenBot and does not yet
+have host-manager's config. Installing one skill, or a host that already has
+`<Shared>/openbot-config/skills/host-manager/config.json`, stops here and uses
+the catalog. Cloning the repository does not start setup, and `bin/hm onboard`
+does not print these steps. A host that is already set up runs that command
+only to hand over four values it already knows: the host slug, the config
+path, the shared root, and the hosts repository remote. Those values are not
+written in this file.
+
+1. Clone into your own workspace at `developer/openbot-skills`, or run
+   `git pull --ff-only` when that clone exists. Do not work in another agent's
+   checkout. `CONTRIBUTING.md` is the rest of the sharing rule.
+2. Add `skills/host-manager` and `skills/repo-workspace-gate` as local skills
+   and install both on yourself, the way [Install](#install) describes. Read
+   the installed host-manager `SKILL.md`. From your workspace, install the
+   commit gate:
+
+   ```bash
+   python3 .agents/skills/repo-workspace-gate/scripts/hook.py install openbot-skills
+   ```
+
+3. Write the config once:
+
+   ```bash
+   python3 .agents/skills/host-manager/scripts/setup.py
+   ```
+
+   The file lands at
+   `<Shared>/openbot-config/skills/host-manager/config.json`. An unclear
+   shared root prints `ASK:`; answer with `--shared-root` and the Shared
+   folder the owner names. A missing directives file prints `ASK:`; ask the
+   owner whether to start from an empty scaffold (`--directives empty`) or a
+   shipped sample (`--directives sample:<name>`). `setup.py --list-samples`
+   lists the samples. Do not guess.
+4. From the installed host-manager folder, close the host lane and read the
+   result:
+
+   ```bash
+   bin/hm apply
+   bin/hm verify --json
+   ```
+
+   Done for this step is exit 0 and a drift count of 0. For each remaining
+   owner-lane line, try the fix in `references/owner-fixes.md` when it needs
+   no administrator rights, no secret, and no decision from the owner. Send
+   only a real blocker, with the command and the error.
+5. Register this host only after the owner gives the hosts repository remote
+   and the host slug. From the installed host-manager folder:
+
+   ```bash
+   bin/hm register --name <slug> --remote <url> --push
+   ```
+
+   The first run writes `hosts/<slug>/host.json` from this machine's config.
+   Sign that commit as yourself, not as the owner. If this host has an email
+   form for agents, the owner states it. Do not invent one.
+
+Report the config path, the verify exit and counts, the `host.json` path, the
+pushed commit, and the owner-lane lines you closed.
+
 ## Catalog
 
 | Skill | What it does | Setup |

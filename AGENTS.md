@@ -4,6 +4,10 @@ Rules for anyone, human or agent, adding a skill to this repository. Read it
 before the first edit: `scripts/doctor.py` enforces the mechanical half, and the
 other half is a judgement call this file describes.
 
+A first clone on an OpenBot host that does not yet have host-manager's config
+follows **First clone on an OpenBot host** in `README.md` before anything else.
+Adding or editing a skill starts with the rules below.
+
 ## Layout
 
 - One skill per folder: `skills/<slug>/SKILL.md`.
