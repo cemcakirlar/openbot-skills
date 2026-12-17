@@ -13,14 +13,15 @@ Run `scripts/setup.py` once first; it writes the config this script reads.
 Every known agent is listed even when it wrote nothing: silence is a finding, so
 the text ends with a `silent (...)` line and JSON carries `"silent": true` on an
 empty agent. A thinking step (message id containing `:thought:`) is counted on
-`thoughts` and is not quoted. An agent with only those steps is not silent. Agents that share a name carry their id in that line, and a message
+`thoughts` and is not quoted. An agent with only those steps is not silent.
+Agents that share a name carry their id in that line, and a message
 whose thread row is gone is reported as unattributable instead of being counted
 as silence. The agents table has no creation time, so an agent created after the
 window reads as silent for it.
 
 Exit codes: 0 ok; 1 a bad argument or an unknown `--agent` id; 2 the chat store
-is missing or not configured (run setup); 3 no messages at all in the window
-(the silent line still prints).
+is missing or not configured (run setup); 3 no quoted message and no thinking
+step in the window (the silent line still prints).
 """
 
 import argparse
@@ -204,7 +205,69 @@ def render_text(data, since, until, orphaned=0):
     return "\n".join(lines).rstrip() + "\n"
 
 
+def window_exit(data):
+    """3 when the window has no quoted line and no thinking step."""
+    if any(bucket["items"] or bucket.get("thoughts") for bucket in data.values()):
+        return 0
+    return 3
+
+
+def selftest():
+    """A thought-only window is a window. The thought text stays out of it."""
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.executescript(
+        """
+        create table threads (thread_id text, agent_id text, title text);
+        create table messages (
+            message_id text, thread_id text, author text, item_type text,
+            created_at text, message_json text);
+        """
+    )
+    cfg = {
+        "chat_messages_table": "messages",
+        "chat_threads_table": "threads",
+    }
+    names = {"agent-a": "A"}
+    db.execute(
+        "insert into threads values (?, ?, ?)",
+        ("thread-a", "agent-a", "main"),
+    )
+    secret = "PHRASE_DO_NOT_PRINT"
+    db.execute(
+        "insert into messages values (?, ?, ?, ?, ?, ?)",
+        ("m1:thought:1", "thread-a", "assistant", "thought",
+         "2026-12-16T20:40:00",
+         json.dumps({"text": secret})),
+    )
+    db.commit()
+    since, until = "2026-12-16T20:00:00", "2026-12-16T21:00:00"
+    data = collect(db, cfg, names, since, until)
+    text = render_text(data, since, until)
+    if data["agent-a"]["thoughts"] != 1 or data["agent-a"]["silent"]:
+        print("selftest: a thought-only agent was treated as silent")
+        return 1
+    if data["agent-a"]["items"]:
+        print("selftest: a thinking step was quoted")
+        return 1
+    if secret in text:
+        print("selftest: thinking text leaked into the report")
+        return 1
+    if window_exit(data) != 0:
+        print("selftest: a thought-only window exited as empty")
+        return 1
+    empty = collect(db, cfg, names, "2026-12-15T20:00:00", "2026-12-15T21:00:00")
+    if window_exit(empty) != 3 or not empty["agent-a"]["silent"]:
+        print("selftest: an empty window did not exit 3")
+        return 1
+    print("selftest: 2 case(s) ok")
+    return 0
+
+
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv == ["--selftest"]:
+        return selftest()
     ap = config.Parser()
     ap.add_argument("--since", required=True, type=iso_time,
                     help="ISO time, UTC, e.g. 2026-12-09T04:44")
@@ -248,9 +311,7 @@ def main(argv=None):
         print(json.dumps(data, ensure_ascii=False, indent=1))
     else:
         print(render_text(data, args.since, until, orphaned))
-    if not any(bucket["items"] for bucket in data.values()):
-        return 3
-    return 0
+    return window_exit(data)
 
 
 if __name__ == "__main__":
